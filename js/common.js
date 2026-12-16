@@ -170,14 +170,12 @@ function placings(c) {
 }
 function resultBox(c) {
   const R = RS[c.id]; const q = qualOf(c), pl = placings(c);
-  const d = x => x || '―';
-  const blk = !!c.mCols;
-  return h('div', { class: 'res' },
-    h('div', null, h('b', null, '予選結果：全勝（' + (blk ? 'M1 本戦決勝' : '本戦決勝') + 'の勝者）'), d(R[q.all].winner)),
-    h('div', null, h('b', null, '予選結果：1敗（' + (blk ? 'M3 敗者復活決勝' : '敗者復活決勝') + 'の勝者）'), d(R[q.one].winner)),
-    h('div', { class: 'gold' }, h('b', null, '最終結果：優勝'), d(pl.first)),
-    h('div', null, h('b', null, '最終結果：準優勝'), d(pl.second)),
-    h('div', null, h('b', null, '最終結果：3位'), d(pl.third)));
+  const row = (n, cls, label, name) => h('div', { class: 'pz ' + cls + (name ? '' : ' none') }, h('span', { class: 'pz-n' }, n), h('span', { class: 'pz-l' }, label), h('span', { class: 'pz-v' }, name || '未定'));
+  return h('div', { class: 'res2' },
+    h('div', { class: 'res2-h' }, '最終結果'),
+    row('1', 'g', '優勝', pl.first), row('2', 's', '準優勝', pl.second), row('3', 'b', '3位', pl.third),
+    h('div', { class: 'res2-q' }, h('span', { class: 'q-h' }, '決勝進出'),
+      h('span', null, h('small', null, '全勝'), R[q.all].winner || '未定'), h('span', null, h('small', null, '1敗'), R[q.one].winner || '未定')));
 }
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];

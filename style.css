@@ -175,3 +175,21 @@ label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-s
 .bk-m.st-void{opacity:.45}.bk-r.b .bk-n{color:#fff}
 .bk-r.p .bk-n,.bk-r.e .bk-n{max-width:none}
 .bk-m.act .bk-box{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(255,107,107,.35)}
+/* クラスの選択（どのブラウザでも同じ見た目に） */
+select.clsel{-webkit-appearance:none;appearance:none;color:var(--ink);background:linear-gradient(135deg,#2b2a24,#24272c);background-color:#24272c;padding-right:44px;border:1px solid #6b5a2e;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(227,192,107,.08)}
+.wrap #clsrow,.row:has(> select.clsel){position:relative}
+#clsrow::after,.row:has(> select.clsel)::after{content:'';position:absolute;right:18px;top:50%;width:10px;height:10px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+select.clsel option,select.clsel optgroup{background:#24272c;color:#ececec}
+/* 結果（表彰台） */
+.res2{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;margin:10px 0 4px}
+.res2-h{font-family:var(--head);font-size:18px;letter-spacing:.1em;color:var(--gold);margin:0 2px 8px}
+.pz{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#2a2d33;margin-bottom:6px}
+.pz-n{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-size:17px;color:#1b1d21}
+.pz.g .pz-n{background:linear-gradient(180deg,#f1d58a,#c9a24a)}.pz.s .pz-n{background:linear-gradient(180deg,#e6e8ec,#a9adb4)}.pz.b .pz-n{background:linear-gradient(180deg,#e2a878,#a8683e)}
+.pz.g{background:linear-gradient(135deg,#34301f,#2a2d33);border:1px solid #6b5a2e}
+.pz-l{flex:0 0 58px;font-size:12px;font-weight:700;color:var(--sub)}
+.pz-v{flex:1;font-size:17px;font-weight:900}.pz.g .pz-v{color:var(--gold)}
+.pz.none .pz-v{font-size:14px;font-weight:400;color:#6d7077}
+.res2-q{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--ink);padding:6px 4px 0;border-top:1px dashed var(--line);margin-top:4px}
+.res2-q .q-h{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.05em}
+.res2-q small{font-size:11px;color:var(--gold);margin-right:6px;font-weight:700}

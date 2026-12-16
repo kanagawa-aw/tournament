@@ -105,6 +105,12 @@ function classView(c, opt) {
       const el = document.querySelector('.bk-m[data-id="' + active + '"]');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
     }
+    // 観客画面：最初に開いたとき、競技中の試合が見える位置まで横に動かす
+    if (!opt.staff && active && bkLastAct[c.id] !== active) {
+      bkLastAct[c.id] = active;
+      const el = document.querySelector('.bk-m[data-id="' + active + '"]'), w = document.querySelector('.bk-wrap');
+      if (el && w) { const z = bkZoom || 1; w.scrollLeft = Math.max(0, (el.offsetLeft + el.offsetWidth / 2) * z - w.clientWidth / 2); }
+    }
   }, 50);
   return h('div', null, out);
 }
