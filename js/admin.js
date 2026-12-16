@@ -39,7 +39,7 @@ function viewLogin() {
   const nm = h('input', { type: 'text', placeholder: 'お名前（任意）', value: me.name });
   const err = h('div', { class: 'err' });
   const go = async () => {
-    me.name = nm.value.trim(); saveMe(); err.textContent = '確認中…';
+    me.name = STAFF ? '' : nm.value.trim(); saveMe(); err.textContent = '確認中…';
     try {
       const j = await API.post('checkPass', { pass: pin.value });
       if (!j.role) { err.textContent = 'パスワードが違います'; return; }
@@ -48,7 +48,7 @@ function viewLogin() {
     } catch (e) { err.textContent = e.message; }
   };
   pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  return h('div', { class: 'box' }, h('h2', null, 'ログイン'), h('div', { class: 'row' }, pin), h('div', { class: 'row' }, nm),
+  return h('div', { class: 'box' }, h('h2', null, 'ログイン'), h('div', { class: 'row' }, pin), STAFF ? null : h('div', { class: 'row' }, nm),
     h('div', { class: 'row' }, h('button', { class: 'pri', onclick: go }, '入る')), err,
     h('p', { class: 'muted' }, STAFF ? '運営パスワードを入れてください。この画面では、試合の結果の入力だけができます。' : '運営パスワード：結果の入力ができます。管理パスワード：大会の作成・選手登録・トーナメント作成もできます。'));
 }
@@ -192,7 +192,7 @@ function render(force) {
   const tabs = STAFF ? [['input', '試合の結果入力']] : isAdm() ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
   const fns = { input: tabInput, final: tabFinal, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
-  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (me.name ? '：' + me.name : ''))),
+  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
     h('div', { class: 'tabs' }, h('button', { onclick: goHome }, '← ' + (isAdm() ? 'ホーム' : '大会の一覧')), tabs.map(([k, l]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, l))), fns[tab]()]);
 }
 function goHome() { lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; history.replaceState(null, '', location.pathname); start(); }
