@@ -29,14 +29,26 @@ const API = {
     } finally { clearTimeout(tm); }
   },
   async post(fn, body) {
+    const busy = !QUIET_FN.includes(fn); if (busy) busyOn();
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
     try {
       const r = await fetch(API.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn }, viewPass(), body || {})), signal: ctl.signal });
       const j = await r.json(); if (j && j.error) { if (j.error === 'VIEWPASS') viewGate(); throw new Error(j.error === 'VIEWPASS' ? '閲覧パスワードが必要です' : j.error); } return j;
     } catch (e) { if (e.name === 'AbortError') throw new Error('通信に時間がかかっています。結果が入ったか、画面で確認してください'); throw e; }
-    finally { clearTimeout(tm); }
+    finally { clearTimeout(tm); if (busy) busyOff(); }
   }
 };
+// 送信中は「読み込み中」を出して、ほかのボタンを押せなくする（読み取りだけの通信は対象外）
+const QUIET_FN = ['setup', 'state', 'list', 'log', 'checkPass'];
+let BUSY = 0, busyEl = null, busyTm = null;
+function busyOn() {
+  if (BUSY++ > 0) return;
+  busyEl = h('div', { class: 'busy' }, h('div', { class: 'busy-pill' }, h('span', { class: 'spin' }), '読み込み中…'));
+  document.body.append(busyEl);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  busyTm = setTimeout(() => busyEl && busyEl.classList.add('show'), 250); // すぐ終わるときはチラつかせない
+}
+function busyOff() { if (--BUSY > 0) return; BUSY = 0; clearTimeout(busyTm); if (busyEl) busyEl.remove(); busyEl = null; }
 // 閲覧パスワード（観客・選手の画面用）
 function viewPass() { const v = lsGet('vpass', '') || lsGet('pass', ''); return v ? { vp: v } : {}; }
 let gateOpen = false;
@@ -281,7 +293,9 @@ function startPolling(cb, ms) {
   let busy = false;
   const syncEl = $('#sync');
   async function tick(force) {
-    if (busy || !TID) return; busy = true;
+    if (busy || !TID) return;
+    if (typeof PENDING !== 'undefined' && PENDING > 0) return; // 送信中は、古い状態で上書きしない
+    busy = true;
     try {
       const st = await fetchState(force || !S ? -1 : S.version);
       if (st) {

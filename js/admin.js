@@ -10,16 +10,30 @@ const draft = { walk: {}, fin: {} };
 const saveMe = () => lsSet('adminMe', JSON.stringify(me));
 let poll = null;
 
+let PENDING = 0;
 async function api(fn, body) {
+  // 結果・開始は、Googleの返事を待たずに画面へすぐ反映（失敗したら最新の状態に戻す）
+  const quick = (fn === 'result' || fn === 'start') && S && body && body.c;
+  if (quick) {
+    if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = { w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; else delete S.results[k]; }
+    else { S.started = S.started || {}; if (body.off) delete S.started[body.c]; else S.started[body.c] = Math.floor(Date.now() / 1000); }
+    recompute(); render(true);
+  }
+  PENDING++;
   try {
     const j = await API.post(fn, Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body));
-    if (j.version !== undefined && j.results) { setState(j); render(true); }
+    PENDING--;
+    if (j.version !== undefined && j.results && PENDING === 0) { setState(j); render(true); }
     return j;
   } catch (e) {
+    PENDING--;
     if (/パスワードが違います/.test(e.message)) { ROLE = null; PASS = ''; lsSet('pass', ''); render(true); }
+    if (quick && poll) poll(true);
     throw e;
   }
 }
+// すぐ反映する操作は、お知らせもすぐ出す
+function runQuick(p, okMsg) { if (okMsg) toast(okMsg); return p.then(r => r, e => { toast('送れませんでした：' + e.message + '（もう一度お試しください）', 6000); }); }
 async function run(p, okMsg) { try { const r = await p; if (okMsg) toast(okMsg); return r; } catch (e) { toast('失敗：' + e.message, 5000); } }
 function modal(build) {
   return new Promise(res => {
@@ -59,11 +73,7 @@ async function setResult(c, m, name, clearTable) {
   const r = RS[c.id][m.id];
   const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), '記録する');
   if (!ok) return;
-  // 送信を待たずに、画面をすぐ次の試合へ進める（失敗したら元に戻す）
-  const key = c.id + '|' + m.id, prev = S.results[key];
-  S.results[key] = { w: name, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; recompute(); render(true);
-  const res = await run(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
-  if (!res) { if (prev) S.results[key] = prev; else delete S.results[key]; recompute(); render(true); if (poll) poll(true); }
+  await runQuick(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
 }
 function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + m.id + ' 開始' }), 'テーブル' + n + 'に入れました'); }
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
@@ -75,7 +85,7 @@ async function editMatch(c, m, r) {
     if (r.status === 'ready' || r.status === 'done') {
       kids.push(h('div', { class: 'sec-h' }, '勝った選手をタップ（訂正もここ）'));
       names.filter(Boolean).forEach(nm => kids.push(h('div', { class: 'win-tap' + (r.winner === nm ? ' cur' : ''), onclick: async () => { close(); await setResult(c, m, nm, true); } }, h('div', { class: 'wn' }, nm), r.winner === nm ? h('div', { class: 'wk' }, '現在の勝者') : null)));
-      if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) run(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
+      if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
     }
     if (!['ready', 'done'].includes(r.status)) kids.push(h('p', { class: 'muted' }, r.status === 'wait' ? 'この試合は、前の試合の結果待ちです。' : r.status === 'bye' ? '対戦相手がいないため、自動で勝ち上がりです。' : r.status === 'skip' ? '全勝の選手がF1に勝ったため、2戦目はありません。' : '選手がいない枠です。'));
     kids.push(h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => close() }, '閉じる')));
@@ -109,7 +119,7 @@ function tabInput() {
     } }, '× 中止する')) : null,
     mine ? h('div', { class: 'row' }, h('button', { onclick: async () => {
       const ok = await askOk('直前の記録を取り消します', h('p', null, mine.id + '：' + mine.w + ' の勝ち　を取り消して、この試合をやり直せる状態に戻します。'), '取り消す');
-      if (ok) run(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
+      if (ok) runQuick(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
     } }, '↶ 直前の記録を取り消す（' + mine.id + '：' + mine.w + '）')) : null,
     classView(c, { onclick: editMatch, staff: true })];
 }
@@ -121,16 +131,13 @@ function askStart(c) {
     .then(ok => { if (ok) startClass(c); });
   document.querySelector('.modal .m').classList.add('startbox');
 }
-async function stopClass(c) {
-  try { await api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }); } catch (e) { }
-  lsSet('start_' + TID + '_' + c.id, ''); if (S.started) delete S.started[c.id];
-  askedStart[c.id] = true; render(true); toast('開始を中止しました');
+function stopClass(c) {
+  lsSet('start_' + TID + '_' + c.id, ''); askedStart[c.id] = true; toast('中止しました');
+  api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }).catch(() => { });
 }
-async function startClass(c) {
-  try { await api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }); }
-  catch (e) { /* Google側が古いときは、この端末だけで開始にする */ }
-  lsSet('start_' + TID + '_' + c.id, '1');
-  bkLastAct[c.id] = ''; render(true); toast('開始しました');
+function startClass(c) {
+  lsSet('start_' + TID + '_' + c.id, '1'); bkLastAct[c.id] = ''; toast('開始しました');
+  api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }).catch(() => { render(true); }); // Google側が古いときは、この端末だけで開始
 }
 // ---------- タブ：飛び入り ----------
 function tabWalk() {
