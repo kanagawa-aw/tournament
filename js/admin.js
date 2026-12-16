@@ -88,22 +88,39 @@ function tabInput() {
   const c = T.byId[fixCls];
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
   const act = bkActive(c), pl = placings(c);
-  // まだ始まっていないクラス：「開始しますか？」
-  if (!clsStarted(c)) return [h('div', { class: 'row' }, sel),
-    h('div', { class: 'startbox' }, h('div', { class: 'sb-q' }, 'このクラスの試合を開始しますか？'),
-      h('div', { class: 'sb-t' }, shortTitle(c) + '（' + c.N + '名）'),
-      h('div', { class: 'sb-b' }, h('button', { class: 'big', onclick: () => { sel.querySelector('.csel-btn').click(); } }, 'いいえ（クラスを選び直す）'),
-        h('button', { class: 'pri big', onclick: () => startClass(c) }, 'はい、開始する'))),
-    classView(c, { preview: true, staff: true })];
+  // まだ始まっていないクラス：ポップアップで「開始しますか？」
+  if (!clsStarted(c)) {
+    if (!askedStart[c.id]) { askedStart[c.id] = true; setTimeout(() => askStart(c), 0); }
+    return [h('div', { class: 'row' }, sel),
+      h('div', { class: 'row' }, h('span', { class: 'badge' }, '開始前'), h('button', { class: 'pri', onclick: () => askStart(c) }, 'このクラスを開始する')),
+      classView(c, { preview: true, staff: true })];
+  }
   // いちばん最後に記録した結果（取り消し用）
   const mine = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).map(k => ({ k, id: k.split('|')[1], t: S.results[k].t || 0, w: S.results[k].w })).sort((a, b) => b.t - a.t)[0];
   return [h('div', { class: 'row' }, sel),
     act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
+    !mine ? h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
+      const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
+      if (ok) stopClass(c);
+    } }, '× 開始を中止する（まちがえて開始したとき）')) : null,
     mine ? h('div', { class: 'row' }, h('button', { onclick: async () => {
       const ok = await askOk('直前の記録を取り消します', h('p', null, mine.id + '：' + mine.w + ' の勝ち　を取り消して、この試合をやり直せる状態に戻します。'), '取り消す');
       if (ok) run(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
     } }, '↶ 直前の記録を取り消す（' + mine.id + '：' + mine.w + '）')) : null,
     classView(c, { onclick: editMatch, staff: true })];
+}
+const askedStart = {};
+function askStart(c) {
+  if (clsStarted(c) || document.querySelector('.modal')) return;
+  modal(close => [h('div', { class: 'sb-q' }, 'このクラスの試合を開始しますか？'), h('div', { class: 'sb-t' }, shortTitle(c) + '（' + c.N + '名）'),
+    h('div', { class: 'sb-b' }, h('button', { class: 'big', onclick: () => close(false) }, 'いいえ'), h('button', { class: 'pri big', onclick: () => close(true) }, 'はい、開始する'))])
+    .then(ok => { if (ok) startClass(c); });
+  document.querySelector('.modal .m').classList.add('startbox');
+}
+async function stopClass(c) {
+  try { await api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }); } catch (e) { }
+  lsSet('start_' + TID + '_' + c.id, ''); if (S.started) delete S.started[c.id];
+  askedStart[c.id] = true; render(true); toast('開始を中止しました');
 }
 async function startClass(c) {
   try { await api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }); }
