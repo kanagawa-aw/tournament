@@ -195,7 +195,7 @@ select.clsel option,select.clsel optgroup{background:#24272c;color:#ececec}
 .csel{position:relative;width:100%}
 .csel-btn{width:100%;display:flex;align-items:center;gap:10px;text-align:left;font-size:17px;font-weight:700;padding:13px 44px 13px 14px;border:1px solid #6b5a2e;border-radius:12px;background:linear-gradient(135deg,#2b2a24,#24272c);color:var(--ink);position:relative}
 .csel.open .csel-btn{border-color:var(--gold)}
-.csel-lab{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.csel-lab .csel-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.csel-lab{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.csel-lab .csel-t{flex:1;min-width:0}.csel-lab .badge{flex:0 0 auto}
 .csel-ar{position:absolute;right:18px;top:50%;width:10px;height:10px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
 .csel.open .csel-ar{transform:translateY(-30%) rotate(-135deg)}
 .csel-pop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;max-height:min(60vh,520px);overflow:auto;-webkit-overflow-scrolling:touch;background:#1f2125;border:1px solid #6b5a2e;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6);padding:6px}

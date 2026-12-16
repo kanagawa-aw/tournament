@@ -230,7 +230,7 @@ function classSelect(onchange, withAll) {
   const el = h('div', { class: 'csel' }, btn, pop);
   const paint = () => {
     const c = T.byId[cur]; const cs = c ? classState(c) : '';
-    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge' }, '終了') : null].filter(Boolean) : ['クラスを選ぶ']));
+    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge' }, '終了') : cs === 'live' ? null : h('span', { class: 'badge' }, '開始前')].filter(Boolean) : ['クラスを選ぶ']));
     pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
   };
   const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };

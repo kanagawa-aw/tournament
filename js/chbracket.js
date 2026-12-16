@@ -95,7 +95,7 @@ function classView(c, opt) {
   const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
   const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
-  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '試合のカードをタップすると、勝者の訂正ができます' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
+  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '赤い枠が競技中の試合です。カードを押して勝者を選びます（終わった試合は訂正できます）' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   out.push(h('div', { class: 'bk-wrap' + (bkName ? ' hl' : '') }, inner));
   setTimeout(() => {
     if (bkName) { const n = bkName; bkName = ''; bkHL(n); }

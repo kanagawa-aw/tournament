@@ -26,7 +26,7 @@ function renderView() {
   if (!T.classes.length || S.hidden) { $('#view').replaceChildren(h('div', { class: 'box muted' }, 'トーナメント表と結果は、まだ公開されていません。公開までお待ちください。')); return; }
   if (!T.byId[cur]) cur = T.classes[0].id;
   const cc = T.byId[cur], cs = classState(cc);
-  renderKeep($('#view'), () => [h('div', { class: 'box ctitle' }, h('b', null, cc.title), cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'badge' }, '終了') : h('span', { class: 'badge' }, '開始前')), classView(cc)]);
+  renderKeep($('#view'), () => [classView(cc)]);
 }
 function renderSel() {
   const sel = T.classes.length ? classSelect(v => { cur = v; lsSet('viewCls', v); renderView(); window.scrollTo(0, $('#clsrow').offsetTop - 10); }) : h('span');

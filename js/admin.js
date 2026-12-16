@@ -85,8 +85,7 @@ function tabInput() {
   const c = T.byId[fixCls];
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
   const cs = classState(c), act = bkActive(c), pl = placings(c);
-  return [h('div', { class: 'row' }, sel), h('div', { class: 'row' }, cs === 'live' ? liveBadge('LIVE　進行中') : cs === 'done' ? h('span', { class: 'badge' }, '終了') : h('span', { class: 'badge' }, '開始前'),
-      h('span', { class: 'muted' }, act ? '赤い枠の試合が「競技中」です。カードを押して、勝った選手を選んでください。' : pl.first ? 'このクラスはすべて終了しました。' : '')),
+  return [h('div', { class: 'row' }, sel), act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
     classView(c, { onclick: editMatch, staff: true })];
 }
 // ---------- タブ：飛び入り ----------
