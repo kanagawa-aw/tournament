@@ -21,22 +21,36 @@ let T = null, S = null, RS = {}, SETUP = null, TID = '';
 const API = {
   url() { if (!window.GAS_URL || /ここに/.test(window.GAS_URL)) throw new Error('config.js に Google Apps Script のURLが設定されていません'); return window.GAS_URL; },
   async get(fn, params) {
-    const q = new URLSearchParams(Object.assign({ fn }, params || {}));
+    const q = new URLSearchParams(Object.assign({ fn }, viewPass(), params || {}));
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
     try {
       const r = await fetch(API.url() + '?' + q.toString(), { cache: 'no-store', signal: ctl.signal });
-      const j = await r.json(); if (j && j.error) throw new Error(j.error); return j;
+      const j = await r.json(); if (j && j.error) { if (j.error === 'VIEWPASS') viewGate(); throw new Error(j.error === 'VIEWPASS' ? '閲覧パスワードが必要です' : j.error); } return j;
     } finally { clearTimeout(tm); }
   },
   async post(fn, body) {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
     try {
-      const r = await fetch(API.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn }, body || {})), signal: ctl.signal });
-      const j = await r.json(); if (j && j.error) throw new Error(j.error); return j;
+      const r = await fetch(API.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn }, viewPass(), body || {})), signal: ctl.signal });
+      const j = await r.json(); if (j && j.error) { if (j.error === 'VIEWPASS') viewGate(); throw new Error(j.error === 'VIEWPASS' ? '閲覧パスワードが必要です' : j.error); } return j;
     } catch (e) { if (e.name === 'AbortError') throw new Error('通信に時間がかかっています。結果が入ったか、画面で確認してください'); throw e; }
     finally { clearTimeout(tm); }
   }
 };
+// 閲覧パスワード（観客・選手の画面用）
+function viewPass() { const v = lsGet('vpass', '') || lsGet('pass', ''); return v ? { vp: v } : {}; }
+let gateOpen = false;
+function viewGate() {
+  if (gateOpen) return; gateOpen = true;
+  const had = !!lsGet('vpass', '');
+  const i = h('input', { type: 'password', placeholder: '閲覧パスワード', style: 'width:100%' });
+  const go = () => { lsSet('vpass', i.value.trim()); location.reload(); };
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  document.body.append(h('div', { class: 'modal' }, h('div', { class: 'm' }, h('h3', null, 'パスワードを入れてください'),
+    h('p', { class: 'muted' }, had ? 'パスワードが違います。もう一度入れてください。' : 'このページは、関係者だけが見られます。'), i,
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: go }, '見る')))));
+  setTimeout(() => i.focus(), 50);
+}
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 
