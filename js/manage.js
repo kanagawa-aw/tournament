@@ -291,9 +291,10 @@ async function editPlayer(p) {
       h('div', { class: 'muted' }, 'フリガナ'), kn, h('div', { class: 'muted' }, '生年月日（管理者だけが見られます）'), bd, h('div', { class: 'muted' }, '所属チーム（同じチームは1回戦で当てません）'), tm,
       h('div', { class: 'sec-h' }, '出場するクラス・階級と左右'), cats.length ? h('div', null, rows) : h('div', { class: 'muted' }, '先に「大会設定」でクラス・階級を登録してください。'),
       divs.some(d => d.fixed) ? h('div', { class: 'muted' }, 'トーナメント確定後のクラスに入れると、空いている枠（BYE）に自動で入ります。') : null,
-      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'やめる'),
-        !isNew ? h('button', { class: 'danger', onclick: () => close({ del: true }) }, '削除') : null,
-        h('button', { class: 'pri', onclick: () => close({ name: nm.value.trim().replace(/\s+/g, ''), kana: kn.value.trim().replace(/\s/g, ''), birth: bd.value, team: tm.value.trim() || '無所属', divs: boxes.filter(i => i.checked).map(i => i.dataset.id) }) }, '保存'))];
+      h('div', { class: 'row', style: 'margin-top:12px' },
+        h('button', { class: 'pri', onclick: () => close({ name: nm.value.trim().replace(/\s+/g, ''), kana: kn.value.trim().replace(/\s/g, ''), birth: bd.value, team: tm.value.trim() || '無所属', divs: boxes.filter(i => i.checked).map(i => i.dataset.id) }) }, '保存'),
+        h('button', { onclick: () => close(null) }, 'やめる'),
+        !isNew ? h('button', { class: 'danger', onclick: () => close({ del: true }), style: 'margin-left:auto' }, '削除') : null)];
   });
   if (!res) return;
   if (res.del) {
@@ -439,8 +440,8 @@ function importView() {
     h('div', { class: 'box' },
       h('label', { class: 'row' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'add', onchange: () => { imp.mode = 'add'; } }), '今の登録に追加する（同じ名前の選手はまとめる）'),
       h('label', { class: 'row' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'replace', onchange: () => { imp.mode = 'replace'; } }), '今の登録を消して、置き換える（確定済みのクラスは残す）'),
-      h('div', { class: 'row' }, h('button', { onclick: () => { imp = null; render(true); } }, 'やめる'),
-        h('button', { class: 'pri', disabled: !plan.players.length || imp.map.name < 0, onclick: () => doImport(plan) }, 'この内容で登録する'))),
+      h('div', { class: 'row' }, h('button', { class: 'pri', disabled: !plan.players.length || imp.map.name < 0, onclick: () => doImport(plan) }, 'この内容で登録する'),
+        h('button', { onclick: () => { imp = null; render(true); } }, 'やめる'))),
   ];
 }
 async function doImport(plan) {

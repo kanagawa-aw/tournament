@@ -43,8 +43,8 @@ function modal(build) {
   });
 }
 const askOk = (title, body, ok) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
-  h('button', { onclick: () => close(false) }, 'やめる'), h('button', { class: 'pri', onclick: () => close(true) }, ok || '確定'))]);
-const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'やめる'), h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'))]; });
+  h('button', { class: 'pri', onclick: () => close(true) }, ok || '確定'), h('button', { onclick: () => close(false) }, 'やめる'))]);
+const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'やめる'))]; });
 const tableNos = () => Array.from({ length: TABLES }, (_, i) => i + 1);
 
 // ---------- ログイン ----------
@@ -55,7 +55,7 @@ function viewLogin() {
   const go = async () => {
     me.name = STAFF ? '' : nm.value.trim(); saveMe(); err.textContent = '確認中…';
     try {
-      const j = await API.post('checkPass', { pass: pin.value });
+      const j = await withBusy(() => API.post('checkPass', { pass: pin.value }));
       if (!j.role) { err.textContent = 'パスワードが違います'; return; }
       PASS = pin.value; ROLE = j.role; lsSet('pass', PASS); lsSet('role', ROLE); err.textContent = '';
       start();
@@ -127,7 +127,7 @@ const askedStart = {};
 function askStart(c) {
   if (clsStarted(c) || document.querySelector('.modal')) return;
   modal(close => [h('div', { class: 'sb-q' }, 'このクラスの試合を開始しますか？'), h('div', { class: 'sb-t' }, shortTitle(c) + '（' + c.N + '名）'),
-    h('div', { class: 'sb-b' }, h('button', { class: 'big', onclick: () => close(false) }, 'いいえ'), h('button', { class: 'pri big', onclick: () => close(true) }, 'はい、開始する'))])
+    h('div', { class: 'sb-b' }, h('button', { class: 'pri big', onclick: () => close(true) }, 'はい、開始する'), h('button', { class: 'big', onclick: () => close(false) }, 'いいえ'))])
     .then(ok => { if (ok) startClass(c); });
   document.querySelector('.modal .m').classList.add('startbox');
 }
@@ -189,7 +189,7 @@ function tabLog() {
 }
 
 // ---------- 描画 ----------
-const STAFF_TABS = [['input', '試合入力'], ['final', '最終結果'], ['log', '履歴']];
+const STAFF_TABS = [['input', '試合の結果入力'], ['final', '最終結果']];
 const ADMIN_TABS = [['setup', '大会設定'], ['players', 'エントリー一覧'], ['brackets', 'トーナメント作成'], ['outputs', '結果・印刷']];
 function render(force) {
   const root = $('#root');
@@ -226,7 +226,7 @@ async function start() {
   document.querySelector('header h1').textContent = STAFF ? 'トーナメント進行管理' : isAdm() ? '大会情報（管理）' : '運営画面';
   root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…'));
   const cs = cacheGet('setup');
-  try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await loadSetup(); }
+  try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await withBusy(loadSetup); }
   catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '大会を開けませんでした：' + e.message), h('button', { onclick: goHome }, '大会の一覧へ')); return; }
   $('#ev').textContent = evTitle();
   if (isAdm() && !T.classes.length && tab === 'input') tab = SETUP.players.length ? 'brackets' : 'setup';

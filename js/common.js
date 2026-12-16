@@ -49,6 +49,8 @@ function busyOn() {
   busyTm = setTimeout(() => busyEl && busyEl.classList.add('show'), 250); // すぐ終わるときはチラつかせない
 }
 function busyOff() { if (--BUSY > 0) return; BUSY = 0; clearTimeout(busyTm); if (busyEl) busyEl.remove(); busyEl = null; }
+// 画面を開いたときなど、まだ何も表示できないあいだの読み込みにも使う
+async function withBusy(fn) { busyOn(); try { return await fn(); } finally { busyOff(); } }
 // 閲覧パスワード（観客・選手の画面用）
 function viewPass() { const v = lsGet('vpass', '') || lsGet('pass', ''); return v ? { vp: v } : {}; }
 let gateOpen = false;
@@ -99,7 +101,7 @@ async function fetchState(lastV) {
   return normState(st);
 }
 function recompute() { RS = {}; for (const c of T.classes) RS[c.id] = resolve(c, S); }
-function evTitle() { return [T.event.date, T.event.name].filter(Boolean).join('　'); }
+function evTitle(withDate) { return withDate ? [T.event.date, T.event.name].filter(Boolean).join('　') : (T.event.name || ''); } // 画面の見出しは大会名だけ（印刷用の結果表だけ日付付き）
 
 // ===== 勝ち上がりの計算 =====
 // 各枠: {k:'n',name} 選手 / {k:'e'} 対戦相手なし / {k:'p',src,t} 前の試合の結果待ち
@@ -297,9 +299,10 @@ function startPolling(cb, ms) {
     if (typeof PENDING !== 'undefined' && PENDING > 0) return; // 送信中は、古い状態で上書きしない
     busy = true;
     try {
-      const st = await fetchState(force || !S ? -1 : S.version);
+      const first = !S; // まだ何も表示していないときだけ「読み込み中」を出す
+      const get = async () => { const st = await fetchState(force || !S ? -1 : S.version); if (st && (!SETUP || st.setupRev !== SETUP.rev)) await loadSetup(); return st; };
+      const st = first ? await withBusy(get) : await get();
       if (st) {
-        if (!SETUP || st.setupRev !== SETUP.rev) await loadSetup();
         S = st; recompute(); cb(true); cacheSet('state', st);
       }
       if (syncEl) syncEl.textContent = '更新 ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -334,7 +337,7 @@ async function tournamentChooser(root, onPick, pass, opt) {
   opt = opt || {};
   root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
   try {
-    const all = await fetchTours(pass), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
+    const all = await withBusy(() => fetchTours(pass)), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
     const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => h('div', { class: 'it bk' },
       h('div', { class: 'click', style: 'flex:1 1 220px', onclick: () => { setTid(x.id); onPick(x.id); } }, h('b', null, x.name),
         h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),

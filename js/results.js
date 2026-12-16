@@ -17,7 +17,7 @@ function sheetSVG(c) {
   // タイトル帯
   rect(20, 14, PW - 40, 44, { fill: '#000' });
   T2(36, 36, c.title, 26, { bold: true, fill: '#fff', dom: true });
-  T2(PW - 36, 36, evTitle(), 17, { anchor: 'end', fill: '#fff', dom: true, bold: true });
+  T2(PW - 36, 36, evTitle(true), 17, { anchor: 'end', fill: '#fff', dom: true, bold: true });
 
   const blocks = blocksOf(c), two = blocks.length > 1;
   const pos = {}; // 試合ID → {x,y,w,h,dir}
@@ -200,9 +200,11 @@ function draw() {
 (async () => {
   if (!pickTid()) { tournamentChooser($('#root'), () => location.reload()); return; }
   try {
-    await loadSetup();
-    (SETUP.players || []).forEach(p => { if (p.team) teamMap[p.name] = p.team; });
-    S = normState(await API.get('state', { t: TID }));
+    await withBusy(async () => {
+      await loadSetup();
+      (SETUP.players || []).forEach(p => { if (p.team) teamMap[p.name] = p.team; });
+      S = normState(await API.get('state', { t: TID }));
+    });
     recompute();
   } catch (e) { $('#root').replaceChildren(h('div', { class: 'wrap box err' }, '読み込めませんでした：' + e.message)); return; }
   $('#ev').textContent = evTitle();
