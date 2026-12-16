@@ -84,10 +84,25 @@ function normState(st) {
 function buildT(setup) {
   SETUP = setup;
   TABLES = (setup.meta && +setup.meta.tables) || 4;
-  const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）' }));
+  const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）' })).map(splitBlocks);
   T = { event: setup.meta || {}, classes, byId: {} };
   classes.forEach(c => T.byId[c.id] = c);
   return T;
+}
+// 古い形式のデータ（A・Bブロックが1つの表に混ざっている）を、Aブロック／Bブロック／合同の試合に分ける
+function splitBlocks(c) {
+  const bl = c.blocks || [], one = bl.length ? bl[0] : c;
+  if (bl.length > 1 || !one.wbCols) return c;
+  const all = [].concat(...one.wbCols, ...(one.lbCols || []));
+  if (!all.some(id => /^B-/.test(id)) || !all.some(id => /^A-/.test(id))) return c;
+  const pick = (cols, pre) => cols.map(col => col.filter(id => id.startsWith(pre))).filter(col => col.length);
+  const blocks = ['A-', 'B-'].map((pre, i) => ({ name: ['Aブロック', 'Bブロック'][i], P: (one.P || 0) / 2, wbCols: pick(one.wbCols, pre), lbCols: pick(one.lbCols || [], pre) }));
+  const out = Object.assign({}, c, { blocks });
+  if (!c.mCols) {
+    const ids = c.matches.map(m => m.id);
+    if (ids.includes('M1')) out.mCols = ['M1', 'M2', 'M3'].filter(x => ids.includes(x)).map(x => [x]);
+  }
+  return out;
 }
 function myPass() { return (typeof PASS !== 'undefined' && PASS) || lsGet('pass', ''); }
 async function loadSetup() { const pw = myPass(); const st = pw ? await API.post('setup', { t: TID, pass: pw }) : await API.get('setup', { t: TID }); cacheSet('setup', st); return buildT(st); }

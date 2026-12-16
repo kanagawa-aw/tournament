@@ -107,7 +107,7 @@ function classView(c, opt) {
   // A・Bブロックがあるクラスは、Aブロック／Bブロック／決勝ラウンドをページで分ける
   let pages = null, pg = 0;
   if (multi) {
-    pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols ? ['決勝ラウンド'] : []);
+    pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
     if (active && bkPageAct[c.id] !== active) { bkPageAct[c.id] = active; bkPage[c.id] = pageOf(active); } // 競技中の試合があるページへ
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
@@ -118,12 +118,12 @@ function classView(c, opt) {
     if (multi && bi !== pg) return;
     const L = colLabels(b, multi), p = ''; // ブロック名はページの切り替えに出ている
     const wb = b.wbCols.slice(), wl = L.wb.slice();
-    if (!c.mCols && c.fCols) { c.fCols[0].forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
+    if (!multi && !c.mCols && c.fCols) { c.fCols[0].forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
     secs.push(h('div', { class: 'bk-t' }, p + '本戦'), bkSection(c, wb, wl, opt));
     secs.push(h('div', { class: 'bk-t' }, p + '敗者復活戦'), bkSection(c, b.lbCols, L.lb, opt));
   });
-  if (c.mCols && (!multi || pg === pages.length - 1)) {
-    const cols = [['M1', 'M2'], ['M3']], lb = ['本戦決勝／敗者復活準決勝', '敗者復活決勝'];
+  if ((c.mCols || multi && c.fCols) && (!multi || pg === pages.length - 1)) {
+    const cols = c.mCols ? [['M1', 'M2'], ['M3']] : [], lb = c.mCols ? ['本戦決勝／敗者復活準決勝', '敗者復活決勝'] : [];
     if (c.fCols) c.fCols[0].forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
     secs.push(h('div', { class: 'bk-t' }, '決勝ラウンド（A・Bブロック合同）'), bkSection(c, cols, lb, opt));
   }
