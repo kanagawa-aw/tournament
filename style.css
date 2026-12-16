@@ -169,7 +169,7 @@ label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-s
 .bk-r.w .bk-n{color:#fff}.bk-r.w .bk-s{background:var(--gold);color:#1b1d21}
 .bk-r.l .bk-n,.bk-r.l .bk-k{color:#7d8087;font-weight:400}
 .bk-r.e,.bk-r.p{cursor:default}.bk-r.e .bk-n,.bk-r.p .bk-n{font-weight:400;font-size:11px;color:#6d7077}
-.bk-wrap.hl .bk-m{opacity:.35}.bk-wrap.hl .bk-m.on-path{opacity:1}
+
 .bk-r.me{background:var(--goldbg)}.bk-r.me .bk-n{color:var(--gold)}
 @media print{.bk-wrap{overflow:visible}}
 .bk-m.st-void{opacity:.45}.bk-r.b .bk-n{color:#fff}
@@ -216,3 +216,7 @@ select.clsel option,select.clsel optgroup{background:#24272c;color:#ececec}
 .busy.show .busy-pill{display:flex}
 .spin{width:18px;height:18px;border:3px solid rgba(255,255,255,.25);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* PC：カーソルを合わせた選手の勝ち上がり */
+.bk-r.hv{background:var(--gold)}.bk-r.hv .bk-n{color:#1b1d21}.bk-r.hv .bk-k{color:#3a3320}
+.bk-m.hv-path .bk-box{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.bk-wrap .bk-r[data-n]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

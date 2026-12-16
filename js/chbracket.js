@@ -32,7 +32,7 @@ function bkCard(c, m, x, y, opt) {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
       const isW = r.status === 'done' && p.name === r.winner, isB = r.status === 'bye', isL = r.status === 'done' && p.name !== r.winner;
-      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, onclick: opt && (opt.onclick || opt.staff) ? null : e => { e.stopPropagation(); bkHL(p.name); } },
+      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, },
         h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' }, kanaOf(c, p.name)), h('span', { class: 'bk-s' }, isW ? 'W' : isL ? 'L' : ''));
     }
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
@@ -66,12 +66,24 @@ function bkOrder(c) {
 // いま競技中の試合＝順番の中で、まだ結果が出ていない最初の試合
 function bkActive(c) { const R = RS[c.id]; return bkOrder(c).find(id => R[id] && R[id].status === 'ready') || ''; }
 const bkLastAct = {};
-let bkName = '';
-function bkHL(name) {
-  bkName = bkName === name ? '' : name;
-  document.querySelectorAll('.bk-wrap').forEach(w => w.classList.toggle('hl', !!bkName));
-  document.querySelectorAll('.bk-m').forEach(m => m.classList.toggle('on-path', !!bkName && [...m.querySelectorAll('.bk-r')].some(r => r.dataset.n === bkName)));
-  document.querySelectorAll('.bk-r').forEach(r => r.classList.toggle('me', !!bkName && r.dataset.n === bkName));
+function bkHover(wrap) {
+  let cur = '';
+  const set = name => {
+    if (name === cur) return; cur = name;
+    wrap.querySelectorAll('.bk-r.hv').forEach(r => r.classList.remove('hv'));
+    wrap.querySelectorAll('.bk-m.hv-path').forEach(m => m.classList.remove('hv-path'));
+    if (!name) return;
+    wrap.querySelectorAll('.bk-r').forEach(r => { if (r.dataset.n === name) { r.classList.add('hv'); r.closest('.bk-m').classList.add('hv-path'); } });
+  };
+  const rowOf = e => e.target.closest && e.target.closest('.bk-r[data-n]');
+  let touch = false, x0 = 0, y0 = 0;
+  wrap.addEventListener('mouseover', e => { if (touch) return; const r = rowOf(e); set(r ? r.dataset.n : ''); });
+  wrap.addEventListener('mouseleave', () => { if (!touch) set(''); });
+  wrap.addEventListener('touchstart', e => { touch = true; const r = rowOf(e), t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; set(r && e.touches.length === 1 ? r.dataset.n : ''); }, { passive: true });
+  wrap.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 10) set(''); }, { passive: true }); // スクロールし始めたら消す
+  const end = () => { set(''); setTimeout(() => { touch = false; }, 600); };
+  wrap.addEventListener('touchend', end); wrap.addEventListener('touchcancel', end);
+  wrap.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); }); // 長押しメニューを出さない
 }
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
@@ -94,11 +106,12 @@ function classView(c, opt) {
   const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
   const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
-  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '赤い枠が競技中の試合です。カードを押して勝者を選びます（終わった試合は訂正できます）' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
+  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '赤い枠が競技中の試合です。カードを押して勝者を選びます（終わった試合は訂正できます）' : (window.matchMedia && matchMedia('(hover: hover)').matches ? '選手名にカーソルを合わせると勝ち上がりを表示' : '選手名に指を置いている間、勝ち上がりを表示')), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   const hlOk = !opt.staff; // 名前タップで勝ち上がりを光らせるのは観客画面だけ
-  out.push(h('div', { class: 'bk-wrap' + (hlOk && bkName ? ' hl' : '') }, inner));
+  const wrap = h('div', { class: 'bk-wrap' }, inner);
+  if (hlOk) bkHover(wrap); // PC：カーソルを合わせている間、スマホ：指を置いている間だけ、その選手の勝ち上がりに色が付く
+  out.push(wrap);
   setTimeout(() => {
-    if (hlOk && bkName) { const n = bkName; bkName = ''; bkHL(n); }
     // 運営画面：競技中の試合が変わったら、その試合が見える位置まで動かす
     if (opt.staff && active && bkLastAct[c.id] !== active) {
       bkLastAct[c.id] = active;
