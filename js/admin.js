@@ -112,7 +112,7 @@ function tabInput() {
   // いちばん最後に記録した結果（取り消し用）
   const mine = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).map(k => ({ k, id: k.split('|')[1], t: S.results[k].t || 0, w: S.results[k].w })).sort((a, b) => b.t - a.t)[0];
   return [h('div', { class: 'row' }, sel),
-    act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
+    act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : bkFinalIds(c).some(id => RS[c.id][id] && RS[c.id][id].status === 'ready') ? h('div', { class: 'box muted' }, '決勝待ち（全クラスの予選が終わったら「競技中」になります）') : null,
     !mine ? h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
       const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
       if (ok) stopClass(c);

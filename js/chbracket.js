@@ -53,18 +53,30 @@ function bkSrcLabel(c, src, t) {
   }
   return src + ' の' + wl;
 }
-// 試合の進む順番（回戦ごとに、本戦 → 敗者復活。ブロックはA → B）
+// 試合の進む順番：本戦（全勝が決まるまで。ブロックは回戦ごとにA → B、合同の本戦決勝M1まで）→ 敗者復活戦 → 合同の敗者復活（M2・M3）→ 決勝
 function bkOrder(c) {
   const bs = blocksOf(c), out = [];
-  const n = Math.max(...bs.map(b => Math.max(b.wbCols.length, b.lbCols.length)));
-  for (let k = 0; k < n; k++) { bs.forEach(b => (b.wbCols[k] || []).forEach(id => out.push(id))); bs.forEach(b => (b.lbCols[k] || []).forEach(id => out.push(id))); }
-  (c.mCols || []).forEach(col => col.forEach(id => out.push(id)));
-  (c.fCols || []).forEach(col => col.forEach(id => out.push(id)));
+  const nw = Math.max(...bs.map(b => b.wbCols.length)), nl = Math.max(...bs.map(b => b.lbCols.length));
+  for (let k = 0; k < nw; k++) bs.forEach(b => (b.wbCols[k] || []).forEach(id => out.push(id)));
+  const ms = [].concat(...(c.mCols || []));
+  ms.filter(id => id === 'M1').forEach(id => out.push(id));
+  for (let k = 0; k < nl; k++) bs.forEach(b => (b.lbCols[k] || []).forEach(id => out.push(id)));
+  ms.filter(id => id !== 'M1').forEach(id => out.push(id));
+  bkFinalIds(c).forEach(id => out.push(id));
   c.matches.forEach(m => { if (!out.includes(m.id)) out.push(m.id); });
   return out;
 }
-// いま競技中の試合＝順番の中で、まだ結果が出ていない最初の試合
-function bkActive(c) { const R = RS[c.id]; return bkOrder(c).find(id => R[id] && R[id].status === 'ready') || ''; }
+function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
+// 全クラスの予選（決勝以外）が終わったか。決勝はそれまで「競技中」にしない
+function bkQualDone() {
+  return T.classes.every(c => { const R = RS[c.id] || {}, f = bkFinalIds(c); return c.matches.every(m => f.includes(m.id) || !R[m.id] || R[m.id].status !== 'ready' && R[m.id].status !== 'wait'); });
+}
+// いま競技中の試合＝順番の中で、まだ結果が出ていない最初の試合（決勝は全クラスの予選が終わってから）
+function bkActive(c) {
+  const R = RS[c.id], id = bkOrder(c).find(id => R[id] && R[id].status === 'ready') || '';
+  if (id && bkFinalIds(c).includes(id) && !bkQualDone()) return '';
+  return id;
+}
 const bkLastAct = {};
 function bkHover(wrap) {
   let cur = '';
