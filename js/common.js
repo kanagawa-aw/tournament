@@ -76,7 +76,10 @@ function buildT(setup) {
   return T;
 }
 function myPass() { return (typeof PASS !== 'undefined' && PASS) || lsGet('pass', ''); }
-async function loadSetup() { const pw = myPass(); return buildT(pw ? await API.post('setup', { t: TID, pass: pw }) : await API.get('setup', { t: TID })); }
+async function loadSetup() { const pw = myPass(); const st = pw ? await API.post('setup', { t: TID, pass: pw }) : await API.get('setup', { t: TID }); cacheSet('setup', st); return buildT(st); }
+// 前回のデータを端末に残しておき、開いたらすぐ表示する（そのあと最新に更新）
+function cacheSet(k, v) { try { localStorage.setItem('c_' + k + '_' + TID, JSON.stringify(v)); } catch (e) { } }
+function cacheGet(k) { try { const v = localStorage.getItem('c_' + k + '_' + TID); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 async function fetchState(lastV) {
   const pw = myPass(), q = { t: TID, v: lastV == null ? -1 : lastV };
   const st = pw ? await API.post('state', Object.assign({ pass: pw }, q)) : await API.get('state', q);
@@ -283,17 +286,19 @@ function startPolling(cb, ms) {
       const st = await fetchState(force || !S ? -1 : S.version);
       if (st) {
         if (!SETUP || st.setupRev !== SETUP.rev) await loadSetup();
-        S = st; recompute(); cb(true);
+        S = st; recompute(); cb(true); cacheSet('state', st);
       }
       if (syncEl) syncEl.textContent = '更新 ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     } catch (e) { if (syncEl) syncEl.textContent = '通信できません（再試行中）'; }
     busy = false;
   }
+  // 前回のデータがあれば、通信を待たずにすぐ表示
+  if (!S) { const cs = cacheGet('setup'), cst = cacheGet('state'); if (cs && cst) { try { if (!SETUP || SETUP.rev !== cs.rev) buildT(cs); S = normState(cst); recompute(); cb(true); if (syncEl) syncEl.textContent = '更新中…'; } catch (e) { S = null; } } }
   tick(true); setInterval(() => { if (!document.hidden) tick(); }, ms + Math.floor(Math.random() * 1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   return tick;
 }
-function setState(st) { S = normState(st); recompute(); }
+function setState(st) { S = normState(st); recompute(); cacheSet('state', S); }
 
 // 再描画しても、横スクロールの位置を保つ
 function renderKeep(container, build) {

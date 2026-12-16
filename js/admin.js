@@ -43,7 +43,7 @@ function viewLogin() {
     try {
       const j = await API.post('checkPass', { pass: pin.value });
       if (!j.role) { err.textContent = 'パスワードが違います'; return; }
-      PASS = pin.value; ROLE = j.role; lsSet('pass', PASS); err.textContent = '';
+      PASS = pin.value; ROLE = j.role; lsSet('pass', PASS); lsSet('role', ROLE); err.textContent = '';
       start();
     } catch (e) { err.textContent = e.message; }
   };
@@ -59,7 +59,11 @@ async function setResult(c, m, name, clearTable) {
   const r = RS[c.id][m.id];
   const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), '記録する');
   if (!ok) return;
-  await run(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
+  // 送信を待たずに、画面をすぐ次の試合へ進める（失敗したら元に戻す）
+  const key = c.id + '|' + m.id, prev = S.results[key];
+  S.results[key] = { w: name, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; recompute(); render(true);
+  const res = await run(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
+  if (!res) { if (prev) S.results[key] = prev; else delete S.results[key]; recompute(); render(true); if (poll) poll(true); }
 }
 function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + m.id + ' 開始' }), 'テーブル' + n + 'に入れました'); }
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
@@ -214,7 +218,8 @@ async function start() {
   if (!pickTid()) return homeView();
   document.querySelector('header h1').textContent = STAFF ? 'トーナメント進行管理' : isAdm() ? '大会情報（管理）' : '運営画面';
   root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…'));
-  try { await loadSetup(); }
+  const cs = cacheGet('setup');
+  try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await loadSetup(); }
   catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '大会を開けませんでした：' + e.message), h('button', { onclick: goHome }, '大会の一覧へ')); return; }
   $('#ev').textContent = evTitle();
   if (isAdm() && !T.classes.length && tab === 'input') tab = SETUP.players.length ? 'brackets' : 'setup';
@@ -224,8 +229,13 @@ async function start() {
 }
 (async () => {
   if (PASS) {
-    try { const j = await API.post('checkPass', { pass: PASS }); ROLE = j.role; } catch (e) { $('#root').replaceChildren(h('div', { class: 'box err' }, '通信できません：' + e.message)); return; }
-    if (!ROLE) { PASS = ''; lsSet('pass', ''); }
+    // 前回ログインしたときの権限ですぐ開き、パスワードの確認は後ろで行う
+    const r0 = lsGet('role', '');
+    const chk = API.post('checkPass', { pass: PASS }).then(j => { if (j.role !== ROLE) { ROLE = j.role; lsSet('role', ROLE || ''); if (!ROLE) { PASS = ''; lsSet('pass', ''); } render(true); if (ROLE) start(); } });
+    if (r0) { ROLE = r0; start(); chk.catch(() => { }); return; }
+    try { await chk; } catch (e) { $('#root').replaceChildren(h('div', { class: 'box err' }, '通信できません：' + e.message)); return; }
+    if (!ROLE) render(true);
+    return;
   }
   if (ROLE) start(); else render(true);
 })();
