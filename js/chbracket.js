@@ -1,0 +1,86 @@
+'use strict';
+// ===== 線でつないだトーナメント表（左から右へ勝ち上がる形） =====
+const BK = { W: 210, H: 58, GX: 56, GY: 14, HEAD: 30 };
+function bkSection(c, cols, labels, opt) {
+  const pos = {}, cards = [], lines = [];
+  let maxY = 0;
+  cols.forEach((col, ci) => {
+    const x = ci * (BK.W + BK.GX) + 34;
+    let prev = -Infinity;
+    col.forEach(id => {
+      const m = matchById(c, id); if (!m) return;
+      const srcs = m.slots.filter(s => (s[0] === 'w') && pos[s[1]]).map(s => pos[s[1]]);
+      let y = srcs.length ? srcs.reduce((a, p) => a + p.y, 0) / srcs.length : prev + BK.H + BK.GY;
+      if (!isFinite(y)) y = 0;
+      if (y < prev + BK.H + BK.GY) y = prev + BK.H + BK.GY;
+      prev = y; pos[id] = { x, y };
+      srcs.forEach(p => lines.push([p.x + BK.W, p.y + BK.H / 2, x, y + BK.H / 2]));
+      cards.push(bkCard(c, m, x, y, opt));
+      maxY = Math.max(maxY, y + BK.H);
+    });
+  });
+  const W = cols.length * (BK.W + BK.GX) + 10, Hh = maxY + 10;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', Hh); svg.setAttribute('class', 'bk-lines');
+  lines.forEach(([x1, y1, x2, y2]) => { const mx = x1 + BK.GX / 2; const p = document.createElementNS(NS, 'path'); p.setAttribute('d', `M${x1} ${y1}H${mx}V${y2}H${x2}`); svg.append(p); });
+  const heads = h('div', { class: 'bk-heads', style: `width:${W}px` }, cols.map((_, i) => h('div', { class: 'bk-rh', style: `left:${i * (BK.W + BK.GX) + 34}px;width:${BK.W}px` }, labels[i] || '')));
+  return h('div', { class: 'bk-sec' }, heads, h('div', { class: 'bk-area', style: `width:${W}px;height:${Hh}px` }, svg, cards));
+}
+function bkCard(c, m, x, y, opt) {
+  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0;
+  const rows = r.parts.map((p, i) => {
+    if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
+    if (p.k === 'n') {
+      const isW = r.status === 'done' && p.name === r.winner, isB = r.status === 'bye', isL = r.status === 'done' && p.name !== r.winner;
+      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, onclick: opt && opt.onclick ? null : e => { e.stopPropagation(); bkHL(p.name); } },
+        h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' }, kanaOf(c, p.name)), h('span', { class: 'bk-s' }, isW ? 'W' : isL ? 'L' : ''));
+    }
+    if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
+    return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));
+  });
+  const el = h('div', { class: 'bk-m st-' + r.status + (tb ? ' on' : '') + (r.status === 'ready' ? ' rd' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
+    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+  if (opt && opt.onclick) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id]));
+  return el;
+}
+// ブロック決勝などは、わかりやすい名前で出す
+function bkSrcLabel(c, src, t) {
+  const wl = t === 'w' ? '勝者' : '敗者';
+  for (const b of (c.blocks || [])) {
+    const w = b.wbCols[b.wbCols.length - 1][0], l = b.lbCols[b.lbCols.length - 1][0], n = b.name || '';
+    if (c.blocks.length > 1 && src === w) return n + ' 本戦の' + wl;
+    if (c.blocks.length > 1 && src === l) return n + ' 敗者復活の' + wl;
+  }
+  return src + ' の' + wl;
+}
+let bkName = '';
+function bkHL(name) {
+  bkName = bkName === name ? '' : name;
+  document.querySelectorAll('.bk-wrap').forEach(w => w.classList.toggle('hl', !!bkName));
+  document.querySelectorAll('.bk-m').forEach(m => m.classList.toggle('on-path', !!bkName && [...m.querySelectorAll('.bk-r')].some(r => r.dataset.n === bkName)));
+  document.querySelectorAll('.bk-r').forEach(r => r.classList.toggle('me', !!bkName && r.dataset.n === bkName));
+}
+let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
+function classView(c, opt) {
+  const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  const secs = [];
+  for (const b of bs) {
+    const L = colLabels(b, multi), p = b.name ? b.name + '　' : '';
+    const wb = b.wbCols.slice(), wl = L.wb.slice();
+    if (!c.mCols && c.fCols) { c.fCols[0].forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
+    secs.push(h('div', { class: 'bk-t' }, p + '本戦'), bkSection(c, wb, wl, opt));
+    secs.push(h('div', { class: 'bk-t' }, p + '敗者復活戦'), bkSection(c, b.lbCols, L.lb, opt));
+  }
+  if (c.mCols) {
+    const cols = [['M1', 'M2'], ['M3']], lb = ['本戦決勝／敗者復活準決勝', '敗者復活決勝'];
+    if (c.fCols) c.fCols[0].forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
+    secs.push(h('div', { class: 'bk-t' }, '決勝ラウンド（A・Bブロック合同）'), bkSection(c, cols, lb, opt));
+  }
+  const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
+  const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };
+  const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
+  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '試合のカードをタップすると、勝者の訂正ができます' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
+  out.push(h('div', { class: 'bk-wrap' + (bkName ? ' hl' : '') }, inner));
+  setTimeout(() => { if (bkName) { const n = bkName; bkName = ''; bkHL(n); } }, 0);
+  return h('div', null, out);
+}

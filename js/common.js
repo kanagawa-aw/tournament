@@ -257,11 +257,11 @@ function setState(st) { S = normState(st); recompute(); }
 
 // 再描画しても、横スクロールの位置を保つ
 function renderKeep(container, build) {
-  const sl = [...container.querySelectorAll('.cols')].map(e => e.scrollLeft);
+  const sl = [...container.querySelectorAll('.cols,.bk-wrap')].map(e => e.scrollLeft);
   const y = window.scrollY;
   const nodes = build();
   container.replaceChildren(...[].concat(nodes).flat(Infinity).filter(Boolean));
-  container.querySelectorAll('.cols').forEach((e, i) => { if (sl[i]) e.scrollLeft = sl[i]; });
+  container.querySelectorAll('.cols,.bk-wrap').forEach((e, i) => { if (sl[i]) e.scrollLeft = sl[i]; });
   window.scrollTo(0, y);
 }
 

@@ -147,3 +147,30 @@ body.mon .stage{margin-top:4px}
 .box.ctitle{display:flex;justify-content:space-between;align-items:center;gap:8px}
 body.mon .live{font-size:13px;padding:3px 8px 2px}
 label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-select:none;user-select:none}
+/* ===== 線でつないだトーナメント表 ===== */
+.bk-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 6px;font-size:12px}
+.bk-zm{display:flex;align-items:center;gap:6px}.bk-zm button{min-width:38px;padding:4px 0}.bk-zl{font-size:12px;color:var(--sub);min-width:38px;text-align:center}
+.bk-wrap{overflow:auto;-webkit-overflow-scrolling:touch;background:#15171a;border:1px solid var(--line);border-radius:12px;padding:6px 4px 14px}
+.bk-t{font-family:var(--head);font-size:20px;letter-spacing:.08em;color:var(--gold);padding:14px 12px 2px;position:sticky;left:0;width:max-content}
+.bk-heads{position:relative;height:30px}
+.bk-rh{position:absolute;top:2px;height:22px;line-height:22px;text-align:center;font-size:11px;font-weight:700;color:#b9bcc2;background:#24272c;border-radius:4px;white-space:nowrap;overflow:hidden}
+.bk-area{position:relative;margin-top:4px}
+.bk-lines{position:absolute;left:0;top:0}.bk-lines path{fill:none;stroke:#4a4e56;stroke-width:1.5}
+.bk-m{position:absolute;width:210px;height:58px}
+.bk-id{position:absolute;left:-30px;top:0;width:26px;height:58px;display:flex;align-items:center;justify-content:flex-end;font-family:var(--head);font-size:13px;color:#7d8087}
+.bk-box{background:#2a2d33;border-radius:4px;overflow:hidden;border:1px solid #33363d}
+.bk-m.rd .bk-box{border-color:var(--gold2)}
+.bk-m.on .bk-box{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.bk-tb{position:absolute;right:0;top:-14px;font-size:10px;color:var(--red);font-weight:700}
+.bk-r{display:flex;align-items:center;height:28px;cursor:pointer}.bk-r+.bk-r{border-top:1px solid #1f2125}
+.bk-n{flex:0 1 auto;padding:0 6px 0 9px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.bk-k{flex:1 1 auto;font-size:9px;color:var(--sub);white-space:nowrap;overflow:hidden}
+.bk-s{flex:0 0 26px;margin-left:auto;align-self:stretch;display:flex;align-items:center;justify-content:center;font-family:var(--head);font-size:15px;background:#363a41;color:#9a9da3}
+.bk-r.w .bk-n{color:#fff}.bk-r.w .bk-s{background:var(--gold);color:#1b1d21}
+.bk-r.l .bk-n,.bk-r.l .bk-k{color:#7d8087;font-weight:400}
+.bk-r.e,.bk-r.p{cursor:default}.bk-r.e .bk-n,.bk-r.p .bk-n{font-weight:400;font-size:11px;color:#6d7077}
+.bk-wrap.hl .bk-m{opacity:.35}.bk-wrap.hl .bk-m.on-path{opacity:1}
+.bk-r.me{background:var(--goldbg)}.bk-r.me .bk-n{color:var(--gold)}
+@media print{.bk-wrap{overflow:visible}}
+.bk-m.st-void{opacity:.45}.bk-r.b .bk-n{color:#fff}
+.bk-r.p .bk-n,.bk-r.e .bk-n{max-width:none}
