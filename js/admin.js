@@ -16,7 +16,8 @@ async function api(fn, body) {
   const quick = (fn === 'result' || fn === 'start') && S && body && body.c;
   if (quick) {
     if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = { w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; else delete S.results[k]; }
-    else { S.started = S.started || {}; if (body.off) delete S.started[body.c]; else S.started[body.c] = Math.floor(Date.now() / 1000); }
+    else { S.started = S.started || {}; if (body.off) delete S.started[body.c]; else S.started[body.c] = Math.floor(Date.now() / 1000);
+      if (body.off && body.clear) Object.keys(S.results).forEach(k => { if (k.startsWith(body.c + '|')) delete S.results[k]; }); }
     recompute(); render(true);
   }
   PENDING++;
@@ -42,8 +43,8 @@ function modal(build) {
     document.body.append(ov);
   });
 }
-const askOk = (title, body, ok) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
-  h('button', { class: 'pri', onclick: () => close(true) }, ok || '確定'), h('button', { onclick: () => close(false) }, 'やめる'))]);
+const askOk = (title, body, ok, danger) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
+  h('button', { class: danger ? 'dangerfill' : 'pri', onclick: () => close(true) }, ok || '確定'), h('button', { onclick: () => close(false) }, 'やめる'))]);
 const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'やめる'))]; });
 const tableNos = () => Array.from({ length: TABLES }, (_, i) => i + 1);
 
@@ -117,11 +118,13 @@ function tabInput() {
       const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
       if (ok) stopClass(c);
     } }, '× 中止する')) : null,
-    mine ? h('div', { class: 'row' }, h('button', { onclick: async () => {
-      const ok = await askOk('直前の記録を取り消します', h('p', null, mine.id + '：' + mine.w + ' の勝ち　を取り消して、この試合をやり直せる状態に戻します。'), '取り消す');
-      if (ok) runQuick(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
-    } }, '↶ 直前の記録を取り消す（' + mine.id + '：' + mine.w + '）')) : null,
-    classView(c, { onclick: editMatch, staff: true })];
+    classView(c, { onclick: editMatch, staff: true }),
+    mine ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
+      const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
+      if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), '初期状態に戻す')) return;
+      if (!await askOk('本当に戻しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'はい、すべて消す', true)) return;
+      resetClass(c);
+    } }, '↺ トーナメントを初期状態に戻す')) : null];
 }
 const askedStart = {};
 function askStart(c) {
@@ -134,6 +137,16 @@ function askStart(c) {
 function stopClass(c) {
   lsSet('start_' + TID + '_' + c.id, ''); askedStart[c.id] = true; toast('中止しました');
   api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }).catch(() => { });
+}
+async function resetClass(c) {
+  lsSet('start_' + TID + '_' + c.id, ''); askedStart[c.id] = true; bkLastAct[c.id] = '';
+  try {
+    const j = await api('start', { c: c.id, off: true, clear: true, msg: shortTitle(c) + '：トーナメントを初期状態に戻す' });
+    // Google側（Code.gs）が古いときは、結果を1つずつ消す
+    const left = Object.keys((j && j.results) || {}).filter(k => k.startsWith(c.id + '|'));
+    for (const k of left) await api('result', { c: c.id, id: k.split('|')[1], w: null, msg: shortTitle(c) + ' ' + k.split('|')[1] + '：初期化で取り消し' });
+    toast('初期状態に戻しました');
+  } catch (e) { toast('戻せませんでした：' + e.message + '（もう一度お試しください）', 6000); }
 }
 function startClass(c) {
   lsSet('start_' + TID + '_' + c.id, '1'); bkLastAct[c.id] = ''; toast('開始しました');
