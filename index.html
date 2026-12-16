@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>トーナメント進行状況</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="top"><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">OFFICIAL LIVE</span></div><div class="ev" id="ev"></div><h1>トーナメント進行状況</h1><div class="sync" id="sync">読み込み中…</div></header>
+<div class="wrap" id="main">
+  <div id="pick"></div>
+  <div id="live" hidden>
+    <h2>クラスを選ぶ</h2>
+    <div class="row" id="clsrow"></div>
+    <details class="find"><summary>選手の名前で探す</summary>
+      <div class="row"><input type="search" id="q" placeholder="名前（漢字・カタカナ）で検索" style="flex:1"></div>
+      <div id="found"></div>
+    </details>
+    <div id="view"></div>
+    <p class="muted">表は自動で更新されます。●が勝ち上がりです。</p>
+    <p class="muted"><a href="#" id="other">大会の一覧へ（ほかの大会・開催済みの大会）</a>　<a href="#" id="entry">選手の申し込み</a></p>
+  </div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script>
+let cur = lsGet('viewCls', '');
+function renderFound() {
+  const box = $('#found'); const q = $('#q').value.trim();
+  if (!q) { box.replaceChildren(); return; }
+  const items = [];
+  for (const c of T.classes) for (const name of playersOf(c)) {
+    if (!(name.includes(q) || (kanaOf(c, name) || '').includes(q))) continue;
+    const ms = c.matches.filter(m => RS[c.id][m.id].parts.some(p => p.k === 'n' && p.name === name) && ['ready', 'done'].includes(RS[c.id][m.id].status));
+    const next = ms.find(m => RS[c.id][m.id].status === 'ready');
+    const lost = ms.filter(m => RS[c.id][m.id].status === 'done' && RS[c.id][m.id].loser === name).length;
+    const won = ms.filter(m => RS[c.id][m.id].status === 'done' && RS[c.id][m.id].winner === name).length;
+    const st = next ? `次は ${next.id}` : '試合なし／待機中';
+    items.push(h('div', { class: 'it click', onclick: () => { cur = c.id; lsSet('viewCls', cur); $('#clsrow select').value = cur; renderView(); window.scrollTo(0, $('#view').offsetTop - 10); } },
+      h('div', null, h('b', null, name), h('div', { class: 't' }, shortTitle(c) + '　' + won + '勝' + lost + '敗'), h('div', { class: 't' }, st)), h('span', { class: 'badge' }, '表を見る')));
+  }
+  box.replaceChildren(h('div', { class: 'list' }, items.length ? items.slice(0, 30) : h('div', { class: 'muted' }, '見つかりません')));
+}
+function renderView() {
+  if (!T.classes.length || S.hidden) { $('#view').replaceChildren(h('div', { class: 'box muted' }, 'トーナメント表と結果は、まだ公開されていません。公開までお待ちください。')); return; }
+  if (!T.byId[cur]) cur = T.classes[0].id;
+  const cc = T.byId[cur], cs = classState(cc);
+  renderKeep($('#view'), () => [h('div', { class: 'box ctitle' }, h('b', null, cc.title), cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'badge' }, '終了') : h('span', { class: 'badge' }, '開始前')), classView(cc)]);
+}
+function renderSel() {
+  const sel = T.classes.length ? classSelect(v => { cur = v; lsSet('viewCls', v); renderView(); window.scrollTo(0, $('#clsrow').offsetTop - 10); }) : h('span');
+  sel.classList.add('clsel');
+  if (T.byId[cur]) sel.value = cur; $('#clsrow').replaceChildren(sel);
+}
+let selRev = -1;
+function all() {
+  $('#ev').textContent = evTitle();
+  const sig = SETUP.rev + '|' + T.classes.map(classState).join(',');
+  if (sig !== selRev) { selRev = sig; renderSel(); }
+  renderFound(); renderView();
+}
+function openT() {
+  $('#pick').replaceChildren(); $('#live').hidden = false;
+  $('#entry').href = 'entry.html?t=' + TID;
+  startPolling(all, 20000);
+}
+$('#q').addEventListener('input', renderFound);
+$('#other').addEventListener('click', e => { e.preventDefault(); lsSet('tid', ''); location.href = location.pathname; });
+function home() {
+  $('#live').hidden = true; $('#ev').textContent = ''; document.querySelector('header h1').textContent = '大会の一覧';
+  tournamentChooser($('#pick'), () => { document.querySelector('header h1').textContent = 'トーナメント進行状況'; openT(); }, '', {
+    extra: x => x.entryOpen && tStatus(x) !== 'past' ? [h('a', { href: 'entry.html?t=' + x.id }, h('button', null, 'エントリーする'))] : [],
+    openLabel: 'トーナメント・結果', public: true });
+}
+if (new URLSearchParams(location.search).get('t')) { pickTid(); openT(); } else home();
+</script></body></html>

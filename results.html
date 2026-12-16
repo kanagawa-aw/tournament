@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>結果・印刷</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.sheet{background:#fff;margin:14px auto;box-shadow:0 1px 6px rgba(0,0,0,.15);width:min(100%,1587px)}
+.sheet svg{display:block;width:100%;height:auto}
+.winners{max-width:900px;margin:14px auto;background:#fff;color:#111;padding:20px;border-radius:6px}
+.winners h1{font-size:20px;margin:0 0 4px}
+.winners table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.winners th,.winners td{border:1px solid #333;padding:6px 8px;text-align:left;vertical-align:top}
+.winners th{background:#111;color:#fff;font-weight:700}
+.winners td.cl{font-weight:700;white-space:nowrap}
+.winners .tm{display:block;font-size:11px;color:#555}
+.snsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;padding:12px}
+.snsgrid .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.snsgrid canvas{width:100%;height:auto;display:block;border-radius:4px}
+@media print{
+  @page{size:A3 landscape;margin:6mm}
+  body{background:#fff;color:#111}
+  .winners{margin:0;border-radius:0}
+  .bar,header.top{display:none}
+  .sheet{box-shadow:none;margin:0;width:100%;height:283mm;overflow:hidden;page-break-after:always;break-after:page;page-break-inside:avoid}
+  .sheet svg{width:auto;height:283mm;max-width:100%;margin:0 auto}
+  .sheet:last-child{page-break-after:auto;break-after:auto}
+  body.a4 .winners{padding:0}
+}
+body.a4{}
+</style>
+</head><body>
+<header class="top"><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">RESULTS</span></div><div class="ev" id="ev"></div><h1 id="ttl">結果・印刷</h1></header>
+<div id="bar" class="bar"></div>
+<div id="root"><div class="wrap muted">読み込み中…</div></div>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/results.js"></script>
+</body></html>

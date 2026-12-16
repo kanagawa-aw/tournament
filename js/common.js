@@ -1,0 +1,275 @@
+'use strict';
+// ===== 共通部品 =====
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(3)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const $ = (s, r) => (r || document).querySelector(s);
+const obj = x => (Array.isArray(x) || !x) ? {} : x;
+let TABLES = 4;
+const isMid = id => /^M\d$/.test(id);
+let T = null, S = null, RS = {}, SETUP = null, TID = '';
+
+// ===== サーバー（Google Apps Script）との通信 =====
+const API = {
+  url() { if (!window.GAS_URL || /ここに/.test(window.GAS_URL)) throw new Error('config.js に Google Apps Script のURLが設定されていません'); return window.GAS_URL; },
+  async get(fn, params) {
+    const q = new URLSearchParams(Object.assign({ fn }, params || {}));
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(API.url() + '?' + q.toString(), { cache: 'no-store', signal: ctl.signal });
+      const j = await r.json(); if (j && j.error) throw new Error(j.error); return j;
+    } finally { clearTimeout(tm); }
+  },
+  async post(fn, body) {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const r = await fetch(API.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn }, body || {})), signal: ctl.signal });
+      const j = await r.json(); if (j && j.error) throw new Error(j.error); return j;
+    } catch (e) { if (e.name === 'AbortError') throw new Error('通信に時間がかかっています。結果が入ったか、画面で確認してください'); throw e; }
+    finally { clearTimeout(tm); }
+  }
+};
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+
+// どの大会を表示するか（URLの ?t=… か、前回選んだもの）
+function pickTid() {
+  const u = new URLSearchParams(location.search).get('t');
+  TID = (u || lsGet('tid', '') || '').replace(/[^a-z0-9]/g, '');
+  return TID;
+}
+function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); u.searchParams.set('t', id); history.replaceState(null, '', u.toString()); }
+
+function normState(st) {
+  st.results = obj(st.results); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
+  st.recent = Array.isArray(st.recent) ? st.recent : []; st.version = st.version || 0; return st;
+}
+// 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
+function buildT(setup) {
+  SETUP = setup;
+  TABLES = (setup.meta && +setup.meta.tables) || 4;
+  const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）' }));
+  T = { event: setup.meta || {}, classes, byId: {} };
+  classes.forEach(c => T.byId[c.id] = c);
+  return T;
+}
+function myPass() { return (typeof PASS !== 'undefined' && PASS) || lsGet('pass', ''); }
+async function loadSetup() { const pw = myPass(); return buildT(pw ? await API.post('setup', { t: TID, pass: pw }) : await API.get('setup', { t: TID })); }
+async function fetchState(lastV) {
+  const pw = myPass(), q = { t: TID, v: lastV == null ? -1 : lastV };
+  const st = pw ? await API.post('state', Object.assign({ pass: pw }, q)) : await API.get('state', q);
+  if (st.same) return null;
+  return normState(st);
+}
+function recompute() { RS = {}; for (const c of T.classes) RS[c.id] = resolve(c, S); }
+function evTitle() { return [T.event.date, T.event.name].filter(Boolean).join('　'); }
+
+// ===== 勝ち上がりの計算 =====
+// 各枠: {k:'n',name} 選手 / {k:'e'} 対戦相手なし / {k:'p',src,t} 前の試合の結果待ち
+function resolve(c, st) {
+  const R = {};
+  for (const m of c.matches) {
+    const parts = m.slots.map(s => {
+      if (s[0] === 'n') return { k: 'n', name: s[1] };
+      if (s[0] === 'b') { const w = st.walkins[c.id + '|' + m.id]; return w ? { k: 'n', name: w, walkin: true } : { k: 'e' }; }
+      const src = R[s[1]];
+      const v = s[0] === 'w' ? src.winner : src.loser;
+      if (v != null) return { k: 'n', name: v };
+      return src.settled ? { k: 'e' } : { k: 'p', src: s[1], t: s[0] };
+    });
+    const [a, b] = parts; const r = { id: m.id, parts, winner: null, loser: null, settled: false, status: 'wait', invalid: false };
+    const cnd = m.cond && R[m.cond];
+    if (cnd && cnd.settled && cnd.status === 'done' && cnd.winner === cnd.parts[0].name) {
+      // 決勝で全勝の選手が勝ったので、2戦目はなし
+      r.status = 'skip'; r.settled = true; r.winner = cnd.winner; r.loser = cnd.loser;
+    } else if (a.k === 'n' && b.k === 'n') {
+      const res = st.results[c.id + '|' + m.id];
+      if (res && (res.w === a.name || res.w === b.name)) { r.winner = res.w; r.loser = res.w === a.name ? b.name : a.name; r.settled = true; r.status = 'done'; r.by = res.by; r.t = res.t; }
+      else { r.status = 'ready'; if (res) r.invalid = true; }
+    } else if ((a.k === 'n' && b.k === 'e') || (a.k === 'e' && b.k === 'n')) {
+      r.winner = (a.k === 'n' ? a : b).name; r.settled = true; r.status = 'bye';
+    } else if (a.k === 'e' && b.k === 'e') { r.settled = true; r.status = 'void'; }
+    R[m.id] = r;
+  }
+  return R;
+}
+function tableOf(c, id) { for (let n = 1; n <= TABLES; n++) { const t = S.tables['t' + n]; if (t && t.c === c && t.id === id) return n; } return 0; }
+function matchById(c, id) { return c.matches.find(m => m.id === id); }
+function kanaOf(c, name) { if (c.kana && c.kana[name]) return c.kana[name]; const p = SETUP && SETUP.players && SETUP.players.find(x => x.name === name); return (p && p.kana) || ''; }
+function colLabels(b, inBlock) {
+  const n = b.wbCols.length, lbn = b.lbCols.length;
+  const wb = b.wbCols.map((_, i) => { const r = i + 1; return r === n ? (inBlock ? 'ブロック決勝' : '本戦決勝') : r === n - 1 ? '準決勝' : r === n - 2 ? '準々決勝' : r + '回戦'; });
+  const lb = b.lbCols.map((_, i) => i === lbn - 1 ? (inBlock ? '敗者復活ブロック決勝' : '敗者復活決勝') : '敗者復活 ' + (i + 1) + '回戦');
+  return { wb, lb };
+}
+// クラス内のブロック（NOVICEはA・Bの2つ、それ以外は1つ）
+function blocksOf(c) { return c.blocks || [{ name: '', wbCols: c.wbCols, lbCols: c.lbCols }]; }
+function firstRoundIds(c) { return blocksOf(c).flatMap(b => b.wbCols[0]); }
+function playersOf(c) { const set = new Set(c.names); for (const k in S.walkins) if (k.startsWith(c.id + '|')) set.add(S.walkins[k]); return [...set]; }
+function shortTitle(c) { return c.title.replace(/（\d+名）/, ''); }
+
+// ===== 表示部品 =====
+function matchCard(c, m, opt) {
+  opt = opt || {};
+  const r = RS[c.id][m.id]; const tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0;
+  const rows = r.parts.map((p, i) => {
+    if (p.k === 'n') {
+      const isW = r.status === 'done' && p.name === r.winner, isL = r.status === 'done' && p.name !== r.winner;
+      const kn = kanaOf(c, p.name);
+      if (r.status === 'skip') return h('div', { class: 'pr e' }, i === 0 ? '2戦目はありません（全勝の選手がF1に勝利）' : '');
+      return h('div', { class: 'pr' + (isW ? ' w' : '') + (isL ? ' l' : '') },
+        h('span', { class: 'nm' }, p.name), kn ? h('span', { class: 'kn' }, kn) : null, p.walkin ? h('span', { class: 'kn' }, '飛入') : null,
+        isW ? h('span', { class: 'mk' }, '◯') : (r.status === 'bye' ? h('span', { class: 'mk muted' }, '勝ち上がり') : null));
+    }
+    if (r.status === 'skip') return h('div', { class: 'pr e' }, i === 0 ? '2戦目はありません（全勝の選手がF1に勝利）' : '');
+    if (p.k === 'e') return h('div', { class: 'pr e' }, m.slots[i][0] === 'b' ? 'BYE' : '―');
+    return h('div', { class: 'pr p' }, p.src + ' の' + (p.t === 'w' ? '勝者' : '敗者'));
+  });
+  const el = h('div', { class: 'mc st-' + r.status + (tb ? ' on' : '') + (opt.onclick ? ' click' : ''), 'data-id': m.id },
+    h('div', { class: 'mid' }, h('b', null, m.id), r.invalid ? h('span', { class: 'err' }, '要確認') : null),
+    rows, tb ? h('div', { class: 'tb' }, 'テーブル' + tb + ' 試合中') : null);
+  if (opt.onclick) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id]));
+  return el;
+}
+function colsView(c, ids, labels, opt) {
+  return h('div', { class: 'cols' }, ids.map((col, i) =>
+    h('div', { class: 'col' }, h('h3', null, labels[i]), col.map(id => matchCard(c, matchById(c, id), opt)))));
+}
+function qualOf(c) { return c.qual || { all: c.wbCols[c.wbCols.length - 1][0], one: c.lbCols[c.lbCols.length - 1][0] }; }
+// 順位（決勝の結果から自動。運営が「最終結果」で入れた場合はそちらを優先）
+function placings(c) {
+  const R = RS[c.id], q = qualOf(c), f = S.finals[c.id] || {};
+  const auto = { first: '', second: '', third: '' };
+  const F1 = R.F1, F2 = R.F2;
+  const fin = F2 && (F2.status === 'done' || F2.status === 'skip') ? F2 : (!F2 && F1 && F1.status === 'done' ? F1 : null);
+  if (fin) { auto.first = fin.winner; auto.second = fin.loser; }
+  if (R[q.one] && R[q.one].status === 'done') auto.third = R[q.one].loser;
+  return { first: f.first || auto.first, second: f.second || auto.second, third: f.third || auto.third, manual: !!(f.first || f.second || f.third), auto };
+}
+function resultBox(c) {
+  const R = RS[c.id]; const q = qualOf(c), pl = placings(c);
+  const d = x => x || '―';
+  const blk = !!c.mCols;
+  return h('div', { class: 'res' },
+    h('div', null, h('b', null, '予選結果：全勝（' + (blk ? 'M1 本戦決勝' : '本戦決勝') + 'の勝者）'), d(R[q.all].winner)),
+    h('div', null, h('b', null, '予選結果：1敗（' + (blk ? 'M3 敗者復活決勝' : '敗者復活決勝') + 'の勝者）'), d(R[q.one].winner)),
+    h('div', { class: 'gold' }, h('b', null, '最終結果：優勝'), d(pl.first)),
+    h('div', null, h('b', null, '最終結果：準優勝'), d(pl.second)),
+    h('div', null, h('b', null, '最終結果：3位'), d(pl.third)));
+}
+function classView(c, opt) {
+  const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  for (const b of bs) {
+    const L = colLabels(b, multi), p = b.name ? b.name + '　' : '';
+    if (multi) out.push(h('div', { class: 'blk-h' }, b.name));
+    out.push(h('div', { class: 'sec-h' }, p + '本戦'), colsView(c, b.wbCols, L.wb, opt),
+      h('div', { class: 'sec-h' }, p + '敗者復活戦'), colsView(c, b.lbCols, L.lb, opt));
+  }
+  if (c.mCols) out.push(h('div', { class: 'blk-h' }, 'A・Bブロック合同（決勝進出をかけた試合）'),
+    h('p', { class: 'muted' }, 'M1の勝者が「全勝」、M3の勝者が「1敗」で決勝に進みます。'),
+    colsView(c, c.mCols, ['本戦決勝', '敗者復活 準決勝', '敗者復活決勝'], opt));
+  if (c.fCols) out.push(h('div', { class: 'blk-h' }, '決勝（全勝 vs 1敗）'),
+    h('p', { class: 'muted' }, c.fCols[0].length > 1 ? '1敗の選手がF1に勝った場合だけ、F2（2戦目）を行います。' : ''),
+    colsView(c, [c.fCols[0]], ['決勝'], opt));
+  return h('div', null, out);
+}
+function nowPlaying() {
+  const out = [];
+  for (let n = 1; n <= TABLES; n++) {
+    const t = S.tables['t' + n]; let item = { n, t: null };
+    if (t && T.byId[t.c]) { const c = T.byId[t.c], m = matchById(c, t.id); if (m) item = { n, c, m, r: RS[c.id][m.id], t }; }
+    out.push(item);
+  }
+  return out;
+}
+function tableCard(it) {
+  const tn = h('div', { class: 'tn' }, 'TABLE', h('b', null, String(it.n)));
+  if (!it.c) return h('div', { class: 'tcard' }, tn, h('div', { class: 'idle' }, '準備中'));
+  const [a, b] = it.r.parts.map(p => p.k === 'n' ? p.name : '―');
+  return h('div', { class: 'tcard on' }, tn, h('div', { class: 'cl' }, shortTitle(it.c) + '　' + it.m.id),
+    h('div', { class: 'vs' }, a, h('span', { class: 'x' }, 'VS'), b));
+}
+// クラスの進み具合：'live'（試合が始まって、まだ終わっていない）／'done'（終了）／''（開始前）
+function classState(c) {
+  if (!RS[c.id]) return '';
+  if (placings(c).first) return 'done';
+  return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) ? 'live' : '';
+}
+function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
+function classSelect(onchange, withAll) {
+  const sel = h('select', { onchange: () => onchange(sel.value) });
+  if (withAll) sel.append(h('option', { value: '' }, '全クラス'));
+  const groups = {};
+  T.classes.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
+  for (const g in groups) { const og = h('optgroup', { label: g }); groups[g].forEach(c => {
+      const cs = classState(c);
+      og.append(h('option', { value: c.id }, (cs === 'live' ? '● LIVE　' : '') + shortTitle(c) + '（' + c.N + '名）' + (cs === 'done' ? '　終了' : '') + (withAll && c.blocks ? '　A・B両方' : '')));
+      if (withAll && c.blocks) c.blocks.forEach((b, i) => og.append(h('option', { value: c.id + '|' + 'AB'[i] + '-' }, shortTitle(c) + '　' + b.name + '（M1〜M3を含む）')));
+    }); sel.append(og); }
+  return sel;
+}
+function toast(msg, ms) { const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), ms || 2200); }
+function fmtTime(ts) { const d = new Date(ts * 1000); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+// ===== 自動更新 =====
+function startPolling(cb, ms) {
+  let busy = false;
+  const syncEl = $('#sync');
+  async function tick(force) {
+    if (busy || !TID) return; busy = true;
+    try {
+      const st = await fetchState(force || !S ? -1 : S.version);
+      if (st) {
+        if (!SETUP || st.setupRev !== SETUP.rev) await loadSetup();
+        S = st; recompute(); cb(true);
+      }
+      if (syncEl) syncEl.textContent = '更新 ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (e) { if (syncEl) syncEl.textContent = '通信できません（再試行中）'; }
+    busy = false;
+  }
+  tick(true); setInterval(() => { if (!document.hidden) tick(); }, ms + Math.floor(Math.random() * 1000));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  return tick;
+}
+function setState(st) { S = normState(st); recompute(); }
+
+// 再描画しても、横スクロールの位置を保つ
+function renderKeep(container, build) {
+  const sl = [...container.querySelectorAll('.cols')].map(e => e.scrollLeft);
+  const y = window.scrollY;
+  const nodes = build();
+  container.replaceChildren(...[].concat(nodes).flat(Infinity).filter(Boolean));
+  container.querySelectorAll('.cols').forEach((e, i) => { if (sl[i]) e.scrollLeft = sl[i]; });
+  window.scrollTo(0, y);
+}
+
+// ===== 大会の一覧 =====
+function todayStr() { const d = new Date(); return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); }
+function tStatus(x) { const d = (x.date || '').replace(/-/g, '.'), t = todayStr(); if (!d) return 'up'; return d < t ? 'past' : d === t ? 'today' : 'up'; }
+function sortTours(list) { return list.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0)); }
+async function fetchTours(pass) { const j = pass ? await API.post('list', { pass }) : await API.get('list'); return sortTours(j.tournaments || []); }
+// 大会を選ぶ画面（itemExtra: 各行に足すボタン）
+async function tournamentChooser(root, onPick, pass, opt) {
+  opt = opt || {};
+  root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
+  try {
+    const list = await fetchTours(pass);
+    const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => h('div', { class: 'it bk' },
+      h('div', { class: 'click', style: 'flex:1 1 220px', onclick: () => { setTid(x.id); onPick(x.id); } }, h('b', null, x.name),
+        h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),
+        x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
+      h('div', { class: 'row', style: 'margin:0' }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, 'トーナメント公開前') : h('button', { class: 'pri', onclick: () => { setTid(x.id); onPick(x.id); } }, opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る'))))))] : [];
+    const now = list.filter(x => tStatus(x) !== 'past'), past = list.filter(x => tStatus(x) === 'past');
+    root.replaceChildren(...[...(opt.head || []), ...sec(opt.upTitle || '開催予定・開催中の大会', now.slice().reverse()), ...sec(opt.pastTitle || '開催済みの大会', past),
+      !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null].filter(Boolean));
+    const sy = $('#sync'); if (sy) sy.textContent = '';
+  } catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '読み込めませんでした：' + e.message)); }
+}
