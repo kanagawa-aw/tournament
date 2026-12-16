@@ -68,6 +68,14 @@ const bkOpen = r => r && (r.status === 'ready' || r.status === 'wait');
 function bkQualDone() {
   return T.classes.every(c => { const R = RS[c.id] || {}, f = bkFinalIds(c); return c.matches.every(m => f.includes(m.id) || !bkOpen(R[m.id])); });
 }
+// 決勝の順番：レフト → ライト。それぞれ NOVICE → C → B → A → WOMEN → S（同じクラスは登録順＝軽い階級から）
+function bkFinalOrder() {
+  const hand = c => /レフト|左/.test(c.hand || c.title) ? 0 : 1;
+  const grp = c => { const g = (c.group || c.title || '').toUpperCase(); const k = ['NOVICE', 'C', 'B', 'A', 'WOMEN', 'S'].findIndex(x => g.startsWith(x)); return k < 0 ? 9 : k; };
+  return T.classes.map((c, i) => ({ c, i })).sort((x, y) => hand(x.c) - hand(y.c) || grp(x.c) - grp(y.c) || x.i - y.i).map(x => x.c);
+}
+// いま決勝をしているクラス（順番の中で、決勝が終わっていない最初のクラス）
+function bkFinalClass() { const c = bkFinalOrder().find(c => bkFinalIds(c).some(id => bkOpen((RS[c.id] || {})[id]))); return c ? c.id : ''; }
 // いま競技中の試合（テーブルごとに1つ）
 function bkActives(c) {
   const R = RS[c.id], L = bkLanes(c), out = [];
@@ -75,7 +83,7 @@ function bkActives(c) {
   L.blocks.forEach(ids => { const a = first(ids); if (a) out.push(a); });
   if (L.blocks.every(ids => !ids.some(id => bkOpen(R[id])))) {
     const a = first(L.joint); if (a) out.push(a);
-    else if (!L.joint.some(id => bkOpen(R[id])) && bkQualDone()) { const f = first(L.fin); if (f) out.push(f); }
+    else if (!L.joint.some(id => bkOpen(R[id])) && bkQualDone() && bkFinalClass() === c.id) { const f = first(L.fin); if (f) out.push(f); }
   }
   return out;
 }
