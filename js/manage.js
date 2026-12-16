@@ -76,7 +76,7 @@ function tabSetup() {
   const df = h('input', { type: 'checkbox', checked: m.doubleFinal !== false });
   const base = location.href.replace(/admin\.html.*$/, '');
   const urls = [['選手の申し込み', base + 'entry.html?t=' + TID], ['観客用（スマホ）', base + '?t=' + TID], ['会場モニター用', base + 'display.html?t=' + TID], ['運営・管理用', base + 'admin.html?t=' + TID], ['結果・印刷', base + 'results.html?t=' + TID]];
-  const imp2 = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: e => importOldJson(e.target.files[0]) });
+  const imp2 = h('input', { type: 'file', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; toast('読み込み中…（' + f.name + '）'); try { await importOldJson(f); } catch (err) { toast('読み込めませんでした：' + err.message, 6000); } } });
   const cats = catsOf();
   const cIn = h('input', { type: 'text', placeholder: 'クラス（例：Cクラス・NOVICE・WOMEN）', style: 'flex:1;min-width:160px' });
   const wIn = h('input', { type: 'text', placeholder: '階級（例：75kg以下級。なければ空）', style: 'flex:1;min-width:160px' });
@@ -131,8 +131,8 @@ function applyFinalsRule(ed) {
 // 以前の形式（tournaments.json）を取り込む
 async function importOldJson(file) {
   if (!file) return;
-  let j; try { j = JSON.parse(await file.text()); } catch (e) { return toast('読み込めませんでした（JSONではありません）', 5000); }
-  if (!j.classes) return toast('トーナメント表のデータではありません', 5000);
+  let j; try { j = JSON.parse(await new Response(file).text()); } catch (e) { return toast('読み込めませんでした（JSONではありません）', 5000); }
+  if (!j || !j.classes) return toast('トーナメント表のデータではありません（選んだファイル：' + file.name + '）', 6000);
   const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。いま登録されているクラス・選手は置き換わります。'), hasAnyResults() ? h('p', { class: 'err' }, '入力済みの結果があります。取り込んだ後に「進行データを初期化」をしてください。') : null), '取り込む');
   if (!ok) return;
   await saveSetup(ed => {
