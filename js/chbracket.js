@@ -32,7 +32,7 @@ function bkCard(c, m, x, y, opt) {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
       const isW = r.status === 'done' && p.name === r.winner, isB = r.status === 'bye', isL = r.status === 'done' && p.name !== r.winner;
-      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, onclick: opt && opt.onclick ? null : e => { e.stopPropagation(); bkHL(p.name); } },
+      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, onclick: opt && (opt.onclick || opt.staff) ? null : e => { e.stopPropagation(); bkHL(p.name); } },
         h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' }, kanaOf(c, p.name)), h('span', { class: 'bk-s' }, isW ? 'W' : isL ? 'L' : ''));
     }
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
@@ -95,9 +95,10 @@ function classView(c, opt) {
   const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
   out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '赤い枠が競技中の試合です。カードを押して勝者を選びます（終わった試合は訂正できます）' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
-  out.push(h('div', { class: 'bk-wrap' + (bkName ? ' hl' : '') }, inner));
+  const hlOk = !opt.staff; // 名前タップで勝ち上がりを光らせるのは観客画面だけ
+  out.push(h('div', { class: 'bk-wrap' + (hlOk && bkName ? ' hl' : '') }, inner));
   setTimeout(() => {
-    if (bkName) { const n = bkName; bkName = ''; bkHL(n); }
+    if (hlOk && bkName) { const n = bkName; bkName = ''; bkHL(n); }
     // 運営画面：競技中の試合が変わったら、その試合が見える位置まで動かす
     if (opt.staff && active && bkLastAct[c.id] !== active) {
       bkLastAct[c.id] = active;
