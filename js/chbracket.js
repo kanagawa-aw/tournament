@@ -27,7 +27,7 @@ function bkSection(c, cols, labels, opt) {
   return h('div', { class: 'bk-sec' }, heads, h('div', { class: 'bk-area', style: `width:${W}px;height:${Hh}px` }, svg, cards));
 }
 function bkCard(c, m, x, y, opt) {
-  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0, act = opt && opt.active === m.id;
+  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0, act = !!(opt && opt.actives && opt.actives.includes(m.id));
   const rows = r.parts.map((p, i) => {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
@@ -53,30 +53,33 @@ function bkSrcLabel(c, src, t) {
   }
   return src + ' の' + wl;
 }
-// 試合の進む順番：本戦（全勝が決まるまで。ブロックは回戦ごとにA → B、合同の本戦決勝M1まで）→ 敗者復活戦 → 合同の敗者復活（M2・M3）→ 決勝
-function bkOrder(c) {
-  const bs = blocksOf(c), out = [];
-  const nw = Math.max(...bs.map(b => b.wbCols.length)), nl = Math.max(...bs.map(b => b.lbCols.length));
-  for (let k = 0; k < nw; k++) bs.forEach(b => (b.wbCols[k] || []).forEach(id => out.push(id)));
-  const ms = [].concat(...(c.mCols || []));
-  ms.filter(id => id === 'M1').forEach(id => out.push(id));
-  for (let k = 0; k < nl; k++) bs.forEach(b => (b.lbCols[k] || []).forEach(id => out.push(id)));
-  ms.filter(id => id !== 'M1').forEach(id => out.push(id));
-  bkFinalIds(c).forEach(id => out.push(id));
-  c.matches.forEach(m => { if (!out.includes(m.id)) out.push(m.id); });
-  return out;
+// 試合の進む順番（テーブルごとの流れ）
+// A・Bブロックのクラス：Aブロック（本戦 → 敗者復活）とBブロック（同じ）は別テーブルで同時に進む。
+// 両ブロックが終わったら、合同の M1（本戦決勝）→ M2 → M3（敗者復活）を1つのテーブルで。決勝は全クラスの予選が終わってから。
+function bkLanes(c) {
+  const bs = blocksOf(c), flat = cols => [].concat(...cols);
+  const lanes = bs.map(b => flat(b.wbCols).concat(flat(b.lbCols)));
+  const joint = flat(c.mCols || []);
+  return { blocks: lanes, joint, fin: bkFinalIds(c) };
 }
 function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
+const bkOpen = r => r && (r.status === 'ready' || r.status === 'wait');
 // 全クラスの予選（決勝以外）が終わったか。決勝はそれまで「競技中」にしない
 function bkQualDone() {
-  return T.classes.every(c => { const R = RS[c.id] || {}, f = bkFinalIds(c); return c.matches.every(m => f.includes(m.id) || !R[m.id] || R[m.id].status !== 'ready' && R[m.id].status !== 'wait'); });
+  return T.classes.every(c => { const R = RS[c.id] || {}, f = bkFinalIds(c); return c.matches.every(m => f.includes(m.id) || !bkOpen(R[m.id])); });
 }
-// いま競技中の試合＝順番の中で、まだ結果が出ていない最初の試合（決勝は全クラスの予選が終わってから）
-function bkActive(c) {
-  const R = RS[c.id], id = bkOrder(c).find(id => R[id] && R[id].status === 'ready') || '';
-  if (id && bkFinalIds(c).includes(id) && !bkQualDone()) return '';
-  return id;
+// いま競技中の試合（テーブルごとに1つ）
+function bkActives(c) {
+  const R = RS[c.id], L = bkLanes(c), out = [];
+  const first = ids => ids.find(id => R[id] && R[id].status === 'ready');
+  L.blocks.forEach(ids => { const a = first(ids); if (a) out.push(a); });
+  if (L.blocks.every(ids => !ids.some(id => bkOpen(R[id])))) {
+    const a = first(L.joint); if (a) out.push(a);
+    else if (!L.joint.some(id => bkOpen(R[id])) && bkQualDone()) { const f = first(L.fin); if (f) out.push(f); }
+  }
+  return out;
 }
+function bkActive(c) { return bkActives(c)[0] || ''; }
 const bkLastAct = {};
 function bkHover(wrap) {
   let cur = '';
@@ -102,17 +105,23 @@ let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.staff ? [] : [resultBox(c)];
   const secs = [];
-  const active = clsStarted(c) && !(opt && opt.preview) ? bkActive(c) : '';
-  opt = Object.assign({}, opt || {}, { active });
+  const actives = clsStarted(c) && !(opt && opt.preview) ? bkActives(c) : [];
+  let active = actives[0] || '';
+  opt = Object.assign({}, opt || {}, { actives });
   // A・Bブロックがあるクラスは、Aブロック／Bブロック／決勝ラウンドをページで分ける
   let pages = null, pg = 0;
   if (multi) {
     pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
-    if (active && bkPageAct[c.id] !== active) { bkPageAct[c.id] = active; bkPage[c.id] = pageOf(active); } // 競技中の試合があるページへ
+    const livePgs = actives.map(pageOf), key = 'bkpg_' + TID + '_' + c.id;
+    if (bkPage[c.id] === undefined) { const sv = lsGet(key, ''); bkPage[c.id] = sv !== '' ? +sv : (livePgs.length ? livePgs[0] : 0); }
+    // いまのページに競技中の試合がなくなったら（ブロック終了など）、競技中の試合があるページへ
+    const sig = actives.join(',');
+    if (bkPageAct[c.id] !== undefined && bkPageAct[c.id] !== sig && livePgs.length && !livePgs.includes(bkPage[c.id])) bkPage[c.id] = livePgs[livePgs.length - 1];
+    bkPageAct[c.id] = sig;
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
-    const livePg = active ? pageOf(active) : -1;
-    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (i === livePg ? ' live' : ''), onclick: () => { bkPage[c.id] = i; (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, i === livePg ? h('span', { class: 'dot' }) : null, nm))));
+    active = actives.find(id => pageOf(id) === pg) || '';
+    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; lsSet(key, i); (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, nm))));
   }
   bs.forEach((b, bi) => {
     if (multi && bi !== pg) return;
@@ -137,14 +146,14 @@ function classView(c, opt) {
   out.push(wrap);
   setTimeout(() => {
     // 運営画面：競技中の試合が変わったら、その試合が見える位置まで動かす
-    if (opt.staff && active && bkLastAct[c.id] !== active) {
-      bkLastAct[c.id] = active;
+    if (opt.staff && active && bkLastAct[c.id + pg] !== active) {
+      bkLastAct[c.id + pg] = active;
       const el = document.querySelector('.bk-m[data-id="' + active + '"]');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
     }
     // 観客画面：最初に開いたとき、競技中の試合が見える位置まで横に動かす
-    if (!opt.staff && active && bkLastAct[c.id] !== active) {
-      bkLastAct[c.id] = active;
+    if (!opt.staff && active && bkLastAct[c.id + pg] !== active) {
+      bkLastAct[c.id + pg] = active;
       const el = document.querySelector('.bk-m[data-id="' + active + '"]'), w = document.querySelector('.bk-wrap');
       if (el && w) { const z = bkZoom || 1; w.scrollLeft = Math.max(0, (el.offsetLeft + el.offsetWidth / 2) * z - w.clientWidth / 2); }
     }

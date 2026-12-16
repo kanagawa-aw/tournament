@@ -130,7 +130,7 @@ function stopClass(c) {
   api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }).catch(() => { });
 }
 async function resetClass(c) {
-  lsSet('start_' + TID + '_' + c.id, ''); bkLastAct[c.id] = '';
+  lsSet('start_' + TID + '_' + c.id, ''); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; });
   try {
     const j = await api('start', { c: c.id, off: true, clear: true, msg: shortTitle(c) + '：トーナメントを初期状態に戻す' });
     // Google側（Code.gs）が古いときは、結果を1つずつ消す
@@ -140,7 +140,7 @@ async function resetClass(c) {
   } catch (e) { toast('戻せませんでした：' + e.message + '（もう一度お試しください）', 6000); }
 }
 function startClass(c) {
-  lsSet('start_' + TID + '_' + c.id, '1'); bkLastAct[c.id] = ''; toast('開始しました');
+  lsSet('start_' + TID + '_' + c.id, '1'); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; }); toast('開始しました');
   api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }).catch(() => { render(true); }); // Google側が古いときは、この端末だけで開始
 }
 // ---------- タブ：飛び入り ----------
