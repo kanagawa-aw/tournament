@@ -126,12 +126,19 @@ function tabSetup() {
       h('div', { class: 'row' }, h('button', { onclick: async () => { const t = await askText('進行データを初期化します', '実行するなら RESET と入力してください'); if (t === 'RESET') run(api('reset', { confirm: 'RESET' }), '初期化しました'); } }, '進行データを初期化'))),
   ];
 }
+// 決勝に進む2試合（全勝側・1敗側）を、表の形から決める（古い形式のデータ用）
+function guessQual(b) {
+  if (b.mCols || (b.matches || []).some(m => m.id === 'M1')) return { all: 'M1', one: 'M3' };
+  const bl = (b.blocks && b.blocks[0]) || b, wb = bl.wbCols, lb = bl.lbCols;
+  return { all: wb[wb.length - 1][0], one: lb[lb.length - 1][0] };
+}
 function applyFinalsRule(ed) {
   const dbl = ed.meta.doubleFinal !== false;
   ed.divisions.forEach(d => {
     if (!d.bracket) return;
     const b = d.bracket;
     b.matches = b.matches.filter(m => m.br !== 'F');
+    if (!b.qual || !b.qual.all) b.qual = guessQual(b);
     b.matches.push(...Bracket.finalsMatches(b.qual, dbl));
     b.fCols = dbl ? [['F1', 'F2']] : [['F1']];
   });
