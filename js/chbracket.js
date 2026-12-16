@@ -47,7 +47,7 @@ function bkCard(c, m, x, y, opt) {
 function bkSrcLabel(c, src, t) {
   const wl = t === 'w' ? '勝者' : '敗者';
   for (const b of (c.blocks || [])) {
-    const w = b.wbCols[b.wbCols.length - 1][0], l = b.lbCols[b.lbCols.length - 1][0], n = b.name || '';
+    const w = b.wbCols[b.wbCols.length - 1][0], l = b.lbCols[b.lbCols.length - 1][0], n = b.name || (c.blocks && c.blocks.length > 1 ? 'AB'[c.blocks.indexOf(b)] + 'ブロック' : '');
     if (c.blocks.length > 1 && src === w) return n + ' 本戦の' + wl;
     if (c.blocks.length > 1 && src === l) return n + ' 敗者復活の' + wl;
   }
@@ -107,7 +107,7 @@ function classView(c, opt) {
   // A・Bブロックがあるクラスは、Aブロック／Bブロック／決勝ラウンドをページで分ける
   let pages = null, pg = 0;
   if (multi) {
-    pages = bs.map(b => b.name || '').concat(c.mCols ? ['決勝ラウンド'] : []);
+    pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols ? ['決勝ラウンド'] : []);
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
     if (active && bkPageAct[c.id] !== active) { bkPageAct[c.id] = active; bkPage[c.id] = pageOf(active); } // 競技中の試合があるページへ
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
