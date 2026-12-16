@@ -102,7 +102,7 @@ function tabInput() {
     !mine ? h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
       const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
       if (ok) stopClass(c);
-    } }, '× 開始を中止する（まちがえて開始したとき）')) : null,
+    } }, '× 中止する')) : null,
     mine ? h('div', { class: 'row' }, h('button', { onclick: async () => {
       const ok = await askOk('直前の記録を取り消します', h('p', null, mine.id + '：' + mine.w + ' の勝ち　を取り消して、この試合をやり直せる状態に戻します。'), '取り消す');
       if (ok) run(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
