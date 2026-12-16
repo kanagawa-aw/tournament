@@ -232,3 +232,4 @@ button.startbig span{text-align:left}
 .bk-pages button{flex:1;margin:0;border:0;border-radius:9px;background:transparent;color:var(--sub);font-weight:700;font-size:15px;padding:10px 6px;display:flex;align-items:center;justify-content:center;gap:6px}
 .bk-pages button.act{background:var(--gold);color:#1b1d21}
 .bk-pages .dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.25)}
+button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}

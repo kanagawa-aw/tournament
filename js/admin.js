@@ -16,7 +16,8 @@ async function api(fn, body) {
   const quick = (fn === 'result' || fn === 'start') && S && body && body.c;
   if (quick) {
     if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = { w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; else delete S.results[k]; }
-    else { S.started = S.started || {}; if (body.off) delete S.started[body.c]; else S.started[body.c] = Math.floor(Date.now() / 1000);
+    else { S.started = S.started || {}; const sk = body.c + (body.u ? ':' + body.u : ''); if (body.off) delete S.started[sk]; else S.started[sk] = Math.floor(Date.now() / 1000);
+      if (body.off && body.clear) Object.keys(S.started).forEach(k => { if (k === body.c || k.startsWith(body.c + ':')) delete S.started[k]; });
       if (body.off && body.clear) Object.keys(S.results).forEach(k => { if (k.startsWith(body.c + '|')) delete S.results[k]; }); }
     recompute(); render(true);
   }
@@ -102,35 +103,42 @@ function tabInput() {
   fixCls = curCls(fixCls || lsGet('inCls', ''));
   const c = T.byId[fixCls];
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
-  const act = bkActive(c), pl = placings(c);
-  // まだ始まっていないクラス：ポップアップで「開始しますか？」
-  if (!clsStarted(c)) {
-    return [h('div', { class: 'row' }, sel),
-      h('button', { class: 'startbig', onclick: () => startClass(c) }, h('span', { class: 'sb-i' }, '▶'), h('span', null, 'このクラスを開始する')),
-      classView(c, { preview: true, staff: true })];
-  }
-  // いちばん最後に記録した結果（取り消し用）
-  const mine = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).map(k => ({ k, id: k.split('|')[1], t: S.results[k].t || 0, w: S.results[k].w })).sort((a, b) => b.t - a.t)[0];
+  const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
   return [h('div', { class: 'row' }, sel),
-    act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : bkFinalIds(c).some(id => RS[c.id][id] && RS[c.id][id].status === 'ready') ? h('div', { class: 'box muted' }, '決勝待ち') : null,
-    !mine ? h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
-      const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
-      if (ok) stopClass(c);
-    } }, '× 中止する')) : null,
-    classView(c, { onclick: editMatch, staff: true }),
-    mine ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
+    pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
+    classView(c, { onclick: editMatch, staff: true, unitCtl }),
+    anyRes ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
       if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), '初期状態に戻す')) return;
       if (!await askOk('本当に戻しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'はい、すべて消す', true)) return;
       resetClass(c);
     } }, '↺ トーナメントを初期状態に戻す')) : null];
 }
-function stopClass(c) {
-  lsSet('start_' + TID + '_' + c.id, ''); toast('中止しました');
-  api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }).catch(() => { });
+// 単位（ブロック・AB決・決勝）ごとの「開始する」「中止する」
+function unitCtl(c, u) {
+  const R = RS[c.id], lane = unitLane(c, u);
+  if (!lane.length || lane.every(id => !R[id] || !['ready', 'wait'].includes(R[id].status))) return null; // 終わった単位
+  const nm = unitName(u);
+  if (!unitStarted(c, u) && (u === 'M' || u === 'F') && !lane.some(id => R[id] && R[id].status === 'ready')) return null; // 対戦相手が決まってから出す
+  if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), h('span', null, (u === 'main' ? 'このクラス' : nm) + 'を開始する'));
+  if (!unitHasResults(c, u)) return h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
+    const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + '　' + (u === 'main' ? '' : nm) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
+    if (ok) stopUnit(c, u);
+  } }, '× 中止する' + (u === 'main' ? '' : '（' + nm + '）')));
+  return null;
+}
+function unitMsg(c, u) { return shortTitle(c) + (u === 'main' ? '' : '　' + unitName(u)); }
+function stopUnit(c, u) {
+  lsSet('start_' + TID + '_' + c.id + ':' + u, ''); if (u === unitsOf(c)[0]) lsSet('start_' + TID + '_' + c.id, ''); toast('中止しました');
+  api('start', { c: c.id, u, off: true, msg: unitMsg(c, u) + '：開始を中止' }).catch(() => { });
+  if (u === unitsOf(c)[0] && S.started && S.started[c.id]) api('start', { c: c.id, off: true, msg: unitMsg(c, u) + '：開始を中止' }).catch(() => { }); // 以前の形式の開始も消す
+}
+function startUnit(c, u) {
+  lsSet('start_' + TID + '_' + c.id + ':' + u, '1'); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; }); toast('開始しました');
+  api('start', { c: c.id, u, msg: unitMsg(c, u) + '：試合を開始' }).catch(() => { render(true); }); // Google側が古いときは、この端末だけで開始
 }
 async function resetClass(c) {
-  lsSet('start_' + TID + '_' + c.id, ''); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; });
+  lsSet('start_' + TID + '_' + c.id, ''); unitsOf(c).forEach(u => lsSet('start_' + TID + '_' + c.id + ':' + u, '')); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; });
   try {
     const j = await api('start', { c: c.id, off: true, clear: true, msg: shortTitle(c) + '：トーナメントを初期状態に戻す' });
     // Google側（Code.gs）が古いときは、結果を1つずつ消す
@@ -138,10 +146,6 @@ async function resetClass(c) {
     for (const k of left) await api('result', { c: c.id, id: k.split('|')[1], w: null, msg: shortTitle(c) + ' ' + k.split('|')[1] + '：初期化で取り消し' });
     toast('初期状態に戻しました');
   } catch (e) { toast('戻せませんでした：' + e.message + '（もう一度お試しください）', 6000); }
-}
-function startClass(c) {
-  lsSet('start_' + TID + '_' + c.id, '1'); Object.keys(bkLastAct).forEach(k => { if (k.startsWith(c.id)) delete bkLastAct[k]; }); toast('開始しました');
-  api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }).catch(() => { render(true); }); // Google側が古いときは、この端末だけで開始
 }
 // ---------- タブ：飛び入り ----------
 function tabWalk() {

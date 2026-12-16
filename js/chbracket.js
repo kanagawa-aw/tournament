@@ -53,39 +53,12 @@ function bkSrcLabel(c, src, t) {
   }
   return src + ' の' + wl;
 }
-// 試合の進む順番（テーブルごとの流れ）
-// A・Bブロックのクラス：Aブロック（本戦 → 敗者復活）とBブロック（同じ）は別テーブルで同時に進む。
-// 両ブロックが終わったら、合同の M1（本戦決勝）→ M2 → M3（敗者復活）を1つのテーブルで。決勝は全クラスの予選が終わってから。
-function bkLanes(c) {
-  const bs = blocksOf(c), flat = cols => [].concat(...cols);
-  const lanes = bs.map(b => flat(b.wbCols).concat(flat(b.lbCols)));
-  const joint = flat(c.mCols || []);
-  return { blocks: lanes, joint, fin: bkFinalIds(c) };
-}
 function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
-const bkOpen = r => r && (r.status === 'ready' || r.status === 'wait');
-// 全クラスの予選（決勝以外）が終わったか。決勝はそれまで「競技中」にしない
-function bkQualDone() {
-  return T.classes.every(c => { const R = RS[c.id] || {}, f = bkFinalIds(c); return c.matches.every(m => f.includes(m.id) || !bkOpen(R[m.id])); });
-}
-// 決勝の順番：レフト → ライト。それぞれ NOVICE → C → B → A → WOMEN → S（同じクラスは登録順＝軽い階級から）
-function bkFinalOrder() {
-  const hand = c => /レフト|左/.test(c.hand || c.title) ? 0 : 1;
-  const grp = c => { const g = (c.group || c.title || '').toUpperCase(); const k = ['NOVICE', 'C', 'B', 'A', 'WOMEN', 'S'].findIndex(x => g.startsWith(x)); return k < 0 ? 9 : k; };
-  return T.classes.map((c, i) => ({ c, i })).sort((x, y) => hand(x.c) - hand(y.c) || grp(x.c) - grp(y.c) || x.i - y.i).map(x => x.c);
-}
-// いま決勝をしているクラス（順番の中で、決勝が終わっていない最初のクラス）
-function bkFinalClass() { const c = bkFinalOrder().find(c => bkFinalIds(c).some(id => bkOpen((RS[c.id] || {})[id]))); return c ? c.id : ''; }
-// いま競技中の試合（テーブルごとに1つ）
+// いま競技中の試合：開始した単位（ブロック・AB決・決勝）ごとに、順番の中でまだ結果が出ていない最初の試合
+// 各ブロックは本戦 → 敗者復活の順。どの単位をいつ始めるかは、担当者が開始ボタンで決める
 function bkActives(c) {
-  const R = RS[c.id], L = bkLanes(c), out = [];
-  const first = ids => ids.find(id => R[id] && R[id].status === 'ready');
-  L.blocks.forEach(ids => { const a = first(ids); if (a) out.push(a); });
-  if (L.blocks.every(ids => !ids.some(id => bkOpen(R[id])))) {
-    const a = first(L.joint); if (a) out.push(a);
-    else if (!L.joint.some(id => bkOpen(R[id])) && bkQualDone() && bkFinalClass() === c.id) { const f = first(L.fin); if (f) out.push(f); }
-  }
-  return out;
+  const R = RS[c.id];
+  return unitsOf(c).filter(u => unitStarted(c, u)).map(u => unitLane(c, u).find(id => R[id] && R[id].status === 'ready')).filter(Boolean);
 }
 function bkActive(c) { return bkActives(c)[0] || ''; }
 const bkLastAct = {};
@@ -108,7 +81,7 @@ function bkHover(wrap) {
   wrap.addEventListener('touchend', end); wrap.addEventListener('touchcancel', end);
   wrap.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); }); // 長押しメニューを出さない
 }
-const bkPage = {}, bkPageAct = {};
+const bkPage = {};
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.staff ? [] : [resultBox(c)];
@@ -122,14 +95,14 @@ function classView(c, opt) {
     pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
     const livePgs = actives.map(pageOf), key = 'bkpg_' + TID + '_' + c.id;
-    if (bkPage[c.id] === undefined) { const sv = lsGet(key, ''); bkPage[c.id] = sv !== '' ? +sv : (livePgs.length ? livePgs[0] : 0); }
-    // いまのページに競技中の試合がなくなったら（ブロック終了など）、競技中の試合があるページへ
-    const sig = actives.join(',');
-    if (bkPageAct[c.id] !== undefined && bkPageAct[c.id] !== sig && livePgs.length && !livePgs.includes(bkPage[c.id])) bkPage[c.id] = livePgs[livePgs.length - 1];
-    bkPageAct[c.id] = sig;
+    if (bkPage[c.id] === undefined) { const sv = lsGet(key, ''); bkPage[c.id] = sv !== '' ? +sv : (livePgs.length ? livePgs[0] : 0); } // 担当のページは端末が覚えておく
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
     active = actives.find(id => pageOf(id) === pg) || '';
     out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; lsSet(key, i); (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, nm))));
+  }
+  if (opt.unitCtl) { // 運営画面：このページの単位の「開始する」「中止する」
+    const us = multi ? (pg < bs.length ? ['AB'[pg]] : unitsOf(c).filter(u => u === 'M' || u === 'F')) : unitsOf(c);
+    out.push(...us.map(u => opt.unitCtl(c, u)).filter(Boolean));
   }
   bs.forEach((b, bi) => {
     if (multi && bi !== pg) return;

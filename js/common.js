@@ -248,9 +248,22 @@ function classState(c) {
   return clsStarted(c) ? 'live' : '';
 }
 // クラスの試合が始まっているか（結果が1つでもある／進行スタッフが「開始」を押した）
-function clsStarted(c) {
-  return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) || !!(S.started && S.started[c.id]) || lsGet('start_' + TID + '_' + c.id, '') === '1';
+// 進行の単位（それぞれの担当者が「開始」を押して始める）
+// A・Bブロックのクラス：A / B / M（AB決 M1〜M3）/ F（決勝）。ブロックなし：main / F
+function unitsOf(c) { const bs = blocksOf(c); return (bs.length > 1 ? bs.map((b, k) => 'AB'[k]) : ['main']).concat(c.mCols ? ['M'] : [], (c.fCols || []).length ? ['F'] : []); }
+function unitLane(c, u) {
+  const bs = blocksOf(c), flat = cols => [].concat(...(cols || []));
+  if (u === 'M') return flat(c.mCols); if (u === 'F') return flat(c.fCols);
+  const b = u === 'main' ? bs[0] : bs['AB'.indexOf(u)]; return b ? flat(b.wbCols).concat(flat(b.lbCols)) : [];
 }
+function unitName(u) { return { A: 'Aブロック', B: 'Bブロック', M: 'AB決（M1〜M3）', F: '決勝', main: 'このクラス' }[u] || u; }
+function unitHasResults(c, u) { return unitLane(c, u).some(id => S.results[c.id + '|' + id]); }
+function unitStarted(c, u) {
+  const k = c.id + ':' + u, first = unitsOf(c)[0];
+  return unitHasResults(c, u) || !!(S.started && S.started[k]) || lsGet('start_' + TID + '_' + k, '') === '1'
+    || u === first && (!!(S.started && S.started[c.id]) || lsGet('start_' + TID + '_' + c.id, '') === '1'); // 以前の形式（クラス単位の開始）
+}
+function clsStarted(c) { return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) || unitsOf(c).some(u => unitStarted(c, u)); }
 function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
 // クラスの選択：システムの色に合わせた、独自のドロップダウン（どのブラウザでも同じ見た目）
 let cselOpen = false;
