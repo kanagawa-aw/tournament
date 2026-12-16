@@ -75,7 +75,7 @@ function tabSetup() {
   const tb = h('select', null, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: n === +m.tables }, 'テーブル' + n + '台')));
   const df = h('input', { type: 'checkbox', checked: m.doubleFinal !== false });
   const base = location.href.replace(/admin\.html.*$/, '');
-  const urls = [['選手の申し込み', base + 'entry.html?t=' + TID], ['観客用（スマホ）', base + '?t=' + TID], ['会場モニター用', base + 'display.html?t=' + TID], ['運営・管理用', base + 'admin.html?t=' + TID], ['結果・印刷', base + 'results.html?t=' + TID]];
+  const urls = [['選手の申し込み', base + 'entry.html?t=' + TID], ['観客用（スマホ）', base + '?t=' + TID], ['会場モニター用', base + 'display.html?t=' + TID], ['結果入力（スタッフ用）', base + 'staff.html?t=' + TID], ['運営・管理用', base + 'admin.html?t=' + TID], ['結果・印刷', base + 'results.html?t=' + TID]];
   const imp2 = h('input', { type: 'file', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; toast('読み込み中…（' + f.name + '）'); try { await importOldJson(f); } catch (err) { toast('読み込めませんでした：' + err.message, 6000); } } });
   const cats = catsOf();
   const cIn = h('input', { type: 'text', placeholder: 'クラス（例：Cクラス・NOVICE・WOMEN）', style: 'flex:1;min-width:160px' });
