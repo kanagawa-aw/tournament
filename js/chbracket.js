@@ -27,7 +27,7 @@ function bkSection(c, cols, labels, opt) {
   return h('div', { class: 'bk-sec' }, heads, h('div', { class: 'bk-area', style: `width:${W}px;height:${Hh}px` }, svg, cards));
 }
 function bkCard(c, m, x, y, opt) {
-  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0;
+  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0, act = opt && opt.active === m.id;
   const rows = r.parts.map((p, i) => {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
@@ -38,8 +38,8 @@ function bkCard(c, m, x, y, opt) {
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
     return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));
   });
-  const el = h('div', { class: 'bk-m st-' + r.status + (tb ? ' on' : '') + (r.status === 'ready' ? ' rd' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
-    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+  const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
+    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   if (opt && opt.onclick) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id]));
   return el;
 }
@@ -53,6 +53,19 @@ function bkSrcLabel(c, src, t) {
   }
   return src + ' の' + wl;
 }
+// 試合の進む順番（回戦ごとに、本戦 → 敗者復活。ブロックはA → B）
+function bkOrder(c) {
+  const bs = blocksOf(c), out = [];
+  const n = Math.max(...bs.map(b => Math.max(b.wbCols.length, b.lbCols.length)));
+  for (let k = 0; k < n; k++) { bs.forEach(b => (b.wbCols[k] || []).forEach(id => out.push(id))); bs.forEach(b => (b.lbCols[k] || []).forEach(id => out.push(id))); }
+  (c.mCols || []).forEach(col => col.forEach(id => out.push(id)));
+  (c.fCols || []).forEach(col => col.forEach(id => out.push(id)));
+  c.matches.forEach(m => { if (!out.includes(m.id)) out.push(m.id); });
+  return out;
+}
+// いま競技中の試合＝順番の中で、まだ結果が出ていない最初の試合
+function bkActive(c) { const R = RS[c.id]; return bkOrder(c).find(id => R[id] && R[id].status === 'ready') || ''; }
+const bkLastAct = {};
 let bkName = '';
 function bkHL(name) {
   bkName = bkName === name ? '' : name;
@@ -62,8 +75,11 @@ function bkHL(name) {
 }
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
-  const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.staff ? [] : [resultBox(c)];
   const secs = [];
+  const started = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
+  const active = (opt && opt.staff) || started ? bkActive(c) : '';
+  opt = Object.assign({}, opt || {}, { active });
   for (const b of bs) {
     const L = colLabels(b, multi), p = b.name ? b.name + '　' : '';
     const wb = b.wbCols.slice(), wl = L.wb.slice();
@@ -81,6 +97,14 @@ function classView(c, opt) {
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
   out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '試合のカードをタップすると、勝者の訂正ができます' : '選手名をタップすると勝ち上がりを表示'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   out.push(h('div', { class: 'bk-wrap' + (bkName ? ' hl' : '') }, inner));
-  setTimeout(() => { if (bkName) { const n = bkName; bkName = ''; bkHL(n); } }, 0);
+  setTimeout(() => {
+    if (bkName) { const n = bkName; bkName = ''; bkHL(n); }
+    // 運営画面：競技中の試合が変わったら、その試合が見える位置まで動かす
+    if (opt.staff && active && bkLastAct[c.id] !== active) {
+      bkLastAct[c.id] = active;
+      const el = document.querySelector('.bk-m[data-id="' + active + '"]');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }
+  }, 50);
   return h('div', null, out);
 }

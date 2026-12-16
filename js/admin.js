@@ -84,17 +84,10 @@ function tabInput() {
   fixCls = curCls(fixCls || lsGet('inCls', ''));
   const c = T.byId[fixCls];
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
-  const ready = c.matches.filter(m => RS[c.id][m.id].status === 'ready');
-  const pl = placings(c);
-  const cs = classState(c);
-  return [h('div', { class: 'row' }, sel), h('div', { class: 'row' }, cs === 'live' ? liveBadge('LIVE　進行中') : cs === 'done' ? h('span', { class: 'badge' }, '終了') : h('span', { class: 'badge' }, '開始前')),
-    h('h2', null, '次の試合　' + ready.length + '件'),
-    ready.length ? h('div', null, ready.map(m => {
-      const r = RS[c.id][m.id];
-      return h('div', { class: 'match-in' }, h('div', { class: 'mi' }, h('b', null, m.id), h('span', null, '勝った選手をタップ')),
-        h('div', { class: 'two' }, r.parts.map(p => h('button', { class: 'wbtn', onclick: () => setResult(c, m, p.name) }, h('span', { class: 'wn' }, p.name), kanaOf(c, p.name) ? h('span', { class: 'wk' }, kanaOf(c, p.name)) : null))));
-    })) : h('div', { class: 'box muted' }, pl.first ? 'このクラスはすべて終了しました。' : 'いま対戦できる試合はありません（前の試合の結果待ちです）。'),
-    h('h2', null, 'トーナメント表'), h('p', { class: 'muted' }, '試合のカードをタップすると、勝者の訂正・結果の取り消しができます。'), classView(c, { onclick: editMatch })];
+  const cs = classState(c), act = bkActive(c), pl = placings(c);
+  return [h('div', { class: 'row' }, sel), h('div', { class: 'row' }, cs === 'live' ? liveBadge('LIVE　進行中') : cs === 'done' ? h('span', { class: 'badge' }, '終了') : h('span', { class: 'badge' }, '開始前'),
+      h('span', { class: 'muted' }, act ? '赤い枠の試合が「競技中」です。カードを押して、勝った選手を選んでください。' : pl.first ? 'このクラスはすべて終了しました。' : '')),
+    classView(c, { onclick: editMatch, staff: true })];
 }
 // ---------- タブ：飛び入り ----------
 function tabWalk() {

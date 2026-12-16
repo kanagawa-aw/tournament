@@ -174,3 +174,4 @@ label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-s
 @media print{.bk-wrap{overflow:visible}}
 .bk-m.st-void{opacity:.45}.bk-r.b .bk-n{color:#fff}
 .bk-r.p .bk-n,.bk-r.e .bk-n{max-width:none}
+.bk-m.act .bk-box{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(255,107,107,.35)}
