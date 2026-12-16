@@ -108,11 +108,20 @@ function tabSetup() {
         h('button', { onclick: () => navigator.clipboard.writeText(u).then(() => toast('コピーしました'), () => toast('コピーできませんでした')) }, 'コピー')))),
     h('div', { class: 'box' }, h('h2', null, '作成済みのトーナメント表を取り込む'),
       h('p', { class: 'muted' }, '以前に作ったトーナメント表のデータ（tournaments.json）を読み込んで、この大会のクラス・選手・組み合わせにします。いま登録されている内容は置き換わります。'),
-      h('button', { onclick: () => imp2.click() }, 'tournaments.json を選ぶ'), imp2),
+      h('label', { class: 'fbtn' }, 'tournaments.json を選ぶ', imp2)),
     h('div', { class: 'box' }, h('h2', null, '公開の設定'),
       h('div', { class: 'row' }, h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: false }), '大会の一覧に表示します') }, '一覧に表示する'),
         h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: true }), '大会の一覧から隠しました') }, '一覧から隠す')),
       h('p', { class: 'muted' }, '隠しても、URLを知っている人は見られます。')),
+    h('div', { class: 'box' }, h('h2', null, '大会の削除'),
+      h('p', { class: 'muted' }, '大会を一覧から消して、選手・観客の画面からも見られなくします。データは残るので、管理者ホームの「削除した大会」から、いつでも元に戻せます。'),
+      h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
+        const nm = await askText('この大会を削除します', '確認のため、大会名「' + SETUP.meta.name + '」をそのまま入力してください');
+        if (nm === null) return;
+        if (nm !== SETUP.meta.name) return toast('大会名が一致しないため、削除しませんでした', 4000);
+        const r = await run(API.post('updateIndex', { t: TID, pass: PASS, deleted: true }), '削除しました（管理者ホームから元に戻せます）');
+        if (r) goHome();
+      } }, 'この大会を削除する'))),
     h('div', { class: 'box' }, h('h2', null, '本番前の初期化'), h('div', { class: 'muted' }, 'テスト入力した結果・テーブル・飛び入りを消して、試合前の状態に戻します（選手とトーナメント表は残ります）。本番中は押さないでください。'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const t = await askText('進行データを初期化します', '実行するなら RESET と入力してください'); if (t === 'RESET') run(api('reset', { confirm: 'RESET' }), '初期化しました'); } }, '進行データを初期化'))),
   ];
@@ -159,7 +168,7 @@ function age(birth) { if (!birth || !SETUP.meta.date) return ''; const d = SETUP
 function tabPlayers() {
   if (imp) return importView();
   loadPrivate();
-  const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none', onchange: e => startImport(e.target.files[0]) });
+  const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: e => startImport(e.target.files[0]) });
   const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, style: 'flex:1;min-width:200px', oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
   const divs = SETUP.divisions;
   const entriesOf = p => divs.filter(d => d.entrants.includes(p.id));
@@ -168,7 +177,7 @@ function tabPlayers() {
   return [
     h('div', { class: 'box' }, h('h2', null, '選手の登録'),
       h('p', { class: 'muted' }, '選手の申し込みを承認するか、エントリー一覧のファイル（Excel・CSV）を読み込むか、1人ずつ追加します。トーナメントを確定したクラスの選手は、確定を解除するまで変更できません。'),
-      h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => file.click() }, 'ファイルから読み込む'), file, h('button', { onclick: () => editPlayer(null) }, '選手を追加（締め切り後の追加エントリーもここ）'), h('button', { onclick: () => loadPrivate(true) }, '申し込みを更新'))),
+      h('div', { class: 'row' }, h('label', { class: 'fbtn pri' }, 'ファイルから読み込む', file), h('button', { onclick: () => editPlayer(null) }, '選手を追加（締め切り後の追加エントリーもここ）'), h('button', { onclick: () => loadPrivate(true) }, '申し込みを更新'))),
     appsBox(pend),
     h('div', { class: 'row' }, q, h('span', { class: 'muted' }, SETUP.players.length + '名　エントリー' + divs.reduce((t, d) => t + d.entrants.length, 0) + '件')),
     h('div', { class: 'list' }, list.slice(0, 300).map(p => { const pv = PRIV && PRIV.players[p.id] || {}; return h('div', { class: 'it click', onclick: () => editPlayer(p) },

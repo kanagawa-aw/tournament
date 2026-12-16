@@ -30,8 +30,8 @@ h2{font-family:var(--head);font-weight:400;font-size:21px;letter-spacing:.1em;co
 /* 入力部品 */
 select,input[type=text],input[type=password],input[type=search],input[type=date],textarea{font-size:16px;padding:10px 12px;border:1px solid #44474d;border-radius:10px;background:var(--card);color:var(--ink);max-width:100%;font-family:inherit}
 select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
-button{font-size:15px;padding:10px 14px;border:1px solid #55585e;border-radius:10px;background:var(--card2);color:var(--ink);cursor:pointer;font-family:inherit}
-button.pri{background:linear-gradient(180deg,#f1d58a,#c9a24a);border-color:#c9a24a;color:#1b1d21;font-weight:700}
+button,label.fbtn{font-size:15px;padding:10px 14px;border:1px solid #55585e;border-radius:10px;background:var(--card2);color:var(--ink);cursor:pointer;font-family:inherit}
+button.pri,label.fbtn.pri{background:linear-gradient(180deg,#f1d58a,#c9a24a);border-color:#c9a24a;color:#1b1d21;font-weight:700}
 button.big{font-size:18px;padding:16px 10px;width:100%;font-weight:700}
 button:disabled{opacity:.4;cursor:default}
 button.danger{border-color:#7a3b3b;color:var(--red);background:transparent}
@@ -146,3 +146,4 @@ body.mon .stage{margin-top:4px}
 .list .it .live{margin-top:6px}
 .box.ctitle{display:flex;justify-content:space-between;align-items:center;gap:8px}
 body.mon .live{font-size:13px;padding:3px 8px 2px}
+label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-select:none;user-select:none}

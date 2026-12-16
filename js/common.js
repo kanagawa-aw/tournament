@@ -275,7 +275,7 @@ async function tournamentChooser(root, onPick, pass, opt) {
   opt = opt || {};
   root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
   try {
-    const list = await fetchTours(pass);
+    const all = await fetchTours(pass), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
     const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => h('div', { class: 'it bk' },
       h('div', { class: 'click', style: 'flex:1 1 220px', onclick: () => { setTid(x.id); onPick(x.id); } }, h('b', null, x.name),
         h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),
@@ -283,7 +283,8 @@ async function tournamentChooser(root, onPick, pass, opt) {
       h('div', { class: 'row', style: 'margin:0' }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, 'トーナメント公開前') : h('button', { class: 'pri', onclick: () => { setTid(x.id); onPick(x.id); } }, opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る'))))))] : [];
     const now = list.filter(x => tStatus(x) !== 'past'), past = list.filter(x => tStatus(x) === 'past');
     root.replaceChildren(...[...(opt.head || []), ...sec(opt.upTitle || '開催予定・開催中の大会', now.slice().reverse()), ...sec(opt.pastTitle || '開催済みの大会', past),
-      !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null].filter(Boolean));
+      !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,
+      ...(opt.deleted && gone.length ? [h('h2', null, '削除した大会'), h('div', { class: 'list' }, gone.map(x => h('div', { class: 'it' }, h('div', { style: 'flex:1 1 220px' }, h('b', { class: 'muted' }, x.name), h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　'))), h('button', { onclick: () => opt.deleted(x) }, '元に戻す'))))] : [])].filter(Boolean));
     const sy = $('#sync'); if (sy) sy.textContent = '';
   } catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '読み込めませんでした：' + e.message)); }
 }

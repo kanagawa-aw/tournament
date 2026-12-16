@@ -159,8 +159,8 @@ function render(force) {
   const tabs = ROLE === 'admin' ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
   const fns = { input: tabInput, final: tabFinal, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
-  renderKeep(root, () => [h('div', { class: 'row' }, h('button', { onclick: goHome }, '← ' + (ROLE === 'admin' ? '管理者ホーム' : '大会の一覧')), h('span', { class: 'badge' }, (ROLE === 'admin' ? '管理' : '運営') + (me.name ? '：' + me.name : ''))),
-    h('div', { class: 'tabs' }, tabs.map(([k, l]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, l))), fns[tab]()]);
+  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (ROLE === 'admin' ? '管理' : '運営') + (me.name ? '：' + me.name : ''))),
+    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, '← ' + (ROLE === 'admin' ? 'ホーム' : '大会の一覧')), tabs.map(([k, l]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, l))), fns[tab]()]);
 }
 function goHome() { lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; history.replaceState(null, '', location.pathname); start(); }
 function homeView() {
@@ -170,7 +170,7 @@ function homeView() {
   if (ROLE === 'admin') {
     root.replaceChildren(h('div', { class: 'tabs' }, h('button', { class: 'act', onclick: () => listBox.scrollIntoView() }, '大会情報'), h('button', { onclick: () => $('#newt').scrollIntoView() }, '大会登録')),
       listBox, h('div', { id: 'newt' }, newTournamentBox()), logout);
-    tournamentChooser(listBox, () => start(), PASS, { openLabel: '大会情報を開く', upTitle: '大会情報（開催予定・開催中）', pastTitle: '開催済みの大会（結果を見る・管理する）' });
+    tournamentChooser(listBox, () => start(), PASS, { openLabel: '大会情報を開く', upTitle: '大会情報（開催予定・開催中）', pastTitle: '開催済みの大会（結果を見る・管理する）', deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }) });
   } else {
     root.replaceChildren(listBox, logout);
     tournamentChooser(listBox, () => start(), '', { openLabel: '運営画面を開く' });
