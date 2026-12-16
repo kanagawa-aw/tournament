@@ -105,9 +105,8 @@ function tabInput() {
   const act = bkActive(c), pl = placings(c);
   // まだ始まっていないクラス：ポップアップで「開始しますか？」
   if (!clsStarted(c)) {
-    if (!askedStart[c.id]) { askedStart[c.id] = true; setTimeout(() => askStart(c), 0); }
     return [h('div', { class: 'row' }, sel),
-      h('div', { class: 'row' }, h('span', { class: 'badge' }, '開始前'), h('button', { class: 'pri', onclick: () => askStart(c) }, 'このクラスを開始する')),
+      h('button', { class: 'startbig', onclick: () => startClass(c) }, h('span', { class: 'sb-i' }, '▶'), h('span', null, 'このクラスを開始する')),
       classView(c, { preview: true, staff: true })];
   }
   // いちばん最後に記録した結果（取り消し用）
@@ -126,20 +125,12 @@ function tabInput() {
       resetClass(c);
     } }, '↺ トーナメントを初期状態に戻す')) : null];
 }
-const askedStart = {};
-function askStart(c) {
-  if (clsStarted(c) || document.querySelector('.modal')) return;
-  modal(close => [h('div', { class: 'sb-q' }, 'このクラスの試合を開始しますか？'), h('div', { class: 'sb-t' }, shortTitle(c) + '（' + c.N + '名）'),
-    h('div', { class: 'sb-b' }, h('button', { class: 'pri big', onclick: () => close(true) }, 'はい、開始する'), h('button', { class: 'big', onclick: () => close(false) }, 'いいえ'))])
-    .then(ok => { if (ok) startClass(c); });
-  document.querySelector('.modal .m').classList.add('startbox');
-}
 function stopClass(c) {
-  lsSet('start_' + TID + '_' + c.id, ''); askedStart[c.id] = true; toast('中止しました');
+  lsSet('start_' + TID + '_' + c.id, ''); toast('中止しました');
   api('start', { c: c.id, off: true, msg: shortTitle(c) + '：開始を中止' }).catch(() => { });
 }
 async function resetClass(c) {
-  lsSet('start_' + TID + '_' + c.id, ''); askedStart[c.id] = true; bkLastAct[c.id] = '';
+  lsSet('start_' + TID + '_' + c.id, ''); bkLastAct[c.id] = '';
   try {
     const j = await api('start', { c: c.id, off: true, clear: true, msg: shortTitle(c) + '：トーナメントを初期状態に戻す' });
     // Google側（Code.gs）が古いときは、結果を1つずつ消す

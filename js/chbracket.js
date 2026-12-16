@@ -106,7 +106,7 @@ function classView(c, opt) {
   const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
   const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
-  out.push(h('div', { class: 'bk-bar' }, h('span', { class: 'muted' }, opt && opt.onclick ? '赤い枠が競技中の試合です。カードを押して勝者を選びます（終わった試合は訂正できます）' : (window.matchMedia && matchMedia('(hover: hover)').matches ? '選手名にカーソルを合わせると勝ち上がりを表示' : '選手名に指を置いている間、勝ち上がりを表示')), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
+  out.push(h('div', { class: 'bk-bar' }, h('span'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   const hlOk = !opt.staff; // 名前タップで勝ち上がりを光らせるのは観客画面だけ
   const wrap = h('div', { class: 'bk-wrap' }, inner);
   if (hlOk) bkHover(wrap); // PC：カーソルを合わせている間、スマホ：指を置いている間だけ、その選手の勝ち上がりに色が付く

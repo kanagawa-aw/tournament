@@ -221,3 +221,9 @@ select.clsel option,select.clsel optgroup{background:#24272c;color:#ececec}
 .bk-m.hv-path .bk-box{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .bk-wrap .bk-r[data-n]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button.dangerfill{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+/* 開始ボタン（目立たせる） */
+button.startbig{display:flex;align-items:center;justify-content:center;gap:16px;width:100%;margin:6px 0 16px;padding:20px 16px;border:0;border-radius:14px;background:linear-gradient(180deg,#f0d48a,var(--gold) 45%,var(--gold2));color:#1b1d21;font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 0 0 0 rgba(227,192,107,.6);animation:sbPulse 1.8s ease-out infinite}
+button.startbig .sb-i{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:#1b1d21;color:var(--gold);font-size:20px;padding-left:4px}
+button.startbig small{display:block;font-size:13px;font-weight:600;opacity:.75;margin-top:2px;text-align:left}
+button.startbig span{text-align:left}
+@keyframes sbPulse{0%{box-shadow:0 0 0 0 rgba(227,192,107,.55)}70%{box-shadow:0 0 0 14px rgba(227,192,107,0)}100%{box-shadow:0 0 0 0 rgba(227,192,107,0)}}
