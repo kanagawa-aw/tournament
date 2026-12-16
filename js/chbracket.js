@@ -77,8 +77,7 @@ let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.staff ? [] : [resultBox(c)];
   const secs = [];
-  const started = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
-  const active = (opt && opt.staff) || started ? bkActive(c) : '';
+  const active = clsStarted(c) && !(opt && opt.preview) ? bkActive(c) : '';
   opt = Object.assign({}, opt || {}, { active });
   for (const b of bs) {
     const L = colLabels(b, multi), p = b.name ? b.name + '　' : '';

@@ -204,3 +204,8 @@ select.clsel option,select.clsel optgroup{background:#24272c;color:#ececec}
 .csel-o:hover{background:#2c3036}.csel-o.cur{background:var(--goldbg);color:var(--gold)}
 .csel-ck{flex:0 0 16px;color:var(--gold);visibility:hidden}.csel-o.cur .csel-ck{visibility:visible}
 .csel-o .csel-t{flex:1}.csel-done{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+/* 「開始しますか？」 */
+.startbox{background:linear-gradient(135deg,#2b2a24,#24272c);border:1px solid #6b5a2e;border-radius:14px;padding:18px 16px;margin:12px 0;text-align:center}
+.startbox .sb-q{font-size:20px;font-weight:900;color:var(--gold)}
+.startbox .sb-t{font-size:14px;color:var(--sub);margin:6px 0 14px}
+.startbox .sb-b{display:flex;gap:10px}.startbox .sb-b button{flex:1;margin:0}

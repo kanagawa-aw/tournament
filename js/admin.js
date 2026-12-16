@@ -87,9 +87,29 @@ function tabInput() {
   fixCls = curCls(fixCls || lsGet('inCls', ''));
   const c = T.byId[fixCls];
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
-  const cs = classState(c), act = bkActive(c), pl = placings(c);
-  return [h('div', { class: 'row' }, sel), act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
+  const act = bkActive(c), pl = placings(c);
+  // まだ始まっていないクラス：「開始しますか？」
+  if (!clsStarted(c)) return [h('div', { class: 'row' }, sel),
+    h('div', { class: 'startbox' }, h('div', { class: 'sb-q' }, 'このクラスの試合を開始しますか？'),
+      h('div', { class: 'sb-t' }, shortTitle(c) + '（' + c.N + '名）'),
+      h('div', { class: 'sb-b' }, h('button', { class: 'big', onclick: () => { sel.querySelector('.csel-btn').click(); } }, 'いいえ（クラスを選び直す）'),
+        h('button', { class: 'pri big', onclick: () => startClass(c) }, 'はい、開始する'))),
+    classView(c, { preview: true, staff: true })];
+  // いちばん最後に記録した結果（取り消し用）
+  const mine = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).map(k => ({ k, id: k.split('|')[1], t: S.results[k].t || 0, w: S.results[k].w })).sort((a, b) => b.t - a.t)[0];
+  return [h('div', { class: 'row' }, sel),
+    act ? null : pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
+    mine ? h('div', { class: 'row' }, h('button', { onclick: async () => {
+      const ok = await askOk('直前の記録を取り消します', h('p', null, mine.id + '：' + mine.w + ' の勝ち　を取り消して、この試合をやり直せる状態に戻します。'), '取り消す');
+      if (ok) run(api('result', { c: c.id, id: mine.id, w: null, msg: shortTitle(c) + ' ' + mine.id + '：結果を取り消し' }), '取り消しました');
+    } }, '↶ 直前の記録を取り消す（' + mine.id + '：' + mine.w + '）')) : null,
     classView(c, { onclick: editMatch, staff: true })];
+}
+async function startClass(c) {
+  try { await api('start', { c: c.id, msg: shortTitle(c) + '：試合を開始' }); }
+  catch (e) { /* Google側が古いときは、この端末だけで開始にする */ }
+  lsSet('start_' + TID + '_' + c.id, '1');
+  bkLastAct[c.id] = ''; render(true); toast('開始しました');
 }
 // ---------- タブ：飛び入り ----------
 function tabWalk() {

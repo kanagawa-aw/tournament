@@ -63,7 +63,7 @@ function pickTid() {
 function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); u.searchParams.set('t', id); history.replaceState(null, '', u.toString()); }
 
 function normState(st) {
-  st.results = obj(st.results); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
+  st.results = obj(st.results); st.started = obj(st.started); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
   st.recent = Array.isArray(st.recent) ? st.recent : []; st.version = st.version || 0; return st;
 }
 // 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
@@ -213,7 +213,11 @@ function tableCard(it) {
 function classState(c) {
   if (!RS[c.id]) return '';
   if (placings(c).first) return 'done';
-  return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) ? 'live' : '';
+  return clsStarted(c) ? 'live' : '';
+}
+// クラスの試合が始まっているか（結果が1つでもある／進行スタッフが「開始」を押した）
+function clsStarted(c) {
+  return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) || !!(S.started && S.started[c.id]) || lsGet('start_' + TID + '_' + c.id, '') === '1';
 }
 function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
 // クラスの選択：システムの色に合わせた、独自のドロップダウン（どのブラウザでも同じ見た目）
