@@ -149,6 +149,7 @@ function render(force) {
   const ae = document.activeElement;
   if (!force && ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT') && root.contains(ae)) return;
   if (typeof manageBusy === 'function' && manageBusy() && !force) return;
+  if (cselOpen && !force) return;
   const tabs = ROLE === 'admin' ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
   const fns = { input: tabInput, final: tabFinal, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };

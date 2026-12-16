@@ -216,7 +216,45 @@ function classState(c) {
   return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) ? 'live' : '';
 }
 function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
+// クラスの選択：システムの色に合わせた、独自のドロップダウン（どのブラウザでも同じ見た目）
+let cselOpen = false;
 function classSelect(onchange, withAll) {
+  if (withAll) return classSelectNative(onchange, withAll);
+  let cur = '';
+  const groups = {};
+  T.classes.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
+  const label = c => shortTitle(c) + '（' + c.N + '名）';
+  const lab = h('span', { class: 'csel-lab' });
+  const btn = h('button', { type: 'button', class: 'csel-btn', 'aria-haspopup': 'listbox' }, lab, h('i', { class: 'csel-ar', 'aria-hidden': 'true' }));
+  const pop = h('div', { class: 'csel-pop', role: 'listbox', hidden: true });
+  const el = h('div', { class: 'csel' }, btn, pop);
+  const paint = () => {
+    const c = T.byId[cur]; const cs = c ? classState(c) : '';
+    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge' }, '終了') : null].filter(Boolean) : ['クラスを選ぶ']));
+    pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
+  };
+  const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };
+  const outside = e => { if (!el.contains(e.target)) close(); };
+  for (const g in groups) {
+    pop.append(h('div', { class: 'csel-g' }, g));
+    groups[g].forEach(c => {
+      const cs = classState(c);
+      pop.append(h('div', { class: 'csel-o', role: 'option', 'data-v': c.id, onclick: () => { close(); if (cur !== c.id) { cur = c.id; paint(); onchange(c.id); } } },
+        h('span', { class: 'csel-ck' }, '✓'), h('span', { class: 'csel-t' }, (c.hand || '').replace('ハンド', '') ? c.hand + '（' + c.N + '名）' : label(c)),
+        cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'csel-done' }, '終了') : null));
+    });
+  }
+  btn.addEventListener('click', () => {
+    if (!pop.hidden) return close();
+    pop.hidden = false; el.classList.add('open'); cselOpen = true;
+    setTimeout(() => document.addEventListener('click', outside, true), 0);
+    const o = pop.querySelector('.csel-o.cur'); if (o) pop.scrollTop = o.offsetTop - pop.clientHeight / 2;
+  });
+  Object.defineProperty(el, 'value', { get: () => cur, set: v => { cur = v; paint(); } });
+  paint();
+  return el;
+}
+function classSelectNative(onchange, withAll) {
   const sel = h('select', { onchange: () => onchange(sel.value) });
   if (withAll) sel.append(h('option', { value: '' }, '全クラス'));
   const groups = {};

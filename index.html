@@ -31,6 +31,7 @@ function renderView() {
 function renderSel() {
   const sel = T.classes.length ? classSelect(v => { cur = v; lsSet('viewCls', v); renderView(); window.scrollTo(0, $('#clsrow').offsetTop - 10); }) : h('span');
   sel.classList.add('clsel');
+  if (!T.byId[cur] && T.classes.length) cur = T.classes[0].id;
   if (T.byId[cur]) sel.value = cur; $('#clsrow').replaceChildren(sel);
 }
 let selRev = -1;
