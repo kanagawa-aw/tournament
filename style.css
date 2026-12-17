@@ -299,3 +299,25 @@ h3.en-h{font-family:var(--head);font-weight:400;letter-spacing:.14em;color:var(-
 .roles{display:flex;flex-direction:column;gap:14px;max-width:420px;margin:28px auto 0}
 button.role-btn{padding:22px 16px;border-radius:14px;text-align:center}
 button.role-btn .ej{text-align:center}button.role-btn .ej .en{font-size:30px;letter-spacing:.16em}button.role-btn .ej small{font-size:12px;margin-top:4px}
+
+/* 最終結果：表彰台（左から2位・1位・3位） */
+.pod-w{max-width:720px;margin:4px auto 6px}
+.pod{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:end;gap:5px}
+.pd-p{container-type:inline-size;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0}
+.pd-en{font-family:var(--head);letter-spacing:.15em;font-size:13px;padding-left:.15em}
+.pd1 .pd-en{color:var(--gold);font-size:14px}.pd2 .pd-en{color:#cfd3d8}.pd3 .pd-en{color:#d9a07a}
+.pd-nm{--fs:15px;font-weight:900;font-size:min(var(--fs),calc(96cqi / var(--n,1)));line-height:1.25;max-width:100%;word-break:keep-all;overflow-wrap:anywhere;padding:0 2px}
+.pd1 .pd-nm{--fs:18px;color:#fff}
+.pd-nm.lg{--fs:13px}.pd1 .pd-nm.lg{--fs:15px}
+.pd-nm.xl{--fs:12px}.pd1 .pd-nm.xl{--fs:13px}
+.nm-seg{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.pd-p.none .pd-nm{--fs:13px;font-weight:400;color:#6d7077}
+.pd-cr{width:30px;height:30px;color:var(--gold);filter:drop-shadow(0 0 6px rgba(227,192,107,.7))}
+.pd-p.none .pd-cr{opacity:.45;filter:none}
+.pd-st{width:100%;border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:8px;border:1px solid;border-bottom:0}
+.pd1 .pd-st{height:92px;background:linear-gradient(180deg,rgba(227,192,107,.45),rgba(227,192,107,.12));border-color:#e3c06b}
+.pd2 .pd-st{height:64px;background:linear-gradient(180deg,rgba(220,224,230,.3),rgba(220,224,230,.08));border-color:#8d9299}
+.pd3 .pd-st{height:44px;background:linear-gradient(180deg,rgba(226,168,120,.3),rgba(226,168,120,.08));border-color:#9a6a45}
+.pd-md{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--head);font-size:19px;color:#1b1d21}
+.pd1 .pd-md{background:linear-gradient(180deg,#f6dc93,#c9a24a)}.pd2 .pd-md{background:linear-gradient(180deg,#eef0f3,#a2a7ae)}.pd3 .pd-md{background:linear-gradient(180deg,#eab387,#a8683e)}
+.pod-base{height:6px;background:#3a3e45;border-radius:0 0 6px 6px}

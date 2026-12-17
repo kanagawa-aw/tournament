@@ -205,18 +205,29 @@ function placings(c) {
   if (R[q.one] && R[q.one].status === 'done') auto.third = R[q.one].loser;
   return { first: f.first || auto.first, second: f.second || auto.second, third: f.third || auto.third, manual: !!(f.first || f.second || f.third), auto };
 }
-// 優勝者だけ大きなカード（王冠・CHAMPION・名前）
 const CROWN_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="currentColor" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 12.5h14V21H5z"/></svg>';
-function champCard(name) {
-  const cr = h('div', { class: 'cc-crown' }); cr.innerHTML = CROWN_SVG;
-  return h('div', { class: 'champ' + (name ? '' : ' none') }, cr, h('div', { class: 'cc-en' }, 'CHAMPION'), h('div', { class: 'cc-v' }, name || '未定'));
+// 名前を区切り（空白・「・」「＝」「-」）のところで折り返す
+function nmWrap(el, name) {
+  String(name).split(/(?<=[\s・＝=\-])/).forEach((t, i) => { const sp = /\s$/.test(t); if (i) el.append(h('wbr')); el.append(h('span', { class: 'nm-seg' }, t.replace(/\s+$/, ''))); if (sp) el.append(' '); });
+  return el;
+}
+// 表彰台（左から2位・1位・3位。長い名前は文字を小さくして折り返す）
+function podium(pl) {
+  const len = s => Array.from(s || '').reduce((n, ch) => n + (/[\u0000-\u00ff]/.test(ch) ? 0.55 : 1), 0); // 半角は細いので少なめに数える
+  const col = (rank, en, name) => {
+    const cr = rank === 1 ? h('div', { class: 'pd-cr' }) : null; if (cr) cr.innerHTML = CROWN_SVG;
+    const L = len(name), sz = L > 16 ? ' xl' : L > 9 ? ' lg' : '';
+    const W = Math.max(1, ...String(name || '').split(/(?<=[\s・＝=\-])/).map(t => len(t.trim()))); // いちばん長い区切りが1行に入る大きさにする
+    return h('div', { class: 'pd-p pd' + rank + (name ? '' : ' none') }, cr, h('div', { class: 'pd-en' }, en),
+      nmWrap(h('div', { class: 'pd-nm' + sz, style: '--n:' + (W + 0.4).toFixed(1) }), name || '未定'), h('div', { class: 'pd-st' }, h('span', { class: 'pd-md' }, String(rank))));
+  };
+  return h('div', { class: 'pod-w' }, h('div', { class: 'pod' }, col(2, '2ND', pl.second), col(1, 'CHAMPION', pl.first), col(3, '3RD', pl.third)), h('div', { class: 'pod-base' }));
 }
 function resultBox(c) {
   const R = RS[c.id]; const q = qualOf(c), pl = placings(c);
-  const row = (n, cls, label, name) => h('div', { class: 'pz ' + cls + (name ? '' : ' none') }, h('span', { class: 'pz-n' }, n), label ? h('span', { class: 'pz-l' }, label) : null, h('span', { class: 'pz-v' }, name || '未定'));
   return h('div', { class: 'res2' },
     h('div', { class: 'res2-h' }, ej('FINAL RESULTS', '最終結果')),
-    champCard(pl.first), row('2', 's', null, pl.second), row('3', 'b', null, pl.third),
+    podium(pl),
     h('div', { class: 'res2-q' }, h('span', { class: 'q-h' }, ej('FINALISTS', '決勝進出')),
       h('span', null, h('small', null, '全勝'), R[q.all].winner || '未定'), h('span', null, h('small', null, '1敗'), R[q.one].winner || '未定')));
 }
