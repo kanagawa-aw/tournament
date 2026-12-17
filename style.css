@@ -287,6 +287,5 @@ body.mon header.top .ev:not(:empty)+h1{font-size:18px}
 header.top h1 .ej .en{letter-spacing:.1em}header.top h1 .ej small{font-size:13px;color:#9a9a9a;margin-top:6px;opacity:1}
 /* 大会一覧の見出し（LIVE / UPCOMING / PAST EVENTS） */
 h2 .ej small{color:#9a9a9a;font-size:12px;margin-top:4px}
-h2.sec-live{display:flex;align-items:center;gap:10px}h2.sec-live .ej .en{color:#ff6b6b}
 .live-dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,107,107,.25);animation:ldp 1.4s ease-in-out infinite}
 @keyframes ldp{50%{box-shadow:0 0 0 7px rgba(255,107,107,.05)}}
