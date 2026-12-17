@@ -219,8 +219,8 @@ function render(force) {
 function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
-// ログイン後の画面からブラウザの「戻る」で出ようとしたら、この画面の上でログアウトの確認を出す（CANCELならこの画面に残る）
-// Safari・Chrome は、画面に触れる前に足した履歴を「戻る」で飛ばすので、最初に触れたときに足す
+// ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）
+// Safari・Chrome は、画面に触れる前に足した履歴を「戻る」で飛ばすので、触れていなければ最初に触れたときに足す
 let guardWait = false;
 function backGuard() {
   const add = () => {
@@ -235,33 +235,23 @@ function backGuard() {
   const once = () => { evs.forEach(e => window.removeEventListener(e, once, true)); guardWait = false; add(); };
   evs.forEach(e => window.addEventListener(e, once, true));
 }
-let backAsking = false;
-async function askBackLogout() {
-  if (backAsking) return false; backAsking = true;
-  document.querySelectorAll('.modal').forEach(x => x.remove());
-  const ok = await askOk('LOGOUT', h('p', null, 'ログアウトしますか？'), 'LOGOUT');
-  backAsking = false;
-  if (ok) logout();
-  return ok;
-}
-window.onBackBase = async () => {
-  if (!PASS) { history.back(); return; }
-  if (await askBackLogout() === false && PASS) history.pushState({ awGuard: 1 }, '');
-};
+window.onBackBase = () => { if (PASS) history.pushState({ awGuard: 1 }, ''); else history.back(); };
+// ← LOGIN：ログアウトの確認をしてからログイン画面へ
+async function backToLogin() { if (await askOk('LOGOUT', h('p', null, 'ログアウトしますか？'), 'LOGOUT')) logout(); }
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() {
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
-  const logoutRow = h('div', { class: 'row' }, h('button', { onclick: logout, class: 'en' }, 'LOGOUT'));
+  const backRow = h('div', { class: 'tabs' }, h('button', { onclick: backToLogin }, tabLab('← LOGIN', 'ログイン画面')));
   if (isAdm()) {
-    root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState({ aw: 1 }, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
-      listBox, logoutRow);
+    root.replaceChildren(backRow, h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState({ aw: 1 }, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
+      listBox);
     tournamentChooser(listBox, () => { resetView(); start(); }, PASS, { openLabel: ['MANAGE EVENT', ''], deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }),
       purge: async x => { if (!await askOk('大会を完全に削除します', h('p', null, '「' + x.name + '」を完全に削除します。この端末にバックアップファイルを保存してから消します。'), 'DELETE', true)) return;
         if (!await withBusy(() => saveBackup(x).then(() => true, e => { toast('バックアップを保存できなかったので、削除をやめました：' + e.message, 6000); return false; }))) return;
         run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
-    root.replaceChildren(listBox, logoutRow);
+    root.replaceChildren(backRow, listBox);
     tournamentChooser(listBox, () => { resetView(); start(); }, '', { openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
 }
@@ -309,9 +299,9 @@ async function start() {
   else poll(true);
 }
 (async () => {
+  // ログアウト後に「戻る」でログイン中の画面へ戻ったときは、ログイン画面へ
+  if (!PASS && history.state && (history.state.awBase || history.state.awGuard || history.state.aw)) { location.replace('login/'); return; }
   backGuard();
-  // ログイン画面まで戻ってしまったとき（すぐ「戻る」を押した場合など）は、ここへ戻して確認を出す
-  const ask = +sessionStorage.getItem('awAsk'); if (ask) { sessionStorage.removeItem('awAsk'); if (PASS && Date.now() - ask < 8000) setTimeout(askBackLogout, 200); }
   if (PASS) {
     // 前回ログインしたときの権限ですぐ開き、パスワードの確認は後ろで行う
     const r0 = lsGet('role', '');
