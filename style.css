@@ -290,3 +290,7 @@ h2 .ej small{color:#9a9a9a;font-size:12px;margin-top:4px}
 .live-dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,107,107,.25);animation:ldp 1.4s ease-in-out infinite}
 @keyframes ldp{50%{box-shadow:0 0 0 7px rgba(255,107,107,.05)}}
 button.go .ej{vertical-align:middle;text-align:center}button.go .ej .en{font-size:16px;letter-spacing:.1em}button.go .ej small{font-size:10px;opacity:.8;margin-top:2px}
+.csel-lab>.ej .en{font-size:19px;letter-spacing:.12em;color:var(--gold)}.csel-lab>.ej small{font-size:11px;color:#9a9a9a;opacity:1}
+button.en{font-family:var(--head);letter-spacing:.14em;font-size:16px}
+button.newev{padding:12px 22px}button.newev .ej{text-align:left}button.newev .ej .en{font-size:18px;letter-spacing:.12em}button.newev .ej small{font-size:11px;opacity:.8}
+button.trash{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px;color:#ff8a8a;border-color:#6b3a3a}button.trash:hover{background:#3a2323}

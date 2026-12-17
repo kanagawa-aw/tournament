@@ -56,12 +56,13 @@ function modal(build) {
   });
 }
 const askOk = (title, body, ok, danger) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
-  h('button', { class: danger ? 'dangerfill' : 'pri', onclick: () => close(true) }, ok || '確定'), h('button', { onclick: () => close(false) }, 'やめる'))]);
-const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'やめる'))]; });
+  h('button', { class: danger ? 'dangerfill' : 'pri', onclick: () => close(true) }, ok || 'OK'), h('button', { onclick: () => close(false) }, 'CANCEL'))]);
+const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))]; });
 const tableNos = () => Array.from({ length: TABLES }, (_, i) => i + 1);
 
 // ---------- ログイン ----------
 function viewLogin() {
+  const sy = $('#sync'); if (sy) sy.textContent = '';
   const pin = h('input', { type: 'password', placeholder: 'パスワード', autocomplete: 'current-password' });
   const nm = h('input', { type: 'text', placeholder: 'お名前（任意）', value: me.name });
   const err = h('div', { class: 'err' });
@@ -75,8 +76,8 @@ function viewLogin() {
     } catch (e) { err.textContent = e.message; }
   };
   pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  return h('div', { class: 'box' }, h('h2', null, 'ログイン'), h('div', { class: 'row' }, pin), STAFF ? null : h('div', { class: 'row' }, nm),
-    h('div', { class: 'row' }, h('button', { class: 'pri', onclick: go }, '入る')), err,
+  return h('div', { class: 'box' }, h('h2', null, 'LOGIN'), h('div', { class: 'row' }, pin), STAFF ? null : h('div', { class: 'row' }, nm),
+    h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: go }, 'LOGIN')), err,
     h('p', { class: 'muted' }, STAFF ? '運営パスワードを入れてください。この画面では、試合の結果の入力だけができます。' : '運営パスワード：結果の入力ができます。管理パスワード：大会の作成・選手登録・トーナメント作成もできます。'));
 }
 
@@ -84,7 +85,7 @@ function viewLogin() {
 const other = (r, name) => r.parts.map(p => p.k === 'n' ? p.name : null).find(x => x && x !== name) || '';
 async function setResult(c, m, name, clearTable) {
   const r = RS[c.id][m.id];
-  const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), '記録する');
+  const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
   if (!ok) return;
   await runQuick(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
 }
@@ -102,7 +103,7 @@ async function editMatch(c, m, r) {
       if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
     }
     if (!['ready', 'done'].includes(r.status)) kids.push(h('p', { class: 'muted' }, r.status === 'wait' ? 'この試合は、前の試合の結果待ちです。' : r.status === 'bye' ? '対戦相手がいないため、自動で勝ち上がりです。' : r.status === 'skip' ? '全勝の選手がF1に勝ったため、2戦目はありません。' : '選手がいない枠です。'));
-    kids.push(h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => close() }, '閉じる')));
+    kids.push(h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => close() }, 'CLOSE')));
     return kids;
   });
 }
@@ -134,7 +135,7 @@ function unitCtl(c, u) {
   if (!unitStarted(c, u) && (u === 'M' || u === 'F') && !lane.some(id => R[id] && R[id].status === 'ready')) return null; // 対戦相手が決まってから出す
   if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), ej('START', '開始する'));
   if (!unitHasResults(c, u)) return h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
-    const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + '　' + (u === 'main' ? '' : nm) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
+    const ok = await askOk('トーナメントを中止します', h('p', null, shortTitle(c) + '　' + (u === 'main' ? '' : nm) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), 'STOP');
     if (ok) stopUnit(c, u);
   } }, '× ', ej('CANCEL', '中止する')));
   return null;
@@ -177,7 +178,7 @@ function tabWalk() {
         if (!v) return toast('名前を入れてください');
         if (playersOf(c).includes(v) && v !== cur) return toast('同じ名前の選手がすでにいます');
         delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: v, msg: shortTitle(c) + ' ' + m.id + '：飛び入り ' + v + ' を登録' }), '登録しました');
-      } }, cur ? '変更' : '登録'),
+      } }, cur ? 'CHANGE' : 'REGISTER'),
       cur ? h('button', { onclick: async () => { if (await askOk('飛び入りを取り消します', h('p', null, cur + ' を削除して、BYEに戻します。'), '取り消す')) { delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: '', msg: shortTitle(c) + ' ' + m.id + '：飛び入り ' + cur + ' を取り消し' }), '取り消しました'); } } }, '取り消す') : null)));
   }
   return out;
@@ -187,10 +188,10 @@ function tabWalk() {
 function tabLog() {
   if (!logData) { API.post('log', { t: TID, pass: PASS }).then(j => { logData = j.log || []; render(true); }).catch(() => { }); }
   const nm = h('input', { type: 'text', value: me.name, placeholder: 'お名前（記録に残ります）' });
-  return [h('div', { class: 'box' }, h('div', { class: 'row' }, nm, h('button', { onclick: () => { me.name = nm.value.trim(); saveMe(); toast('保存しました'); } }, '保存'))),
+  return [h('div', { class: 'box' }, h('div', { class: 'row' }, nm, h('button', { onclick: () => { me.name = nm.value.trim(); saveMe(); toast('保存しました'); } }, 'SAVE'))),
     h('div', { class: 'row' }, h('button', { onclick: () => { logData = null; render(true); } }, '履歴を更新'),
       
-      h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); } }, 'ログアウト')),
+      h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); }, class: 'en' }, 'LOGOUT')),
     h('h2', null, '操作の履歴'), h('div', { class: 'list' }, (logData || []).slice().reverse().slice(0, 150).map(e => h('div', { class: 'it' }, h('div', null, h('div', { class: 't' }, fmtTime(e.t) + '　' + (e.by || '')), e.msg || e.k))))];
 }
 
@@ -214,22 +215,56 @@ function render(force) {
   renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
     h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← HOME', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
 }
-function goHome() { lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; history.replaceState(null, '', location.pathname); start(); }
+// HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
+function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState(null, '', location.pathname); start(); }
 function homeView() {
-  const root = $('#root'); $('#ev').textContent = ''; homeHead(STAFF ? '大会一覧' : '管理者ホーム');
+  const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
-  const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); } }, 'ログアウト'));
+  const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); }, class: 'en' }, 'LOGOUT'));
   if (isAdm()) {
-    root.replaceChildren(h('div', { class: 'tabs' }, h('button', { class: 'act', onclick: () => listBox.scrollIntoView() }, '大会情報'), h('button', { onclick: () => $('#newt').scrollIntoView() }, '大会登録')),
-      listBox, h('div', { id: 'newt' }, newTournamentBox()), logout);
-    tournamentChooser(listBox, () => start(), PASS, { openLabel: '大会情報を開く', deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }) });
+    root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState(null, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
+      listBox, logout);
+    tournamentChooser(listBox, () => { resetView(); start(); }, PASS, { openLabel: ['MANAGE EVENT', ''], deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }),
+      purge: async x => { if (!await askOk('大会を完全に削除します', h('p', null, '「' + x.name + '」を完全に削除します。この端末にバックアップファイルを保存してから消します。'), 'DELETE', true)) return;
+        if (!await withBusy(() => saveBackup(x).then(() => true, e => { toast('バックアップを保存できなかったので、削除をやめました：' + e.message, 6000); return false; }))) return;
+        run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
     root.replaceChildren(listBox, logout);
-    tournamentChooser(listBox, () => start(), '', { openLabel: STAFF ? '進行管理を開く' : '運営画面を開く' });
+    tournamentChooser(listBox, () => { resetView(); start(); }, '', { openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
+}
+// バックアップ：大会のデータを1つのファイルにして端末に保存する
+async function saveBackup(x) {
+  const [setup, state, pv] = await Promise.all([API.post('setup', { t: x.id, pass: PASS }, { quiet: true }), API.post('state', { t: x.id, pass: PASS }, { quiet: true }), API.post('private', { t: x.id, pass: PASS }, { quiet: true })]);
+  if (!setup || !setup.meta) throw new Error('大会のデータを読めませんでした');
+  const b = { kind: 'AWTM-backup', v: 1, saved: new Date().toISOString(), id: x.id, setup, state, priv: pv.priv, apps: pv.apps };
+  const name = 'AWTM_backup_' + (x.date || '').replace(/[^0-9]/g, '') + '_' + x.id + '.json'; // 端末によって日本語のファイル名が化けるので英数字だけ
+  const url = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+  const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+// バックアップファイルから大会を戻す（新しい大会として作る）
+function restoreBox() {
+  const f = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async () => {
+    const file = f.files[0]; f.value = ''; if (!file) return;
+    let b; try { b = JSON.parse(await file.text()); } catch (e) { return toast('ファイルを読めませんでした', 5000); }
+    if (!b || b.kind !== 'AWTM-backup' || !b.setup) return toast('バックアップファイルではありません', 5000);
+    if (!await askOk('バックアップから戻します', h('p', null, '「' + ((b.setup.meta || {}).name || '') + '」を新しい大会として作ります。'), 'RESTORE')) return;
+    const r = await run(API.post('restore', { pass: PASS, backup: b }), '戻しました');
+    if (r && r.id) { history.replaceState(null, '', location.pathname); setTid(r.id); tab = 'setup'; start(); }
+  } });
+  return h('div', { class: 'box' }, h('h2', null, ej('RESTORE', 'バックアップから戻す')), f, h('div', { class: 'row' }, h('button', { onclick: () => f.click() }, 'SELECT FILE')));
+}
+// 新しい大会を作るページ（運営のHOMEとは別ページ）
+let newFromHome = false;
+function newEventView() {
+  $('#ev').textContent = ''; document.querySelector('header h1').replaceChildren(ej('NEW EVENT', '新規大会登録'));
+  $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(null, '', location.pathname); start(); } } }, tabLab('← HOME', '大会一覧'))), newTournamentBox(), restoreBox());
 }
 async function start() {
   const root = $('#root');
+  if (isAdm() && new URLSearchParams(location.search).get('new')) return newEventView();
   if (!pickTid()) return homeView();
   document.querySelector('header h1').textContent = STAFF ? 'トーナメント進行管理' : isAdm() ? '大会情報（管理）' : '運営画面';
   root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…'));

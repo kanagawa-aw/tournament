@@ -9,6 +9,7 @@ function h(tag, attrs, ...kids) {
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   for (const c of kids.flat(3)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  if (tag === 'button' && /^[A-Z0-9 &＋×←›.]+$/.test(e.textContent.trim()) && /[A-Z]/.test(e.textContent)) e.classList.add('en'); // 英語だけのボタンは見出しと同じ字体
   return e;
 }
 const $ = (s, r) => (r || document).querySelector(s);
@@ -62,7 +63,7 @@ function viewGate() {
   i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   document.body.append(h('div', { class: 'modal' }, h('div', { class: 'm' }, h('h3', null, 'パスワードを入れてください'),
     h('p', { class: 'muted' }, had ? 'パスワードが違います。もう一度入れてください。' : 'このページは、関係者だけが見られます。'), i,
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: go }, '見る')))));
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri en', onclick: go }, 'LOGIN')))));
   setTimeout(() => i.focus(), 50);
 }
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
@@ -74,7 +75,9 @@ function pickTid() {
   TID = (u || lsGet('tid', '') || '').replace(/[^a-z0-9]/g, '');
   return TID;
 }
-function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); u.searchParams.set('t', id); history.replaceState(null, '', u.toString()); }
+function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); if (u.searchParams.get('t') === id) return; u.searchParams.set('t', id); history.pushState(null, '', u.toString()); }
+// ブラウザの「戻る」「進む」：URLに合わせて開き直す（?t=なし＝HOME）
+window.addEventListener('popstate', () => { if (!new URLSearchParams(location.search).get('t')) lsSet('tid', ''); location.reload(); });
 
 function normState(st) {
   st.results = obj(st.results); st.started = obj(st.started); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
@@ -263,8 +266,10 @@ function unitLane(c, u) {
   const b = u === 'main' ? bs[0] : bs['AB'.indexOf(u)]; return b ? flat(b.wbCols).concat(flat(b.lbCols)) : [];
 }
 // 英語を大きく、下に小さく日本語
-function ej(en, ja) { return h('span', { class: 'ej' }, h('span', { class: 'en' }, en), h('small', null, ja)); }
+function ej(en, ja) { return h('span', { class: 'ej' }, h('span', { class: 'en' }, en), ja ? h('small', null, ja) : null); }
 // 大会一覧の見出し：HOME（下に小さく日本語）
+// ゴミ箱アイコン
+function trashIcon() { const s = h('span', { class: 'ico' }); s.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-0.01H14v-8z"/></svg>'; return s; }
 function homeHead(ja) { document.querySelector('header h1').replaceChildren(ej('HOME', ja)); }
 function unitEn(u) { return { A: 'BLOCK A', B: 'BLOCK B', M: 'PLAYOFF', F: 'FINAL', main: 'CLASS' }[u] || u; }
 function unitName(u) { return { A: 'Aブロック', B: 'Bブロック', M: 'AB決（M1〜M3）', F: '決勝', main: 'このクラス' }[u] || u; }
@@ -290,7 +295,7 @@ function classSelect(onchange, withAll) {
   const el = h('div', { class: 'csel' }, btn, pop);
   const paint = () => {
     const c = T.byId[cur]; const cs = c ? classState(c) : '';
-    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : ['クラスを選ぶ']));
+    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : [ej('SELECT CLASS', 'クラスを選ぶ')]));
     pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
   };
   const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };
@@ -386,7 +391,7 @@ async function tournamentChooser(root, onPick, pass, opt) {
     const live = list.filter(x => tStatus(x) === 'today'), up = list.filter(x => tStatus(x) === 'up'), past = list.filter(x => tStatus(x) === 'past');
     root.replaceChildren(...[...(opt.head || []), ...sec(ej('NOW ON', '開催中の大会'), live), ...sec(ej('UPCOMING', '開催予定の大会'), up.slice().reverse()), ...sec(ej('FINISHED', '終了した大会'), past),
       !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,
-      ...(opt.deleted && gone.length ? [h('h2', null, ej('DELETED', '削除した大会')), h('div', { class: 'list' }, gone.map(x => h('div', { class: 'it' }, h('div', { style: 'flex:1 1 220px' }, h('b', { class: 'muted' }, x.name), h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　'))), h('button', { onclick: () => opt.deleted(x) }, '元に戻す'))))] : [])].filter(Boolean));
+      ...(opt.deleted && gone.length ? [h('h2', null, ej('DELETED', '削除した大会')), h('div', { class: 'list' }, gone.map(x => h('div', { class: 'it' }, h('div', { style: 'flex:1 1 220px' }, h('b', { class: 'muted' }, x.name), h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　'))), h('div', { class: 'row', style: 'margin:0;gap:8px' }, h('button', { onclick: () => opt.deleted(x) }, 'RESTORE'), opt.purge ? h('button', { class: 'trash', title: '完全に削除', 'aria-label': '完全に削除', onclick: () => opt.purge(x) }, trashIcon()) : null))))] : [])].filter(Boolean));
     const sy = $('#sync'); if (sy) sy.textContent = '';
   } catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '読み込めませんでした：' + e.message)); }
 }
