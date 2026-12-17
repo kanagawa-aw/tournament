@@ -122,7 +122,7 @@ function classView(c, opt) {
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
   out.push(h('div', { class: 'bk-bar' }, h('span'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   const hlOk = !opt.staff; // 名前タップで勝ち上がりを光らせるのは観客画面だけ
-  const wrap = h('div', { class: 'bk-wrap' }, inner);
+  const wrap = h('div', { class: 'bk-wrap' + (opt.onclick ? ' ed' : '') }, inner);
   if (hlOk) bkHover(wrap); // PC：カーソルを合わせている間、スマホ：指を置いている間だけ、その選手の勝ち上がりに色が付く
   out.push(wrap);
   setTimeout(() => {

@@ -239,3 +239,6 @@ button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}
 .bk-m.saving .bk-box{border-style:dashed;border-color:var(--gold)}
 .bk-tb.sv{color:var(--gold)}
 button.sm{font-size:12px;padding:5px 10px;opacity:.85}
+/* 運営・スタッフ画面：カーソルを合わせた組み合わせを枠で囲む */
+.bk-wrap.ed .bk-m{cursor:pointer}
+.bk-wrap.ed .bk-m:hover .bk-box{outline:1px solid rgba(255,255,255,.55);outline-offset:3px;border-radius:6px}
