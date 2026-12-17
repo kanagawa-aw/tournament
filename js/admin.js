@@ -112,9 +112,10 @@ function noClasses() { return h('div', { class: 'box' }, '確定したトーナ�
 function curCls(v) { return T.byId[v] ? v : (T.classes[0] && T.classes[0].id); }
 function tabInput() {
   if (!T.classes.length) return [noClasses()];
-  fixCls = curCls(fixCls || lsGet('inCls', ''));
+  // 開いたときはクラスを選ぶだけ（表と結果は選んでから出す）
   const c = T.byId[fixCls];
-  const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
+  const sel = classSelect(v => { fixCls = v; render(true); window.scrollTo(0, 0); }); if (c) sel.value = fixCls; sel.classList.add('clsel');
+  if (!c) return [h('div', { class: 'row' }, sel)];
   const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
   return [h('div', { class: 'row' }, sel),
     classView(c, { onclick: editMatch, staff: true, unitCtl}),
