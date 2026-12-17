@@ -237,7 +237,11 @@ function backGuard() {
 }
 window.onBackBase = () => { if (PASS) history.pushState({ awGuard: 1 }, ''); else history.back(); };
 // LOGOUT（戻る）：確認してからログアウトしてログイン画面へ
-async function backToLogin() { if (await askOk('LOGOUT', h('p', null, 'ログアウトしてLOGIN画面に戻ります。'), 'LOGOUT')) logout(); }
+async function backToLogin() {
+  const ok = await modal(close => [h('p', { style: 'margin-top:0' }, 'ログアウトしてLOGIN画面に戻ります。'), h('div', { class: 'row', style: 'margin-top:12px' },
+    h('button', { class: 'pri', onclick: () => close(true) }, 'BACK'), h('button', { onclick: () => close(false) }, 'CANCEL'))]);
+  if (ok) logout();
+}
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() {
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
