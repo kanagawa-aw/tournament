@@ -203,7 +203,7 @@ function draw() {
     await withBusy(async () => {
       await loadSetup();
       (SETUP.players || []).forEach(p => { if (p.team) teamMap[p.name] = p.team; });
-      S = normState(await API.get('state', { t: TID }));
+      S = await fetchState(-1); // 管理者のパスワードで読む（非公開でも結果が出る）
     });
     recompute();
   } catch (e) { $('#root').replaceChildren(h('div', { class: 'wrap box err' }, '読み込めませんでした：' + e.message)); return; }
