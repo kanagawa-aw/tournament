@@ -122,10 +122,10 @@ function tabInput() {
     classView(c, { onclick: editMatch, staff: true, unitCtl}),
     anyRes ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
-      if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), '初期状態に戻す')) return;
-      if (!await askOk('本当に戻しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'はい、すべて消す', true)) return;
+      if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), 'RESET')) return;
+      if (!await askOk('本当に戻しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, RESET', true)) return;
       resetClass(c);
-    } }, '↺ トーナメントを初期状態に戻す')) : null];
+    } }, '↺ RESET RESULTS')) : null];
 }
 // 単位（ブロック・AB決・決勝）ごとの「開始する」「中止する」
 function unitCtl(c, u) {

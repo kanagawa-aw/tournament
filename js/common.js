@@ -9,7 +9,7 @@ function h(tag, attrs, ...kids) {
     else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
   }
   for (const c of kids.flat(3)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
-  if (tag === 'button' && /^[A-Z0-9 &＋×←›.]+$/.test(e.textContent.trim()) && /[A-Z]/.test(e.textContent)) e.classList.add('en'); // 英語だけのボタンは見出しと同じ字体
+  if (tag === 'button' && /^[A-Z0-9 &＋×←›.,↺]+$/.test(e.textContent.trim()) && /[A-Z]/.test(e.textContent)) e.classList.add('en'); // 英語だけのボタンは見出しと同じ字体
   return e;
 }
 const $ = (s, r) => (r || document).querySelector(s);
