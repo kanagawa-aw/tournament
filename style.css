@@ -233,3 +233,8 @@ button.startbig span{text-align:left}
 .bk-pages button.act{background:var(--gold);color:#1b1d21}
 .bk-pages .dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.25)}
 button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}
+/* 裏で保存中の表示（画面は止めない） */
+.saving-pill{position:fixed;right:12px;bottom:12px;z-index:9000;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--gold2);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.saving-pill .spin{width:14px;height:14px;border-width:2px}
+.bk-m.saving .bk-box{border-style:dashed;border-color:var(--gold)}
+.bk-tb.sv{color:var(--gold)}

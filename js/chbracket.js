@@ -27,7 +27,7 @@ function bkSection(c, cols, labels, opt) {
   return h('div', { class: 'bk-sec' }, heads, h('div', { class: 'bk-area', style: `width:${W}px;height:${Hh}px` }, svg, cards));
 }
 function bkCard(c, m, x, y, opt) {
-  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0, act = !!(opt && opt.actives && opt.actives.includes(m.id));
+  const r = RS[c.id][m.id], tb = r.status === 'ready' ? tableOf(c.id, m.id) : 0, act = !!(opt && opt.actives && opt.actives.includes(m.id)), saving = typeof SAVING !== 'undefined' && SAVING.has(c.id + '|' + m.id);
   const rows = r.parts.map((p, i) => {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
@@ -38,8 +38,8 @@ function bkCard(c, m, x, y, opt) {
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
     return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));
   });
-  const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
-    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+  const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
+    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   if (opt && opt.onclick) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id]));
   return el;
 }

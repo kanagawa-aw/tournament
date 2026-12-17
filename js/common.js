@@ -28,8 +28,8 @@ const API = {
       const j = await r.json(); if (j && j.error) { if (j.error === 'VIEWPASS') viewGate(); throw new Error(j.error === 'VIEWPASS' ? '閲覧パスワードが必要です' : j.error); } return j;
     } finally { clearTimeout(tm); }
   },
-  async post(fn, body) {
-    const busy = !QUIET_FN.includes(fn); if (busy) busyOn();
+  async post(fn, body, o) {
+    const busy = !(o && o.quiet) && !QUIET_FN.includes(fn); if (busy) busyOn();
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
     try {
       const r = await fetch(API.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn }, viewPass(), body || {})), signal: ctl.signal });

@@ -10,10 +10,16 @@ const draft = { walk: {}, fin: {} };
 const saveMe = () => lsSet('adminMe', JSON.stringify(me));
 let poll = null;
 
-let PENDING = 0;
+let PENDING = 0, saveQ = Promise.resolve(), savingEl = null;
+const SAVING = new Set(); // 保存中の試合（同じ試合の二度押しを防ぐ）
+function savingShow() {
+  if (PENDING > 0) { if (!savingEl) { savingEl = h('div', { class: 'saving-pill' }, h('span', { class: 'spin' }), h('b')); document.body.append(savingEl); } savingEl.querySelector('b').textContent = '保存中…' + (PENDING > 1 ? '（' + PENDING + '件）' : ''); }
+  else if (savingEl) { savingEl.remove(); savingEl = null; }
+}
 async function api(fn, body) {
   // 結果・開始は、Googleの返事を待たずに画面へすぐ反映（失敗したら最新の状態に戻す）
-  const quick = (fn === 'result' || fn === 'start') && S && body && body.c;
+  // 画面を止めずに、裏で順番に保存する（初期化だけは画面を止めて待つ）
+  const quick = (fn === 'result' || fn === 'start') && S && body && body.c && !body.clear;
   if (quick) {
     if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = { w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; else delete S.results[k]; }
     else { S.started = S.started || {}; const sk = body.c + (body.u ? ':' + body.u : ''); if (body.off) delete S.started[sk]; else S.started[sk] = Math.floor(Date.now() / 1000);
@@ -21,14 +27,19 @@ async function api(fn, body) {
       if (body.off && body.clear) Object.keys(S.results).forEach(k => { if (k.startsWith(body.c + '|')) delete S.results[k]; }); }
     recompute(); render(true);
   }
-  PENDING++;
+  PENDING++; const sk = fn === 'result' && body ? body.c + '|' + body.id : '';
+  if (quick) { if (sk) SAVING.add(sk); savingShow(); if (sk) render(true); }
+  const send = () => API.post(fn, Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body), { quiet: quick });
+  const done = () => { PENDING--; if (sk) SAVING.delete(sk); if (quick) savingShow(); };
   try {
-    const j = await API.post(fn, Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body));
-    PENDING--;
+    let j;
+    if (quick) { const p = saveQ.then(send); saveQ = p.catch(() => { }); j = await p; } else j = await send();
+    done();
+    if (sk && PENDING > 0) render(true);
     if (j.version !== undefined && j.results && PENDING === 0) { setState(j); render(true); }
     return j;
   } catch (e) {
-    PENDING--;
+    done();
     if (/パスワードが違います/.test(e.message)) { ROLE = null; PASS = ''; lsSet('pass', ''); render(true); }
     if (quick && poll) poll(true);
     throw e;
@@ -80,6 +91,7 @@ async function setResult(c, m, name, clearTable) {
 function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + m.id + ' 開始' }), 'テーブル' + n + 'に入れました'); }
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
 async function editMatch(c, m, r) {
+  if (SAVING.has(c.id + '|' + m.id)) { toast('この試合は保存中です。少しお待ちください'); return; }
   await modal(close => {
     const kids = [h('h3', null, shortTitle(c) + '　' + m.id)];
     const names = r.parts.map(p => p.k === 'n' ? p.name : null);
