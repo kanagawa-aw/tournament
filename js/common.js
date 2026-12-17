@@ -78,8 +78,9 @@ function pickTid() {
 function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); if (u.searchParams.get('t') === id) return; u.searchParams.set('t', id); history.pushState({ aw: 1 }, '', u.toString()); }
 // ブラウザの「戻る」「進む」：URLに合わせて開き直す（?t=なし＝HOME）
 // ブラウザの「戻る」で前の画面がそのまま復元されたとき（Safariなど）は読み込み直して、ポップアップの開きっぱなしやログイン状態のずれを防ぐ
-window.addEventListener('pagehide', () => { try { sessionStorage.setItem('awLeft', location.pathname); } catch (e) { } });
-window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('.modal,.busy').forEach(x => x.remove()); location.reload(); } });
+let awReloading = false;
+window.addEventListener('pagehide', () => { if (awReloading) return; try { sessionStorage.setItem('awLeft', location.pathname); } catch (e) { } });
+window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('.modal,.busy').forEach(x => x.remove()); awReloading = true; location.reload(); } });
 window.addEventListener('popstate', e => { if (e.state && e.state.awBase && window.onBackBase) { window.onBackBase(); return; } if (!new URLSearchParams(location.search).get('t')) lsSet('tid', ''); location.reload(); });
 
 function normState(st) {
