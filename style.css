@@ -289,3 +289,4 @@ header.top h1 .ej .en{letter-spacing:.1em}header.top h1 .ej small{font-size:13px
 h2 .ej small{color:#9a9a9a;font-size:12px;margin-top:4px}
 .live-dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,107,107,.25);animation:ldp 1.4s ease-in-out infinite}
 @keyframes ldp{50%{box-shadow:0 0 0 7px rgba(255,107,107,.05)}}
+button.go .ej{vertical-align:middle;text-align:center}button.go .ej .en{font-size:16px;letter-spacing:.1em}button.go .ej small{font-size:10px;opacity:.8;margin-top:2px}
