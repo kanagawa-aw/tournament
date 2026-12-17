@@ -13,7 +13,7 @@ header.top .logo img{height:34px;width:auto;display:block}
 header.top .tag{font-family:var(--head);font-size:15px;letter-spacing:.14em;color:var(--gold)}
 header.top .ev{position:relative;font-family:var(--head);font-size:15px;letter-spacing:.08em;color:#c9c9c9}
 header.top h1{position:relative;margin:2px 0 0;font-family:var(--head);font-weight:400;font-size:30px;letter-spacing:.04em;line-height:1.05;color:#fff}
-.sync{position:relative;font-size:11px;color:var(--sub);margin-top:2px}
+.sync{position:relative;font-size:11px;color:var(--red);margin-top:2px}.sync:empty{display:none}
 .wrap{padding:12px 12px 60px;max-width:1200px;margin:0 auto}
 h2{font-family:var(--head);font-weight:400;font-size:21px;letter-spacing:.1em;color:var(--gold);margin:20px 0 8px}
 /* テーブルの試合 */

@@ -333,12 +333,12 @@ function startPolling(cb, ms) {
       if (st) {
         S = st; recompute(); cb(true); cacheSet('state', st);
       }
-      if (syncEl) syncEl.textContent = '更新 ' + new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (syncEl) syncEl.textContent = ''; // 更新時刻は出さない（通信できないときだけ知らせる）
     } catch (e) { if (syncEl) syncEl.textContent = '通信できません（再試行中）'; }
     busy = false;
   }
   // 前回のデータがあれば、通信を待たずにすぐ表示
-  if (!S) { const cs = cacheGet('setup'), cst = cacheGet('state'); if (cs && cst) { try { if (!SETUP || SETUP.rev !== cs.rev) buildT(cs); S = normState(cst); recompute(); cb(true); if (syncEl) syncEl.textContent = '更新中…'; } catch (e) { S = null; } } }
+  if (!S) { const cs = cacheGet('setup'), cst = cacheGet('state'); if (cs && cst) { try { if (!SETUP || SETUP.rev !== cs.rev) buildT(cs); S = normState(cst); recompute(); cb(true);  } catch (e) { S = null; } } }
   tick(true); setInterval(() => { if (!document.hidden) tick(); }, ms + Math.floor(Math.random() * 1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   return tick;
