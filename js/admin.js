@@ -238,7 +238,7 @@ function backGuard() {
 window.onBackBase = () => { if (PASS) history.pushState({ awGuard: 1 }, ''); else history.back(); };
 // LOGOUT（戻る）：確認してからログアウトしてログイン画面へ
 async function backToLogin() {
-  const ok = await modal(close => [h('p', { style: 'margin-top:0' }, 'ログアウトしてLOGIN画面に戻ります。'), h('div', { class: 'row', style: 'margin-top:12px' },
+  const ok = await modal(close => [h('p', { style: 'margin-top:0' }, 'ログアウトして最初の画面に戻ります。'), h('div', { class: 'row', style: 'margin-top:12px' },
     h('button', { class: 'pri', onclick: () => close(true) }, 'BACK'), h('button', { onclick: () => close(false) }, 'CANCEL'))]);
   if (ok) logout();
 }
