@@ -157,7 +157,7 @@ label.fbtn{display:inline-block;position:relative;overflow:hidden;-webkit-user-s
 .bk-area{position:relative;margin-top:4px}
 .bk-lines{position:absolute;left:0;top:0}.bk-lines path{fill:none;stroke:#4a4e56;stroke-width:1.5}
 .bk-m{position:absolute;width:210px;height:58px}
-.bk-id{position:absolute;left:-30px;top:0;width:26px;height:58px;display:flex;align-items:center;justify-content:flex-end;font-family:var(--head);font-size:13px;color:#7d8087}
+.bk-id{position:absolute;left:-30px;top:0;width:26px;height:58px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;font-family:var(--head);font-size:13px;color:#7d8087}
 .bk-box{background:#2a2d33;border-radius:4px;overflow:hidden;border:1px solid #33363d}
 .bk-m.rd .bk-box{border-color:var(--gold2)}
 .bk-m.on .bk-box{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
@@ -321,3 +321,7 @@ button.role-btn .ej{text-align:center}button.role-btn .ej .en{font-size:30px;let
 .pd-md{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--head);font-size:19px;color:#1b1d21}
 .pd1 .pd-md{background:linear-gradient(180deg,#f6dc93,#c9a24a)}.pd2 .pd-md{background:linear-gradient(180deg,#eef0f3,#a2a7ae)}.pd3 .pd-md{background:linear-gradient(180deg,#eab387,#a8683e)}
 .pod-base{height:6px;background:#3a3e45;border-radius:0 0 6px 6px}
+
+/* 試合順の番号（控えめに） */
+.bk-no{font-family:var(--head);font-size:11px;line-height:1;color:#a08a52;letter-spacing:.02em}
+.bk-no::before{content:'#';font-size:9px;margin-right:1px;opacity:.8}

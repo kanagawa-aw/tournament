@@ -39,7 +39,7 @@ function bkCard(c, m, x, y, opt) {
     return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));
   });
   const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
-    h('div', { class: 'bk-id' }, m.id.replace(/^[AB]-/, '')), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+    h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   const noTap = ['bye', 'void', 'skip'].includes(r.status); // 対戦相手がいない試合は押せない
   if (opt && opt.onclick && !noTap) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');
   return el;
@@ -53,6 +53,13 @@ function bkSrcLabel(c, src, t) {
     if (c.blocks.length > 1 && src === l) return n + ' 敗者復活の' + wl;
   }
   return src + ' の' + wl;
+}
+// 試合順の番号：ブロックごと（A・Bは同時進行なので別々に1から）。決勝ラウンドはAB合同→決勝の順で続けて数える。BYEや相手のいない試合は数えない
+function bkOrder(c) {
+  const R = RS[c.id], us = unitsOf(c), no = {};
+  const groups = blocksOf(c).length > 1 ? [['A'], ['B'], us.filter(u => u === 'M' || u === 'F')] : [us];
+  groups.forEach(g => { let n = 0; g.forEach(u => unitLane(c, u).forEach(id => { const r = R[id]; if (r && !['bye', 'void', 'skip'].includes(r.status) && !r.parts.some(p => p.k === 'e')) no[id] = ++n; })); });
+  return no;
 }
 function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
 // いま競技中の試合：開始した単位（ブロック・AB決・決勝）ごとに、順番の中でまだ結果が出ていない最初の試合
@@ -94,7 +101,7 @@ function classView(c, opt) {
   const secs = [];
   const actives = clsStarted(c) && !(opt && opt.preview) ? bkActives(c) : [];
   let active = actives[0] || '';
-  opt = Object.assign({}, opt || {}, { actives });
+  opt = Object.assign({}, opt || {}, { actives, order: bkOrder(c) });
   // A・Bブロックがあるクラスは、Aブロック／Bブロック／決勝ラウンドをページで分ける
   let pages = null, pg = 0;
   if (multi) {
