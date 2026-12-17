@@ -132,11 +132,11 @@ function unitCtl(c, u) {
   if (!lane.length || lane.every(id => !R[id] || !['ready', 'wait'].includes(R[id].status))) return null; // 終わった単位
   const nm = unitName(u);
   if (!unitStarted(c, u) && (u === 'M' || u === 'F') && !lane.some(id => R[id] && R[id].status === 'ready')) return null; // 対戦相手が決まってから出す
-  if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), h('span', null, (u === 'main' ? 'このクラス' : nm) + 'を開始する'));
+  if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), ej('START', '開始する'));
   if (!unitHasResults(c, u)) return h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
     const ok = await askOk('開始を中止します', h('p', null, shortTitle(c) + '　' + (u === 'main' ? '' : nm) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), '中止する');
     if (ok) stopUnit(c, u);
-  } }, '× 中止する' + (u === 'main' ? '' : '（' + nm + '）')));
+  } }, '× ', ej('CANCEL', '中止する')));
   return null;
 }
 function unitMsg(c, u) { return shortTitle(c) + (u === 'main' ? '' : '　' + unitName(u)); }
@@ -195,8 +195,10 @@ function tabLog() {
 }
 
 // ---------- 描画 ----------
-const STAFF_TABS = [['input', '試合の結果入力']];
-const ADMIN_TABS = [['setup', '大会設定'], ['players', 'エントリー一覧'], ['brackets', 'トーナメント作成'], ['outputs', '結果・印刷']];
+const STAFF_TABS = [['input', 'MATCHES', '試合進行']];
+const ADMIN_TABS = [['setup', 'EVENT SETUP', '大会設定'], ['players', 'ENTRIES', 'エントリー一覧'], ['brackets', 'DRAW', 'トーナメント作成'], ['outputs', 'RESULTS', '結果・印刷']];
+// タブ：英語を大きく、下に小さく日本語
+const tabLab = (en, ja) => [h('span', { class: 'en' }, en), h('small', null, ja)];
 function render(force) {
   const root = $('#root');
   if (!ROLE) { root.replaceChildren(viewLogin()); return; }
@@ -206,21 +208,21 @@ function render(force) {
   if (!force && ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT') && root.contains(ae)) return;
   if (typeof manageBusy === 'function' && manageBusy() && !force) return;
   if (cselOpen && !force) return;
-  const tabs = STAFF ? [['input', '試合の結果入力']] : isAdm() ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
+  const tabs = STAFF ? STAFF_TABS : isAdm() ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
   const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
   renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
-    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, '← ' + (isAdm() ? 'ホーム' : '大会の一覧')), tabs.map(([k, l]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, l))), fns[tab]()]);
+    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← HOME', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
 }
 function goHome() { lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; history.replaceState(null, '', location.pathname); start(); }
 function homeView() {
-  const root = $('#root'); $('#ev').textContent = ''; document.querySelector('header h1').textContent = STAFF ? '大会を選ぶ' : '管理者ホーム';
+  const root = $('#root'); $('#ev').textContent = ''; homeHead(STAFF ? '大会一覧' : '管理者ホーム');
   const listBox = h('div');
   const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); } }, 'ログアウト'));
   if (isAdm()) {
     root.replaceChildren(h('div', { class: 'tabs' }, h('button', { class: 'act', onclick: () => listBox.scrollIntoView() }, '大会情報'), h('button', { onclick: () => $('#newt').scrollIntoView() }, '大会登録')),
       listBox, h('div', { id: 'newt' }, newTournamentBox()), logout);
-    tournamentChooser(listBox, () => start(), PASS, { openLabel: '大会情報を開く', upTitle: '大会情報（開催予定・開催中）', pastTitle: '開催済みの大会（結果を見る・管理する）', deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }) });
+    tournamentChooser(listBox, () => start(), PASS, { openLabel: '大会情報を開く', deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }) });
   } else {
     root.replaceChildren(listBox, logout);
     tournamentChooser(listBox, () => start(), '', { openLabel: STAFF ? '進行管理を開く' : '運営画面を開く' });

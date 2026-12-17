@@ -99,11 +99,12 @@ function classView(c, opt) {
   let pages = null, pg = 0;
   if (multi) {
     pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
+    const pagesEn = pages.map((nm, i) => i < bs.length ? 'BLOCK ' + ('AB'[i] || (i + 1)) : 'FINALS');
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
     const livePgs = actives.map(pageOf);
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
     active = actives.find(id => pageOf(id) === pg) || '';
-    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, nm))));
+    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, h('span', { class: 'pl' }, h('span', { class: 'en' }, pagesEn[i]), h('small', null, nm))))));
   }
   if (opt.unitCtl) { // 運営画面：このページの単位の「開始する」「中止する」
     const us = multi ? (pg < bs.length ? ['AB'[pg]] : unitsOf(c).filter(u => u === 'M' || u === 'F')) : unitsOf(c);
@@ -114,13 +115,13 @@ function classView(c, opt) {
     const L = colLabels(b, multi), p = ''; // ブロック名はページの切り替えに出ている
     const wb = b.wbCols.slice(), wl = L.wb.slice();
     if (!multi && !c.mCols && c.fCols) { c.fCols[0].forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
-    secs.push(h('div', { class: 'bk-t' }, p + '本戦'), bkSection(c, wb, wl, opt));
-    secs.push(h('div', { class: 'bk-t' }, p + '敗者復活戦'), bkSection(c, b.lbCols, L.lb, opt));
+    secs.push(h('div', { class: 'bk-t' }, ej('WINNERS BRACKET', '本戦')), bkSection(c, wb, wl, opt));
+    secs.push(h('div', { class: 'bk-t' }, ej('LOSERS BRACKET', '敗者復活戦')), bkSection(c, b.lbCols, L.lb, opt));
   });
   if ((c.mCols || multi && c.fCols) && (!multi || pg === pages.length - 1)) {
     const cols = c.mCols ? [['M1', 'M2'], ['M3']] : [], lb = c.mCols ? ['本戦決勝／敗者復活準決勝', '敗者復活決勝'] : [];
     if (c.fCols) c.fCols[0].forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
-    secs.push(h('div', { class: 'bk-t' }, '決勝ラウンド（A・Bブロック合同）'), bkSection(c, cols, lb, opt));
+    secs.push(h('div', { class: 'bk-t' }, ej('FINAL ROUND', '決勝ラウンド（A・Bブロック合同）')), bkSection(c, cols, lb, opt));
   }
   const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
   const z = d => { bkZoom = Math.max(.5, Math.min(1.5, Math.round((bkZoom + d) * 10) / 10)); lsSet('bkZoom', bkZoom); inner.style.zoom = bkZoom; zl.textContent = Math.round(bkZoom * 100) + '%'; };

@@ -249,3 +249,44 @@ button.sm{font-size:12px;padding:5px 10px;opacity:.85}
 .list .it.tour .tname b{font-size:16px}
 .list .it.tour .tbtns{justify-content:flex-end}
 .list .it.tour button.go{padding:10px 18px;font-size:15px}
+/* タブ：英語を大きく、下に小さく日本語 */
+.tabs button,.bk-pages button{line-height:1.1}
+.tabs button .en,.bk-pages button .en{display:block;font-family:var(--head);font-weight:400;font-size:15px;letter-spacing:.14em}
+.tabs button small,.bk-pages button small{display:block;font-size:10px;letter-spacing:.05em;opacity:.75;margin-top:3px;font-weight:500}
+.bk-pages .pl{display:block;text-align:center}
+/* 見出し・ボタン：英語＋小さく日本語 */
+.ej{display:inline-block;line-height:1.1;text-align:left}
+.ej .en{display:block;font-family:var(--head);font-weight:400;letter-spacing:.12em}
+.ej small{display:block;font-family:'Noto Sans JP',sans-serif;font-size:11px;font-weight:500;letter-spacing:.04em;opacity:.75;margin-top:3px}
+.res2-h .ej .en{font-size:20px}
+.pz-l{flex:0 0 92px}.pz-l .ej .en{font-size:15px;color:var(--ink);letter-spacing:.1em}.pz.g .pz-l .ej .en{color:var(--gold)}.pz-l .ej small{font-size:10px;margin-top:1px}
+.res2-q .q-h .ej .en{font-size:13px}.res2-q .q-h .ej small{font-size:9px;margin-top:1px}
+.bk-t .ej .en{font-size:20px}.bk-t .ej small{color:var(--sub);font-size:11px}
+button.startbig .ej .en{font-size:30px;letter-spacing:.1em}button.startbig .ej small{font-size:13px;font-weight:700;opacity:.8}
+button.startbig.sub .ej .en{font-size:22px}
+button.danger .ej{vertical-align:middle}button.danger .ej .en{font-size:15px}
+.badge.en,.csel-done.en{font-family:var(--head);letter-spacing:.1em;font-size:12px}
+/* 優勝者カード */
+.champ{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 10px 16px;margin-bottom:6px;border-radius:12px;border:1px solid #e3c06b;background:radial-gradient(ellipse at 50% 0%,rgba(227,192,107,.35),transparent 70%),linear-gradient(135deg,#3a3420,#2a2d33);text-align:center}
+.champ .cc-crown{width:40px;height:40px;color:var(--gold);filter:drop-shadow(0 0 8px rgba(227,192,107,.7))}
+.champ .cc-en{font-family:var(--head);letter-spacing:.3em;font-size:14px;color:var(--gold);padding-left:.3em}
+.champ .cc-v{font-size:24px;font-weight:900;color:#fff}
+.champ.none{border-color:#6b5a2e;background:linear-gradient(135deg,#302c1f,#2a2d33)}
+.champ.none .cc-crown{opacity:.45;filter:none}.champ.none .cc-v{font-size:16px;font-weight:400;color:#6d7077}
+/* ツール名（小）→ 大会名（大）→ 画面名（小） */
+header.top .app{position:relative;font-family:var(--head);font-size:13px;letter-spacing:.2em;color:#a99a72;margin-bottom:2px}
+header.top .ev:not(:empty){font-size:28px;letter-spacing:.04em;line-height:1.15;color:#fff}
+header.top .ev:not(:empty)+h1{font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;letter-spacing:.1em;color:#9a9a9a;margin-top:5px}
+body.mon header.top .ev:not(:empty){font-size:40px}
+body.mon header.top .ev:not(:empty)+h1{font-size:18px}
+/* 画面の一番下 */
+.awft{text-align:center;padding:26px 0 30px;font-family:var(--head);letter-spacing:.25em;font-size:11px;color:#7d7766}
+.awft b{display:block;font-weight:400;font-size:15px;color:var(--gold);letter-spacing:.2em;margin-top:4px}
+@media print{.awft{display:none}}
+@media (max-width:600px){header.top .ev:not(:empty){font-size:23px}}
+header.top h1 .ej .en{letter-spacing:.1em}header.top h1 .ej small{font-size:13px;color:#9a9a9a;margin-top:6px;opacity:1}
+/* 大会一覧の見出し（LIVE / UPCOMING / PAST EVENTS） */
+h2 .ej small{color:#9a9a9a;font-size:12px;margin-top:4px}
+h2.sec-live{display:flex;align-items:center;gap:10px}h2.sec-live .ej .en{color:#ff6b6b}
+.live-dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(255,107,107,.25);animation:ldp 1.4s ease-in-out infinite}
+@keyframes ldp{50%{box-shadow:0 0 0 7px rgba(255,107,107,.05)}}

@@ -200,13 +200,19 @@ function placings(c) {
   if (R[q.one] && R[q.one].status === 'done') auto.third = R[q.one].loser;
   return { first: f.first || auto.first, second: f.second || auto.second, third: f.third || auto.third, manual: !!(f.first || f.second || f.third), auto };
 }
+// 優勝者だけ大きなカード（王冠・CHAMPION・名前）
+const CROWN_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="currentColor" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 12.5h14V21H5z"/></svg>';
+function champCard(name) {
+  const cr = h('div', { class: 'cc-crown' }); cr.innerHTML = CROWN_SVG;
+  return h('div', { class: 'champ' + (name ? '' : ' none') }, cr, h('div', { class: 'cc-en' }, 'CHAMPION'), h('div', { class: 'cc-v' }, name || '未定'));
+}
 function resultBox(c) {
   const R = RS[c.id]; const q = qualOf(c), pl = placings(c);
-  const row = (n, cls, label, name) => h('div', { class: 'pz ' + cls + (name ? '' : ' none') }, h('span', { class: 'pz-n' }, n), h('span', { class: 'pz-l' }, label), h('span', { class: 'pz-v' }, name || '未定'));
+  const row = (n, cls, label, name) => h('div', { class: 'pz ' + cls + (name ? '' : ' none') }, h('span', { class: 'pz-n' }, n), label ? h('span', { class: 'pz-l' }, label) : null, h('span', { class: 'pz-v' }, name || '未定'));
   return h('div', { class: 'res2' },
-    h('div', { class: 'res2-h' }, '最終結果'),
-    row('1', 'g', '優勝', pl.first), row('2', 's', '準優勝', pl.second), row('3', 'b', '3位', pl.third),
-    h('div', { class: 'res2-q' }, h('span', { class: 'q-h' }, '決勝進出'),
+    h('div', { class: 'res2-h' }, ej('FINAL RESULTS', '最終結果')),
+    champCard(pl.first), row('2', 's', null, pl.second), row('3', 'b', null, pl.third),
+    h('div', { class: 'res2-q' }, h('span', { class: 'q-h' }, ej('FINALISTS', '決勝進出')),
       h('span', null, h('small', null, '全勝'), R[q.all].winner || '未定'), h('span', null, h('small', null, '1敗'), R[q.one].winner || '未定')));
 }
 function classView(c, opt) {
@@ -256,6 +262,11 @@ function unitLane(c, u) {
   if (u === 'M') return flat(c.mCols); if (u === 'F') return flat(c.fCols);
   const b = u === 'main' ? bs[0] : bs['AB'.indexOf(u)]; return b ? flat(b.wbCols).concat(flat(b.lbCols)) : [];
 }
+// 英語を大きく、下に小さく日本語
+function ej(en, ja) { return h('span', { class: 'ej' }, h('span', { class: 'en' }, en), h('small', null, ja)); }
+// 大会一覧の見出し：HOME（下に小さく日本語）
+function homeHead(ja) { document.querySelector('header h1').replaceChildren(ej('HOME', ja)); }
+function unitEn(u) { return { A: 'BLOCK A', B: 'BLOCK B', M: 'PLAYOFF', F: 'FINAL', main: 'CLASS' }[u] || u; }
 function unitName(u) { return { A: 'Aブロック', B: 'Bブロック', M: 'AB決（M1〜M3）', F: '決勝', main: 'このクラス' }[u] || u; }
 function unitHasResults(c, u) { return unitLane(c, u).some(id => S.results[c.id + '|' + id]); }
 function unitStarted(c, u) {
@@ -279,7 +290,7 @@ function classSelect(onchange, withAll) {
   const el = h('div', { class: 'csel' }, btn, pop);
   const paint = () => {
     const c = T.byId[cur]; const cs = c ? classState(c) : '';
-    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge' }, '終了') : cs === 'live' ? null : h('span', { class: 'badge' }, '開始前')].filter(Boolean) : ['クラスを選ぶ']));
+    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : ['クラスを選ぶ']));
     pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
   };
   const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };
@@ -290,7 +301,7 @@ function classSelect(onchange, withAll) {
       const cs = classState(c);
       pop.append(h('div', { class: 'csel-o', role: 'option', 'data-v': c.id, onclick: () => { close(); if (cur !== c.id) { cur = c.id; paint(); onchange(c.id); } } },
         h('span', { class: 'csel-ck' }, '✓'), h('span', { class: 'csel-t' }, (c.hand || '').replace('ハンド', '') ? c.hand + '（' + c.N + '名）' : label(c)),
-        cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'csel-done' }, '終了') : null));
+        cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'csel-done en' }, 'FINISHED') : null));
     });
   }
   btn.addEventListener('click', () => {
@@ -367,15 +378,20 @@ async function tournamentChooser(root, onPick, pass, opt) {
   root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
   try {
     const all = await withBusy(() => fetchTours(pass)), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
-    const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => { const ok = !(opt.public && !x.published); return h('div', { class: 'it bk' + (ok ? ' tour' : ''), onclick: ok ? () => { setTid(x.id); onPick(x.id); } : null },
+    const sec = (title, arr, cls) => arr.length ? [h('h2', { class: cls || '' }, cls === 'sec-live' ? h('span', { class: 'live-dot' }) : null, title), h('div', { class: 'list' }, arr.map(x => { const ok = !(opt.public && !x.published); return h('div', { class: 'it bk' + (ok ? ' tour' : ''), onclick: ok ? () => { setTid(x.id); onPick(x.id); } : null },
       h('div', { class: 'tname', style: 'flex:1 1 220px' }, h('b', null, x.name),
         h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),
         x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
       h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, 'トーナメント公開前') : h('button', { class: 'pri go' }, (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る')) + '　›'))); }))] : [];
-    const now = list.filter(x => tStatus(x) !== 'past'), past = list.filter(x => tStatus(x) === 'past');
-    root.replaceChildren(...[...(opt.head || []), ...sec(opt.upTitle || '開催予定・開催中の大会', now.slice().reverse()), ...sec(opt.pastTitle || '開催済みの大会', past),
+    const live = list.filter(x => tStatus(x) === 'today'), up = list.filter(x => tStatus(x) === 'up'), past = list.filter(x => tStatus(x) === 'past');
+    root.replaceChildren(...[...(opt.head || []), ...sec(ej('NOW ON', '開催中の大会'), live, 'sec-live'), ...sec(ej('UPCOMING', '開催予定の大会'), up.slice().reverse()), ...sec(ej('FINISHED', '終了した大会'), past),
       !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,
-      ...(opt.deleted && gone.length ? [h('h2', null, '削除した大会'), h('div', { class: 'list' }, gone.map(x => h('div', { class: 'it' }, h('div', { style: 'flex:1 1 220px' }, h('b', { class: 'muted' }, x.name), h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　'))), h('button', { onclick: () => opt.deleted(x) }, '元に戻す'))))] : [])].filter(Boolean));
+      ...(opt.deleted && gone.length ? [h('h2', null, ej('DELETED', '削除した大会')), h('div', { class: 'list' }, gone.map(x => h('div', { class: 'it' }, h('div', { style: 'flex:1 1 220px' }, h('b', { class: 'muted' }, x.name), h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　'))), h('button', { onclick: () => opt.deleted(x) }, '元に戻す'))))] : [])].filter(Boolean));
     const sy = $('#sync'); if (sy) sy.textContent = '';
   } catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '読み込めませんでした：' + e.message)); }
 }
+// 画面の一番下に「POWERED BY AW TOURNAMENT MANAGER」
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.body.classList.contains('mon') || document.querySelector('.awft')) return;
+  document.body.appendChild(h('div', { class: 'awft' }, 'POWERED BY', h('b', null, 'AW TOURNAMENT MANAGER')));
+});
