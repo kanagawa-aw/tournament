@@ -76,7 +76,7 @@ function pickTid() {
   return TID;
 }
 function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); if (u.searchParams.get('t') === id) return; u.searchParams.set('t', id); history.pushState({ aw: 1 }, '', u.toString()); }
-// ブラウザの「戻る」「進む」：URLに合わせて開き直す（?t=なし＝HOME）
+// ブラウザの「戻る」「進む」：URLに合わせて開き直す（?t=なし＝EVENTS）
 // ブラウザの「戻る」で前の画面がそのまま復元されたとき（Safariなど）は読み込み直して、ポップアップの開きっぱなしやログイン状態のずれを防ぐ
 window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('.modal,.busy').forEach(x => x.remove()); location.reload(); } });
 window.addEventListener('popstate', e => { if (e.state && e.state.awBase && window.onBackBase) { window.onBackBase(); return; } if (!new URLSearchParams(location.search).get('t')) lsSet('tid', ''); location.reload(); });
@@ -280,10 +280,10 @@ function unitLane(c, u) {
 }
 // 英語を大きく、下に小さく日本語
 function ej(en, ja) { return h('span', { class: 'ej' }, h('span', { class: 'en' }, en), ja ? h('small', null, ja) : null); }
-// 大会一覧の見出し：HOME（下に小さく日本語）
+// 大会一覧の見出し：EVENTS（下に小さく日本語）
 // ゴミ箱アイコン
 function trashIcon() { const s = h('span', { class: 'ico' }); s.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-0.01H14v-8z"/></svg>'; return s; }
-function homeHead(ja) { document.querySelector('header h1').replaceChildren(ej('HOME', ja)); }
+function homeHead(ja) { document.querySelector('header h1').replaceChildren(ej('EVENTS', ja)); }
 function unitEn(u) { return { A: 'BLOCK A', B: 'BLOCK B', M: 'PLAYOFF', F: 'FINAL', main: 'CLASS' }[u] || u; }
 function unitName(u) { return { A: 'Aブロック', B: 'Bブロック', M: 'AB決（M1〜M3）', F: '決勝', main: 'このクラス' }[u] || u; }
 function unitHasResults(c, u) { return unitLane(c, u).some(id => S.results[c.id + '|' + id]); }

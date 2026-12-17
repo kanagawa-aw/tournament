@@ -213,7 +213,7 @@ function render(force) {
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
   const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
   renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
-    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← HOME', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
+    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
 function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
@@ -285,7 +285,7 @@ function restoreBox() {
 let newFromHome = false;
 function newEventView() {
   $('#ev').textContent = ''; document.querySelector('header h1').replaceChildren(ej('NEW EVENT', '新規大会登録'));
-  $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(history.state, '', location.pathname); start(); } } }, tabLab('← HOME', '大会一覧'))), newTournamentBox(), restoreBox());
+  $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(history.state, '', location.pathname); start(); } } }, tabLab('← EVENTS', '大会一覧'))), newTournamentBox(), restoreBox());
 }
 async function start() {
   const root = $('#root');
