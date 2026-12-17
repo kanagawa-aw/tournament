@@ -3,14 +3,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>LOGIN｜AW TOURNAMENT MANAGER</title>
+<style>html.bounce{background:#1b1d21}html.bounce body{visibility:hidden}</style>
+<script>
+// ログイン済みのまま「戻る」で来たときは、ログイン画面を描かずにすぐ元の画面へ戻す（一瞬映らないように最初から隠す）
+(function () { try {
+  var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  var back = (n && n.type === 'back_forward') || sessionStorage.getItem('awBack');
+  if (back && /(admin|staff)\.html$/.test(sessionStorage.getItem('awLeft') || '') && localStorage.getItem('pass')) document.documentElement.classList.add('bounce');
+} catch (e) { } })();
+// 次の画面へ移るときは隠しておく（Safariが「戻る」で前の見た目をそのまま出すため）
+window.addEventListener('pagehide', function () { document.documentElement.classList.add('bounce'); });
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="../style.css?v=202612180530">
+<link rel="stylesheet" href="../style.css?v=202612180600">
 </head><body>
 <header class="top"><div class="brand"><span class="logo"><img src="../img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">STAFF ONLY</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>LOGIN</h1></header>
 <div class="wrap" id="root"></div>
-<script src="../js/config.js?v=202612180530"></script>
-<script src="../js/common.js?v=202612180530"></script>
+<script src="../js/config.js?v=202612180600"></script>
+<script src="../js/common.js?v=202612180600"></script>
 <script>
 // 運営・スタッフの入口：最初に ADMIN か STAFF を選び、ポップアップでパスワードを入れる
 const DEST = { admin: '../admin.html', staff: '../staff.html' };
@@ -49,7 +60,8 @@ window.addEventListener('pageshow', e => { if (e.persisted) sessionStorage.setIt
 const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
 const cameBack = ((nav && nav.type === 'back_forward') || sessionStorage.getItem('awBack')) && /(admin|staff)\.html$/.test(sessionStorage.getItem('awLeft') || '');
 sessionStorage.removeItem('awBack');
-if (!(cameBack && bounceBack())) $('#root').replaceChildren(h('div', { class: 'roles' },
+if (!(cameBack && bounceBack())) document.documentElement.classList.remove('bounce');
+if (!document.documentElement.classList.contains('bounce')) $('#root').replaceChildren(h('div', { class: 'roles' },
   h('button', { class: 'role-btn pri', onclick: () => openAs('admin') }, ej('ADMIN', '管理者')),
   h('button', { class: 'role-btn', onclick: () => openAs('staff') }, ej('STAFF', '進行スタッフ'))));
 </script>
