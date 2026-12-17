@@ -86,10 +86,11 @@ function bkHover(wrap) {
   wrap.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); }); // 長押しメニューを出さない
   if (bkTapName) set(bkTapName); // 自動更新で表が描き直されても、タップした選手の色は残す
 }
-const bkPage = {};
+const bkPage = {}; let bkLastCls = ''; // クラスを変えたら最初のページ（Aブロック）に戻す
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  if (bkLastCls !== c.id) { bkPage[c.id] = 0; bkLastCls = c.id; }
   const secs = [];
   const actives = clsStarted(c) && !(opt && opt.preview) ? bkActives(c) : [];
   let active = actives[0] || '';
@@ -99,11 +100,10 @@ function classView(c, opt) {
   if (multi) {
     pages = bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
     const pageOf = id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; };
-    const livePgs = actives.map(pageOf), key = 'bkpg_' + TID + '_' + c.id;
-    if (bkPage[c.id] === undefined) { const sv = lsGet(key, ''); bkPage[c.id] = sv !== '' ? +sv : (livePgs.length ? livePgs[0] : 0); } // 担当のページは端末が覚えておく
+    const livePgs = actives.map(pageOf);
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
     active = actives.find(id => pageOf(id) === pg) || '';
-    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; lsSet(key, i); (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, nm))));
+    out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, nm))));
   }
   if (opt.unitCtl) { // 運営画面：このページの単位の「開始する」「中止する」
     const us = multi ? (pg < bs.length ? ['AB'[pg]] : unitsOf(c).filter(u => u === 'M' || u === 'F')) : unitsOf(c);
