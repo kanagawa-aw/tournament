@@ -191,7 +191,7 @@ function tabLog() {
   return [h('div', { class: 'box' }, h('div', { class: 'row' }, nm, h('button', { onclick: () => { me.name = nm.value.trim(); saveMe(); toast('保存しました'); } }, 'SAVE'))),
     h('div', { class: 'row' }, h('button', { onclick: () => { logData = null; render(true); } }, '履歴を更新'),
       
-      h('button', { onclick: logout, class: 'en' }, 'LOGOUT')),
+      h('button', { onclick: backToLogin, class: 'en' }, 'LOGOUT')),
     h('h2', null, '操作の履歴'), h('div', { class: 'list' }, (logData || []).slice().reverse().slice(0, 150).map(e => h('div', { class: 'it' }, h('div', null, h('div', { class: 't' }, fmtTime(e.t) + '　' + (e.by || '')), e.msg || e.k))))];
 }
 
@@ -236,22 +236,22 @@ function backGuard() {
   evs.forEach(e => window.addEventListener(e, once, true));
 }
 window.onBackBase = () => { if (PASS) history.pushState({ awGuard: 1 }, ''); else history.back(); };
-// ← LOGIN：ログアウトの確認をしてからログイン画面へ
-async function backToLogin() { if (await askOk('LOGOUT', h('p', null, 'ログアウトしますか？'), 'LOGOUT')) logout(); }
+// LOGOUT（戻る）：確認してからログアウトしてログイン画面へ
+async function backToLogin() { if (await askOk('LOGOUT', h('p', null, 'ログアウトしてLOGIN画面に戻ります。'), 'LOGOUT')) logout(); }
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() {
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
-  const backRow = h('div', { class: 'tabs' }, h('button', { onclick: backToLogin }, tabLab('← LOGIN', 'ログイン画面')));
+  const logoutRow = h('div', { class: 'row' }, h('button', { onclick: backToLogin }, ej('LOGOUT', '戻る')));
   if (isAdm()) {
-    root.replaceChildren(backRow, h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState({ aw: 1 }, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
-      listBox);
+    root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState({ aw: 1 }, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
+      listBox, logoutRow);
     tournamentChooser(listBox, () => { resetView(); start(); }, PASS, { openLabel: ['MANAGE EVENT', ''], deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }),
       purge: async x => { if (!await askOk('大会を完全に削除します', h('p', null, '「' + x.name + '」を完全に削除します。この端末にバックアップファイルを保存してから消します。'), 'DELETE', true)) return;
         if (!await withBusy(() => saveBackup(x).then(() => true, e => { toast('バックアップを保存できなかったので、削除をやめました：' + e.message, 6000); return false; }))) return;
         run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
-    root.replaceChildren(backRow, listBox);
+    root.replaceChildren(listBox, logoutRow);
     tournamentChooser(listBox, () => { resetView(); start(); }, '', { openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
 }
