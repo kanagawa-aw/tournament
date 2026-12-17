@@ -60,7 +60,7 @@ function newTournamentBox() {
   return h('div', { class: 'box' }, h('div', { class: 'row' }, nm), h('div', { class: 'row' }, dt), h('div', { class: 'row' }, vn),
     h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: async () => {
       if (!nm.value.trim()) return toast('大会名を入れてください');
-      try { tab = 'setup'; const j = await API.post('createTournament', { pass: PASS, name: nm.value.trim(), date: dt.value ? dt.value.replace(/-/g, '.') : '', venue: vn.value.trim(), tables: +tb.value }); history.replaceState(null, '', location.pathname); setTid(j.id); tab = 'setup'; start(); }
+      try { tab = 'setup'; const j = await API.post('createTournament', { pass: PASS, name: nm.value.trim(), date: dt.value ? dt.value.replace(/-/g, '.') : '', venue: vn.value.trim(), tables: +tb.value }); history.replaceState(history.state, '', location.pathname); setTid(j.id); tab = 'setup'; start(); }
       catch (e) { toast('作れませんでした：' + e.message, 5000); }
     } }, 'CREATE')));
 }

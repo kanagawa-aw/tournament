@@ -71,7 +71,7 @@ function viewLogin() {
     try {
       const j = await withBusy(() => API.post('checkPass', { pass: pin.value }));
       if (!j.role) { err.textContent = 'パスワードが違います'; return; }
-      PASS = pin.value; ROLE = j.role; lsSet('pass', PASS); lsSet('role', ROLE); err.textContent = '';
+      PASS = pin.value; ROLE = j.role; lsSet('pass', PASS); lsSet('role', ROLE); err.textContent = ''; backGuard();
       start();
     } catch (e) { err.textContent = e.message; }
   };
@@ -191,7 +191,7 @@ function tabLog() {
   return [h('div', { class: 'box' }, h('div', { class: 'row' }, nm, h('button', { onclick: () => { me.name = nm.value.trim(); saveMe(); toast('保存しました'); } }, 'SAVE'))),
     h('div', { class: 'row' }, h('button', { onclick: () => { logData = null; render(true); } }, '履歴を更新'),
       
-      h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.href = 'login/'; }, class: 'en' }, 'LOGOUT')),
+      h('button', { onclick: logout, class: 'en' }, 'LOGOUT')),
     h('h2', null, '操作の履歴'), h('div', { class: 'list' }, (logData || []).slice().reverse().slice(0, 150).map(e => h('div', { class: 'it' }, h('div', null, h('div', { class: 't' }, fmtTime(e.t) + '　' + (e.by || '')), e.msg || e.k))))];
 }
 
@@ -217,20 +217,38 @@ function render(force) {
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
 function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
-function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState(null, '', location.pathname); start(); }
+// ---------- ログアウト ----------
+function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
+// ログイン後の画面からブラウザの「戻る」で出ようとしたら、ログアウトの確認を出す（CANCELならこの画面に残る）
+function backGuard() {
+  const st = history.state;
+  if (!PASS || (st && !st.awBase)) return; // 画面内の移動（大会を開く等）で付けた履歴なら何もしない
+  if (!st) history.replaceState({ awBase: 1 }, '');
+  history.pushState({ awGuard: 1 }, '');
+}
+let backAsking = false;
+window.onBackBase = async () => {
+  if (!PASS) { history.back(); return; }
+  if (backAsking) return; backAsking = true;
+  document.querySelectorAll('.modal').forEach(x => x.remove());
+  const ok = await askOk('LOGOUT', h('p', null, 'ログアウトしますか？'), 'LOGOUT');
+  backAsking = false;
+  if (ok) logout(); else history.pushState({ awGuard: 1 }, '');
+};
+function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() {
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
-  const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.href = 'login/'; }, class: 'en' }, 'LOGOUT'));
+  const logoutRow = h('div', { class: 'row' }, h('button', { onclick: logout, class: 'en' }, 'LOGOUT'));
   if (isAdm()) {
-    root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState(null, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
-      listBox, logout);
+    root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState({ aw: 1 }, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
+      listBox, logoutRow);
     tournamentChooser(listBox, () => { resetView(); start(); }, PASS, { openLabel: ['MANAGE EVENT', ''], deleted: x => run(API.post('updateIndex', { t: x.id, pass: PASS, deleted: false }), '元に戻しました').then(r => { if (r) homeView(); }),
       purge: async x => { if (!await askOk('大会を完全に削除します', h('p', null, '「' + x.name + '」を完全に削除します。この端末にバックアップファイルを保存してから消します。'), 'DELETE', true)) return;
         if (!await withBusy(() => saveBackup(x).then(() => true, e => { toast('バックアップを保存できなかったので、削除をやめました：' + e.message, 6000); return false; }))) return;
         run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
-    root.replaceChildren(listBox, logout);
+    root.replaceChildren(listBox, logoutRow);
     tournamentChooser(listBox, () => { resetView(); start(); }, '', { openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
 }
@@ -252,7 +270,7 @@ function restoreBox() {
     if (!b || b.kind !== 'AWTM-backup' || !b.setup) return toast('バックアップファイルではありません', 5000);
     if (!await askOk('バックアップから戻します', h('p', null, '「' + ((b.setup.meta || {}).name || '') + '」を新しい大会として作ります。'), 'RESTORE')) return;
     const r = await run(API.post('restore', { pass: PASS, backup: b }), '戻しました');
-    if (r && r.id) { history.replaceState(null, '', location.pathname); setTid(r.id); tab = 'setup'; start(); }
+    if (r && r.id) { history.replaceState(history.state, '', location.pathname); setTid(r.id); tab = 'setup'; start(); }
   } });
   return h('div', { class: 'box' }, h('h2', null, ej('RESTORE', 'バックアップから戻す')), f, h('div', { class: 'row' }, h('button', { onclick: () => f.click() }, 'SELECT FILE')));
 }
@@ -260,7 +278,7 @@ function restoreBox() {
 let newFromHome = false;
 function newEventView() {
   $('#ev').textContent = ''; document.querySelector('header h1').replaceChildren(ej('NEW EVENT', '新規大会登録'));
-  $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(null, '', location.pathname); start(); } } }, tabLab('← HOME', '大会一覧'))), newTournamentBox(), restoreBox());
+  $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(history.state, '', location.pathname); start(); } } }, tabLab('← HOME', '大会一覧'))), newTournamentBox(), restoreBox());
 }
 async function start() {
   const root = $('#root');
@@ -278,6 +296,7 @@ async function start() {
   else poll(true);
 }
 (async () => {
+  backGuard();
   if (PASS) {
     // 前回ログインしたときの権限ですぐ開き、パスワードの確認は後ろで行う
     const r0 = lsGet('role', '');
