@@ -366,11 +366,11 @@ async function tournamentChooser(root, onPick, pass, opt) {
   root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
   try {
     const all = await withBusy(() => fetchTours(pass)), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
-    const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => h('div', { class: 'it bk' },
-      h('div', { class: 'click', style: 'flex:1 1 220px', onclick: () => { setTid(x.id); onPick(x.id); } }, h('b', null, x.name),
+    const sec = (title, arr) => arr.length ? [h('h2', null, title), h('div', { class: 'list' }, arr.map(x => { const ok = !(opt.public && !x.published); return h('div', { class: 'it bk' + (ok ? ' tour' : ''), onclick: ok ? () => { setTid(x.id); onPick(x.id); } : null },
+      h('div', { class: 'tname', style: 'flex:1 1 220px' }, h('b', null, x.name),
         h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),
         x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
-      h('div', { class: 'row', style: 'margin:0' }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, 'トーナメント公開前') : h('button', { class: 'pri', onclick: () => { setTid(x.id); onPick(x.id); } }, opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る'))))))] : [];
+      h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, 'トーナメント公開前') : h('button', { class: 'pri go' }, (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る')) + '　›'))); }))] : [];
     const now = list.filter(x => tStatus(x) !== 'past'), past = list.filter(x => tStatus(x) === 'past');
     root.replaceChildren(...[...(opt.head || []), ...sec(opt.upTitle || '開催予定・開催中の大会', now.slice().reverse()), ...sec(opt.pastTitle || '開催済みの大会', past),
       !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,
