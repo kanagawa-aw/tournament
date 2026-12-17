@@ -63,6 +63,8 @@ function bkActives(c) {
 }
 function bkActive(c) { return bkActives(c)[0] || ''; }
 const bkLastAct = {};
+// 勝ち上がりの色付け　PC：カーソルを合わせている間だけ／スマホ：選手名をタップすると付き、もう一度タップ（または別の場所）で消える
+let bkTapName = '';
 function bkHover(wrap) {
   let cur = '';
   const set = name => {
@@ -73,14 +75,16 @@ function bkHover(wrap) {
     wrap.querySelectorAll('.bk-r').forEach(r => { if (r.dataset.n === name) { r.classList.add('hv'); r.closest('.bk-m').classList.add('hv-path'); } });
   };
   const rowOf = e => e.target.closest && e.target.closest('.bk-r[data-n]');
-  let touch = false, x0 = 0, y0 = 0;
+  let touch = false, moved = false, x0 = 0, y0 = 0, row = null;
   wrap.addEventListener('mouseover', e => { if (touch) return; const r = rowOf(e); set(r ? r.dataset.n : ''); });
   wrap.addEventListener('mouseleave', () => { if (!touch) set(''); });
-  wrap.addEventListener('touchstart', e => { touch = true; const r = rowOf(e), t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; set(r && e.touches.length === 1 ? r.dataset.n : ''); }, { passive: true });
-  wrap.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 10) set(''); }, { passive: true }); // スクロールし始めたら消す
-  const end = () => { set(''); setTimeout(() => { touch = false; }, 600); };
-  wrap.addEventListener('touchend', end); wrap.addEventListener('touchcancel', end);
+  wrap.addEventListener('touchstart', e => { touch = true; moved = false; row = e.touches.length === 1 ? rowOf(e) : null; const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  wrap.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) + Math.abs(t.clientY - y0) > 10) moved = true; }, { passive: true }); // スクロールはタップにしない
+  wrap.addEventListener('touchend', () => {
+    if (!moved) { const n = row ? row.dataset.n : ''; bkTapName = n && n !== bkTapName ? n : ''; set(bkTapName); }
+  });
   wrap.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); }); // 長押しメニューを出さない
+  if (bkTapName) set(bkTapName); // 自動更新で表が描き直されても、タップした選手の色は残す
 }
 const bkPage = {};
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
@@ -123,7 +127,7 @@ function classView(c, opt) {
   const zl = h('span', { class: 'bk-zl' }, Math.round(bkZoom * 100) + '%');
   out.push(h('div', { class: 'bk-bar' }, h('span'), h('span', { class: 'bk-zm' }, h('button', { onclick: () => z(-.1) }, '－'), zl, h('button', { onclick: () => z(.1) }, '＋'))));
   const hlOk = !opt.staff; // 名前タップで勝ち上がりを光らせるのは観客画面だけ
-  const wrap = h('div', { class: 'bk-wrap' + (opt.onclick ? ' ed' : '') }, inner);
+  const wrap = h('div', { class: 'bk-wrap' + (opt.onclick ? ' ed' : ''), 'data-k': c.id + ':' + pg }, inner);
   if (hlOk) bkHover(wrap); // PC：カーソルを合わせている間、スマホ：指を置いている間だけ、その選手の勝ち上がりに色が付く
   out.push(wrap);
   setTimeout(() => {
@@ -132,12 +136,6 @@ function classView(c, opt) {
       bkLastAct[c.id + pg] = active;
       const el = document.querySelector('.bk-m[data-id="' + active + '"]');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-    }
-    // 観客画面：最初に開いたとき、競技中の試合が見える位置まで横に動かす
-    if (!opt.staff && active && bkLastAct[c.id + pg] !== active) {
-      bkLastAct[c.id + pg] = active;
-      const el = document.querySelector('.bk-m[data-id="' + active + '"]'), w = document.querySelector('.bk-wrap');
-      if (el && w) { const z = bkZoom || 1; w.scrollLeft = Math.max(0, (el.offsetLeft + el.offsetWidth / 2) * z - w.clientWidth / 2); }
     }
   }, 50);
   return h('div', null, out);

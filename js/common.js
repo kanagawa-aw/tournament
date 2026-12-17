@@ -347,11 +347,12 @@ function setState(st) { S = normState(st); recompute(); cacheSet('state', S); }
 
 // 再描画しても、横スクロールの位置を保つ
 function renderKeep(container, build) {
-  const sl = [...container.querySelectorAll('.cols,.bk-wrap')].map(e => e.scrollLeft);
+  const sl = [...container.querySelectorAll('.cols,.bk-wrap')].map(e => [e.dataset.k || '', e.scrollLeft]);
   const y = window.scrollY;
   const nodes = build();
   container.replaceChildren(...[].concat(nodes).flat(Infinity).filter(Boolean));
-  container.querySelectorAll('.cols,.bk-wrap').forEach((e, i) => { if (sl[i]) e.scrollLeft = sl[i]; });
+  // 横スクロールは同じクラス・同じページのときだけ保つ（クラスを変えたら最初の位置から）
+  container.querySelectorAll('.cols,.bk-wrap').forEach((e, i) => { if (sl[i] && sl[i][1] && sl[i][0] === (e.dataset.k || '')) e.scrollLeft = sl[i][1]; });
   window.scrollTo(0, y);
 }
 
