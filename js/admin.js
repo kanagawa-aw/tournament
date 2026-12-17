@@ -219,21 +219,34 @@ function render(force) {
 function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
-// ログイン後の画面からブラウザの「戻る」で出ようとしたら、ログアウトの確認を出す（CANCELならこの画面に残る）
+// ログイン後の画面からブラウザの「戻る」で出ようとしたら、この画面の上でログアウトの確認を出す（CANCELならこの画面に残る）
+// Safari・Chrome は、画面に触れる前に足した履歴を「戻る」で飛ばすので、最初に触れたときに足す
+let guardWait = false;
 function backGuard() {
-  const st = history.state;
-  if (!PASS || (st && !st.awBase)) return; // 画面内の移動（大会を開く等）で付けた履歴なら何もしない
-  if (!st) history.replaceState({ awBase: 1 }, '');
-  history.pushState({ awGuard: 1 }, '');
+  const add = () => {
+    const st = history.state;
+    if (!PASS || (st && !st.awBase)) return; // 画面内の移動（大会を開く等）で付けた履歴なら何もしない
+    if (!st) history.replaceState({ awBase: 1 }, '');
+    history.pushState({ awGuard: 1 }, '');
+  };
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) return add();
+  if (guardWait) return; guardWait = true;
+  const evs = ['pointerup', 'touchend', 'keydown', 'click'];
+  const once = () => { evs.forEach(e => window.removeEventListener(e, once, true)); guardWait = false; add(); };
+  evs.forEach(e => window.addEventListener(e, once, true));
 }
 let backAsking = false;
-window.onBackBase = async () => {
-  if (!PASS) { history.back(); return; }
-  if (backAsking) return; backAsking = true;
+async function askBackLogout() {
+  if (backAsking) return false; backAsking = true;
   document.querySelectorAll('.modal').forEach(x => x.remove());
   const ok = await askOk('LOGOUT', h('p', null, 'ログアウトしますか？'), 'LOGOUT');
   backAsking = false;
-  if (ok) logout(); else history.pushState({ awGuard: 1 }, '');
+  if (ok) logout();
+  return ok;
+}
+window.onBackBase = async () => {
+  if (!PASS) { history.back(); return; }
+  if (await askBackLogout() === false && PASS) history.pushState({ awGuard: 1 }, '');
 };
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() {
@@ -297,6 +310,8 @@ async function start() {
 }
 (async () => {
   backGuard();
+  // ログイン画面まで戻ってしまったとき（すぐ「戻る」を押した場合など）は、ここへ戻して確認を出す
+  const ask = +sessionStorage.getItem('awAsk'); if (ask) { sessionStorage.removeItem('awAsk'); if (PASS && Date.now() - ask < 8000) setTimeout(askBackLogout, 200); }
   if (PASS) {
     // 前回ログインしたときの権限ですぐ開き、パスワードの確認は後ろで行う
     const r0 = lsGet('role', '');

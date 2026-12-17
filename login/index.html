@@ -5,12 +5,12 @@
 <title>LOGIN｜AW TOURNAMENT MANAGER</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="../style.css?v=202612180500">
+<link rel="stylesheet" href="../style.css?v=202612180530">
 </head><body>
 <header class="top"><div class="brand"><span class="logo"><img src="../img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">STAFF ONLY</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>LOGIN</h1></header>
 <div class="wrap" id="root"></div>
-<script src="../js/config.js?v=202612180500"></script>
-<script src="../js/common.js?v=202612180500"></script>
+<script src="../js/config.js?v=202612180530"></script>
+<script src="../js/common.js?v=202612180530"></script>
 <script>
 // 運営・スタッフの入口：最初に ADMIN か STAFF を選び、ポップアップでパスワードを入れる
 const DEST = { admin: '../admin.html', staff: '../staff.html' };
@@ -36,24 +36,21 @@ function openAs(kind) {
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: go }, 'LOGIN'), h('button', { onclick: close }, 'CANCEL'))));
   document.body.append(m); setTimeout(() => i.focus(), 50);
 }
-// ログイン済みのまま「戻る」でここへ来たら、ログアウトの確認を出す
-function askLogout() {
+// ログイン済みのまま「戻る」でここへ来たら、元の画面へ戻してそこでログアウトの確認を出す
+function bounceBack() {
   const rl = lsGet('role', '');
-  if (!lsGet('pass', '') || !DEST[rl]) return;
-  const m = h('div', { class: 'modal' }, h('div', { class: 'm' },
-    h('h3', { class: 'en-h' }, 'LOGOUT'), h('p', null, 'ログアウトしますか？'),
-    h('div', { class: 'row', style: 'margin-top:12px' },
-      h('button', { class: 'pri', onclick: () => { lsSet('pass', ''); lsSet('role', ''); lsSet('tid', ''); m.remove(); } }, 'LOGOUT'),
-      h('button', { onclick: () => { m.remove(); location.href = DEST[rl]; } }, 'CANCEL'))));
-  document.body.append(m);
+  if (!lsGet('pass', '') || !DEST[rl]) return false;
+  sessionStorage.setItem('awAsk', String(Date.now()));
+  history.forward();
+  setTimeout(() => location.replace(DEST[rl]), 1500); // 進む先がないとき
+  return true;
 }
 window.addEventListener('pageshow', e => { if (e.persisted) sessionStorage.setItem('awBack', '1'); });
 const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-const cameBack = (nav && nav.type === 'back_forward') || sessionStorage.getItem('awBack');
+const cameBack = ((nav && nav.type === 'back_forward') || sessionStorage.getItem('awBack')) && /(admin|staff)\.html$/.test(sessionStorage.getItem('awLeft') || '');
 sessionStorage.removeItem('awBack');
-$('#root').replaceChildren(h('div', { class: 'roles' },
+if (!(cameBack && bounceBack())) $('#root').replaceChildren(h('div', { class: 'roles' },
   h('button', { class: 'role-btn pri', onclick: () => openAs('admin') }, ej('ADMIN', '管理者')),
   h('button', { class: 'role-btn', onclick: () => openAs('staff') }, ej('STAFF', '進行スタッフ'))));
-if (cameBack) askLogout();
 </script>
 </body></html>
