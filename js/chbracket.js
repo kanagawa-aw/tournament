@@ -84,7 +84,8 @@ function bkHover(wrap) {
 const bkPage = {};
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
-  const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.staff ? [] : [resultBox(c)];
+  const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  if (opt && opt.placeEdit) out.push(h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:-6px' }, h('button', { class: 'sm', onclick: () => opt.placeEdit(c) }, '順位を手で直す')));
   const secs = [];
   const actives = clsStarted(c) && !(opt && opt.preview) ? bkActives(c) : [];
   let active = actives[0] || '';

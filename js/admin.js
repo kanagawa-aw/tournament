@@ -117,8 +117,7 @@ function tabInput() {
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
   const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
   return [h('div', { class: 'row' }, sel),
-    pl.first ? h('div', { class: 'box muted' }, 'このクラスはすべて終了しました。') : null,
-    classView(c, { onclick: editMatch, staff: true, unitCtl }),
+    classView(c, { onclick: editMatch, staff: true, unitCtl, placeEdit: isAdm() ? editPlacings : null }),
     anyRes ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
       if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), '初期状態に戻す')) return;
@@ -183,19 +182,15 @@ function tabWalk() {
   return out;
 }
 // ---------- タブ：最終結果 ----------
-function tabFinal() {
-  if (!T.classes.length) return [noClasses()];
-  finCls = curCls(finCls);
-  const c = T.byId[finCls]; const sel = classSelect(v => { finCls = v; render(true); }); sel.value = finCls;
-  const f = S.finals[c.id] || {}; const d = draft.fin[c.id] || (draft.fin[c.id] = { first: f.first || '', second: f.second || '', third: f.third || '' });
-  const pl = placings(c);
-  const names = playersOf(c);
+// 順位を手で直す（管理者だけ。決勝を別の方法で行ったときなど）
+async function editPlacings(c) {
+  const f = S.finals[c.id] || {}, d = { first: f.first || '', second: f.second || '', third: f.third || '' }, pl = placings(c), names = playersOf(c);
   const mk = (k, label) => { const s = h('select', { onchange: e => { d[k] = e.target.value; } }, h('option', { value: '' }, '（自動：' + (pl.auto[k] || '未決定') + '）'), names.map(n => h('option', { value: n }, n))); s.value = d[k]; return h('div', { class: 'row' }, h('b', { style: 'width:70px' }, label), s); };
-  return [h('div', { class: 'row' }, sel), resultBox(c),
-    h('p', { class: 'muted' }, '順位は、決勝（F1・F2）と敗者復活決勝の結果から自動で決まります。決勝を別の方法で行った場合など、手で直したいときだけ下で選んで保存してください。'),
-    h('div', { class: 'box' }, mk('first', '優勝'), mk('second', '準優勝'), mk('third', '3位'),
-      h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => { run(api('finals', { c: c.id, first: d.first, second: d.second, third: d.third, msg: shortTitle(c) + '：最終結果を保存' }), '保存しました').then(() => { delete draft.fin[c.id]; render(true); }); } }, '保存する'),
-        pl.manual ? h('button', { onclick: () => { run(api('finals', { c: c.id, first: '', second: '', third: '', msg: shortTitle(c) + '：最終結果を自動に戻す' }), '自動に戻しました').then(() => { delete draft.fin[c.id]; render(true); }); } }, '自動に戻す') : null))];
+  const r = await modal(close => [h('h3', null, shortTitle(c) + '　順位を手で直す'), mk('first', '優勝'), mk('second', '準優勝'), mk('third', '3位'),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close('save') }, '保存する'), h('button', { onclick: () => close(null) }, 'やめる'),
+      pl.manual ? h('button', { onclick: () => close('auto'), style: 'margin-left:auto' }, '自動に戻す') : null)]);
+  if (r === 'save') run(api('finals', { c: c.id, first: d.first, second: d.second, third: d.third, msg: shortTitle(c) + '：最終結果を保存' }), '保存しました');
+  if (r === 'auto') run(api('finals', { c: c.id, first: '', second: '', third: '', msg: shortTitle(c) + '：最終結果を自動に戻す' }), '自動に戻しました');
 }
 // ---------- タブ：履歴・設定 ----------
 function tabLog() {
@@ -209,7 +204,7 @@ function tabLog() {
 }
 
 // ---------- 描画 ----------
-const STAFF_TABS = [['input', '試合の結果入力'], ['final', '最終結果']];
+const STAFF_TABS = [['input', '試合の結果入力']];
 const ADMIN_TABS = [['setup', '大会設定'], ['players', 'エントリー一覧'], ['brackets', 'トーナメント作成'], ['outputs', '結果・印刷']];
 function render(force) {
   const root = $('#root');
@@ -222,7 +217,7 @@ function render(force) {
   if (cselOpen && !force) return;
   const tabs = STAFF ? [['input', '試合の結果入力']] : isAdm() ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
-  const fns = { input: tabInput, final: tabFinal, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
+  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
   renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
     h('div', { class: 'tabs' }, h('button', { onclick: goHome }, '← ' + (isAdm() ? 'ホーム' : '大会の一覧')), tabs.map(([k, l]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, l))), fns[tab]()]);
 }

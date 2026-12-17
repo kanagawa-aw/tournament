@@ -238,3 +238,4 @@ button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}
 .saving-pill .spin{width:14px;height:14px;border-width:2px}
 .bk-m.saving .bk-box{border-style:dashed;border-color:var(--gold)}
 .bk-tb.sv{color:var(--gold)}
+button.sm{font-size:12px;padding:5px 10px;opacity:.85}
