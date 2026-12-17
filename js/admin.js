@@ -117,7 +117,7 @@ function tabInput() {
   const sel = classSelect(v => { fixCls = v; lsSet('inCls', v); render(true); window.scrollTo(0, 0); }); sel.value = fixCls; sel.classList.add('clsel');
   const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
   return [h('div', { class: 'row' }, sel),
-    classView(c, { onclick: editMatch, staff: true, unitCtl, placeEdit: isAdm() ? editPlacings : null }),
+    classView(c, { onclick: editMatch, staff: true, unitCtl}),
     anyRes ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
       if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), '初期状態に戻す')) return;
@@ -182,16 +182,6 @@ function tabWalk() {
   return out;
 }
 // ---------- タブ：最終結果 ----------
-// 順位を手で直す（管理者だけ。決勝を別の方法で行ったときなど）
-async function editPlacings(c) {
-  const f = S.finals[c.id] || {}, d = { first: f.first || '', second: f.second || '', third: f.third || '' }, pl = placings(c), names = playersOf(c);
-  const mk = (k, label) => { const s = h('select', { onchange: e => { d[k] = e.target.value; } }, h('option', { value: '' }, '（自動：' + (pl.auto[k] || '未決定') + '）'), names.map(n => h('option', { value: n }, n))); s.value = d[k]; return h('div', { class: 'row' }, h('b', { style: 'width:70px' }, label), s); };
-  const r = await modal(close => [h('h3', null, shortTitle(c) + '　順位を手で直す'), mk('first', '優勝'), mk('second', '準優勝'), mk('third', '3位'),
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close('save') }, '保存する'), h('button', { onclick: () => close(null) }, 'やめる'),
-      pl.manual ? h('button', { onclick: () => close('auto'), style: 'margin-left:auto' }, '自動に戻す') : null)]);
-  if (r === 'save') run(api('finals', { c: c.id, first: d.first, second: d.second, third: d.third, msg: shortTitle(c) + '：最終結果を保存' }), '保存しました');
-  if (r === 'auto') run(api('finals', { c: c.id, first: '', second: '', third: '', msg: shortTitle(c) + '：最終結果を自動に戻す' }), '自動に戻しました');
-}
 // ---------- タブ：履歴・設定 ----------
 function tabLog() {
   if (!logData) { API.post('log', { t: TID, pass: PASS }).then(j => { logData = j.log || []; render(true); }).catch(() => { }); }
