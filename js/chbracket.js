@@ -55,12 +55,40 @@ function bkSrcLabel(c, src, t) {
   return src + ' の' + wl;
 }
 // 試合順の番号：ブロックごと（A・Bは同時進行なので別々に1から）。決勝ラウンドはAB合同→決勝の順で続けて数える。BYEや相手のいない試合は数えない
+// 印刷表の番号（試合データの no）があればそれを使う。なければ（当日に組み合わせを変えたクラスなど）マッスルゲート大会の決まりで数える：
+//  ・同じ回戦の中は上から順。ただし直前に試合をした選手が入る試合は後回し（連戦を避ける）
+//  ・本戦の回戦は、前の試合が早く終わった選手の試合から
+function bkIsReal(R, id) { const r = R[id]; return !!r && !['bye', 'void', 'skip'].includes(r.status) && !r.parts.some(p => p.k === 'e'); }
+function bkRuleOrder(c, b, R, no) {
+  const last = id => { if (no[id]) return no[id]; const m = matchById(c, id); if (!m) return 0; let v = 0; m.slots.forEach(s => { if (s[0] === 'w' || s[0] === 'l') v = Math.max(v, last(s[1])); }); return v; };
+  const lastp = id => matchById(c, id).slots.filter(s => s[0] === 'w' || s[0] === 'l').map(s => last(s[1]));
+  let n = 0;
+  b.wbCols.concat(b.lbCols).forEach((col, ci) => {
+    const rest = col.filter(id => bkIsReal(R, id));
+    if (ci < b.wbCols.length) rest.sort((x, y) => Math.max(0, ...lastp(x)) - Math.max(0, ...lastp(y)));
+    while (rest.length) {
+      let k = rest.findIndex(id => lastp(id).every(l => !l || l !== n)); if (k < 0) k = 0;
+      no[rest.splice(k, 1)[0]] = ++n;
+    }
+  });
+  return n;
+}
 function bkOrder(c) {
-  const R = RS[c.id], us = unitsOf(c), no = {};
-  const groups = blocksOf(c).length > 1 ? [['A'], ['B'], us.filter(u => u === 'M' || u === 'F')] : [us];
-  groups.forEach(g => { let n = 0; g.forEach(u => unitLane(c, u).forEach(id => { const r = R[id]; if (r && !['bye', 'void', 'skip'].includes(r.status) && !r.parts.some(p => p.k === 'e')) no[id] = ++n; })); });
+  const R = RS[c.id], no = {}, bs = blocksOf(c);
+  const blockLane = b => b.wbCols.flat().concat(b.lbCols.flat());
+  let tail = 0;
+  bs.forEach(b => {
+    const lane = blockLane(b), real = lane.filter(id => bkIsReal(R, id));
+    const fixed = real.length && real.every(id => (matchById(c, id) || {}).no) && lane.every(id => bkIsReal(R, id) || !(matchById(c, id) || {}).no);
+    if (fixed) { real.forEach(id => { no[id] = matchById(c, id).no; }); tail = Math.max(...real.map(id => no[id])); }
+    else tail = bkRuleOrder(c, b, R, no);
+  });
+  let n = bs.length > 1 ? 0 : tail; // 決勝ラウンド：A・Bがあるクラスは1から、ないクラスは続けて
+  unitsOf(c).filter(u => u === 'M' || u === 'F').forEach(u => unitLane(c, u).forEach(id => { if (bkIsReal(R, id)) no[id] = ++n; }));
   return no;
 }
+// 決勝の2戦目（F2）は、F1で1敗の選手が勝ったときだけ表に出す
+function bkFShow(c, id) { const m = matchById(c, id); if (!m || !m.cond) return true; const R = RS[c.id], f = R[m.cond], r = R[id]; return !!(f && f.status === 'done' && r && r.status !== 'skip'); }
 function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
 // いま競技中の試合：開始した単位（ブロック・AB決・決勝）ごとに、順番の中でまだ結果が出ていない最初の試合
 // 各ブロックは本戦 → 敗者復活の順。どの単位をいつ始めるかは、担当者が開始ボタンで決める
@@ -121,13 +149,13 @@ function classView(c, opt) {
     if (multi && bi !== pg) return;
     const L = colLabels(b, multi), p = ''; // ブロック名はページの切り替えに出ている
     const wb = b.wbCols.slice(), wl = L.wb.slice();
-    if (!multi && !c.mCols && c.fCols) { c.fCols[0].forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
+    if (!multi && !c.mCols && c.fCols) { c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
     secs.push(h('div', { class: 'bk-t' }, ej('WINNERS BRACKET', '本戦')), bkSection(c, wb, wl, opt));
     secs.push(h('div', { class: 'bk-t' }, ej('LOSERS BRACKET', '敗者復活戦')), bkSection(c, b.lbCols, L.lb, opt));
   });
   if ((c.mCols || multi && c.fCols) && (!multi || pg === pages.length - 1)) {
     const cols = c.mCols ? [['M1', 'M2'], ['M3']] : [], lb = c.mCols ? ['本戦決勝／敗者復活準決勝', '敗者復活決勝'] : [];
-    if (c.fCols) c.fCols[0].forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
+    if (c.fCols) c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
     secs.push(h('div', { class: 'bk-t' }, ej('FINAL ROUND', '決勝ラウンド（A・Bブロック合同）')), bkSection(c, cols, lb, opt));
   }
   const inner = h('div', { class: 'bk-inner', style: `zoom:${bkZoom}` }, secs);
