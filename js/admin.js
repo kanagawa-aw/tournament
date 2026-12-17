@@ -191,7 +191,7 @@ function tabLog() {
   return [h('div', { class: 'box' }, h('div', { class: 'row' }, nm, h('button', { onclick: () => { me.name = nm.value.trim(); saveMe(); toast('保存しました'); } }, 'SAVE'))),
     h('div', { class: 'row' }, h('button', { onclick: () => { logData = null; render(true); } }, '履歴を更新'),
       
-      h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); }, class: 'en' }, 'LOGOUT')),
+      h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.href = 'login/'; }, class: 'en' }, 'LOGOUT')),
     h('h2', null, '操作の履歴'), h('div', { class: 'list' }, (logData || []).slice().reverse().slice(0, 150).map(e => h('div', { class: 'it' }, h('div', null, h('div', { class: 't' }, fmtTime(e.t) + '　' + (e.by || '')), e.msg || e.k))))];
 }
 
@@ -221,7 +221,7 @@ function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null;
 function homeView() {
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
-  const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); render(true); }, class: 'en' }, 'LOGOUT'));
+  const logout = h('div', { class: 'row' }, h('button', { onclick: () => { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.href = 'login/'; }, class: 'en' }, 'LOGOUT'));
   if (isAdm()) {
     root.replaceChildren(h('div', { class: 'row' }, h('button', { class: 'pri newev', onclick: () => { history.pushState(null, '', location.pathname + '?new=1'); newFromHome = true; newEventView(); window.scrollTo(0, 0); } }, ej('＋ NEW EVENT', ''))),
       listBox, logout);

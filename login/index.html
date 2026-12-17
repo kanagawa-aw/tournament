@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LOGIN｜AW TOURNAMENT MANAGER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="../style.css?v=202612180426">
+</head><body>
+<header class="top"><div class="brand"><span class="logo"><img src="../img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">STAFF ONLY</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>LOGIN</h1></header>
+<div class="wrap" id="root"></div>
+<script src="../js/config.js?v=202612180426"></script>
+<script src="../js/common.js?v=202612180426"></script>
+<script>
+// 運営・スタッフの入口：最初に ADMIN か STAFF を選び、ポップアップでパスワードを入れる
+const DEST = { admin: '../admin.html', staff: '../staff.html' };
+function openAs(kind) {
+  const pw = lsGet('pass', ''), rl = lsGet('role', '');
+  if (pw && (rl === 'admin' || (kind === 'staff' && rl === 'staff'))) { location.href = DEST[kind]; return; } // この端末でログイン済み
+  const i = h('input', { type: 'password', placeholder: 'パスワード', autocomplete: 'current-password', style: 'width:100%' });
+  const err = h('div', { class: 'err' });
+  const close = () => m.remove();
+  const go = async () => {
+    if (!i.value) return;
+    err.textContent = '確認中…';
+    try {
+      const j = await withBusy(() => API.post('checkPass', { pass: i.value }));
+      if (!j.role || (kind === 'admin' && j.role !== 'admin')) { err.textContent = 'パスワードが違います'; i.select(); return; }
+      lsSet('pass', i.value); lsSet('role', j.role); lsSet('tid', '');
+      location.href = DEST[kind];
+    } catch (e) { err.textContent = e.message; }
+  };
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const m = h('div', { class: 'modal', onclick: e => { if (e.target === m) close(); } }, h('div', { class: 'm' },
+    h('h3', { class: 'en-h' }, kind === 'admin' ? 'ADMIN' : 'STAFF'), i, err,
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: go }, 'LOGIN'), h('button', { onclick: close }, 'CANCEL'))));
+  document.body.append(m); setTimeout(() => i.focus(), 50);
+}
+$('#root').replaceChildren(h('div', { class: 'roles' },
+  h('button', { class: 'role-btn pri', onclick: () => openAs('admin') }, ej('ADMIN', '管理者')),
+  h('button', { class: 'role-btn', onclick: () => openAs('staff') }, ej('STAFF', '進行スタッフ'))));
+</script>
+</body></html>
