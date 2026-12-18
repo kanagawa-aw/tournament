@@ -794,7 +794,7 @@ function kJson() {
 // 各資料：key, en, ja, size, files(opt) → [{ path, data }]
 function kFileBase() { const ev = kEv(); return KP.safeName([ev.date, ev.name].filter(Boolean).join('_')); }
 const KIT_DOCS = [
-  { key: 'entry', en: 'ENTRY LIST', ja: 'エントリー一覧', size: 'A4 縦・EXCEL', dir: '01_エントリー一覧', btns: ['PDF', 'EXCEL'],
+  { key: 'entry', en: 'ENTRY LIST', ja: 'エントリー一覧', size: 'A4 縦・EXCEL', dir: '01_エントリー一覧', btns: ['PDF', 'PRINT', 'EXCEL'],
     files: async () => [{ path: kFileBase() + '_エントリー一覧.pdf', data: await kEntryPdf() }, { path: kFileBase() + '_エントリー一覧.xlsx', data: new Uint8Array(await kEntryXlsx().arrayBuffer()) }] },
   { key: 'brackets', en: 'BRACKETS', ja: 'トーナメント表', size: 'A3 横', dir: '02_トーナメント表', pick: true,
     files: async opt => {
