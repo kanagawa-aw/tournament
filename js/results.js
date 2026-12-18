@@ -179,12 +179,12 @@ function snsCanvas(c) {
   g.font = `400 ${z}px ${B}`; g.fillStyle = '#fff'; g.fillText(cl.name, X - 4, 380);
   if (cl.wt) { const w1 = g.measureText(cl.name).width; g.fillStyle = gold(0, 380 - z, 0, 380); g.fillText(cl.wt, X - 4 + w1 + 24, 380); }
   if (cl.hand) {
-    g.font = `400 34px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 44;
-    g.strokeStyle = GOLD; g.lineWidth = 2.5; roundRect(g, X, 410, tw2, 54, 27); g.stroke();
-    g.fillStyle = GOLD; g.textAlign = 'left'; g.fillText(t, X + 22, 450);
+    g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 64;
+    g.fillStyle = gold(X, 404, X + tw2, 488); roundRect(g, X, 404, tw2, 84, 14); g.fill();
+    g.fillStyle = INK; g.textAlign = 'left'; g.fillText(t, X + 32, 470);
   }
   // CHAMPION パネル（金・角を斜めにカット）
-  const py = 520, ph = 400, cut = 70;
+  const py = 530, ph = 396, cut = 70;
   g.save(); g.shadowColor = 'rgba(227,192,107,.35)'; g.shadowBlur = 60;
   g.beginPath(); g.moveTo(X, py); g.lineTo(W - X - cut, py); g.lineTo(W - X, py + cut); g.lineTo(W - X, py + ph); g.lineTo(X + cut, py + ph); g.lineTo(X, py + ph - cut); g.closePath();
   g.fillStyle = gold(X, py, W - X, py + ph); g.fill(); g.restore();
