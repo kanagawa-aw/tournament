@@ -526,19 +526,19 @@ async function kCheckPdf() {
 }
 async function kDeskSignPdf() {
   const ev = kEv(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 受付案内掲示');
-  const [W, H] = A4L;
+  const [W, H] = A3L, z = W / A4L[0], Z = v => v * z;
   kDeskSplit().forEach(dk => {
     const pg = D.page(W, H);
-    pg.rect(30, 30, W - 60, H - 60, { stroke: '#000', sw: 1.8 });
-    pg.rect(30, 30, W - 60, 106, { fill: '#000' });
-    pg.textC(W / 2, 84, '選手受付 ' + (K_CIRC[dk.no - 1] || dk.no), { f: 'K', size: 46, a: 'middle', fill: '#fff' });
-    pg.textC(W / 2, 172, 'お名前（名字）が', { f: 'K', size: 30, a: 'middle' });
-    pg.textC(W / 2, 272, '「' + dk.label + '」の方', { f: 'K', size: 84, a: 'middle', maxW: W - 110 });
+    pg.rect(Z(30), Z(30), W - Z(60), H - Z(60), { stroke: '#000', sw: Z(1.8) });
+    pg.rect(Z(30), Z(30), W - Z(60), Z(106), { fill: '#000' });
+    pg.textC(W / 2, Z(84), '選手受付 ' + (K_CIRC[dk.no - 1] || dk.no), { f: 'K', size: Z(46), a: 'middle', fill: '#fff' });
+    pg.textC(W / 2, Z(172), 'お名前（名字）が', { f: 'K', size: Z(30), a: 'middle' });
+    pg.textC(W / 2, Z(272), '「' + dk.label + '」の方', { f: 'K', size: Z(84), a: 'middle', maxW: W - Z(110) });
     const kana = []; for (let i = dk.rows[0]; i <= dk.rows[dk.rows.length - 1]; i++) kana.push(i === 9 ? 'わ' : KROWS[i][1]);
     const half = Math.floor(kana.length / 2), lines = kana.length > 3 ? [kana.slice(0, half), kana.slice(half)] : [kana];
-    lines.forEach((ln, li) => pg.textC(W / 2, 383 + li * 49, ln.join('　'), { f: 'K', size: 25, a: 'middle', ls: 1.5 }));
-    pg.textC(W / 2, 383 + (lines.length - 1) * 49 + 62, '外国籍の方は、カタカナ表記の最初の文字でお並びください', { f: 'B', size: 12.5, a: 'middle' });
-    pg.textC(W / 2, 544, ev.full, { size: 8.5, a: 'middle', fill: '#444444' });
+    lines.forEach((ln, li) => pg.textC(W / 2, Z(383 + li * 49), ln.join('　'), { f: 'K', size: Z(25), a: 'middle', ls: Z(1.5) }));
+    pg.textC(W / 2, Z(383 + (lines.length - 1) * 49 + 62), '外国籍の方は、カタカナ表記の最初の文字でお並びください', { f: 'B', size: Z(12.5), a: 'middle' });
+    pg.textC(W / 2, Z(544), ev.full, { size: Z(8.5), a: 'middle', fill: '#444444' });
   });
   return D.save();
 }
@@ -663,7 +663,7 @@ function kTimelineSVG(P, sc, opt) {
       const us = P.tables[t].filter(u => u.split('|')[1] === hd && sc.at[u]);
       if (!us.length) return;
       // ライト開始までの空き＝休憩
-      if (hd === 'レフト' && rS != null) { const e = sc.end['レフト'][t]; if (rS - e >= 1) { Rr(X(e), y, X(rS) - X(e), h, '#fff2cc', '#e6c46a', 0.6); const bw = X(rS) - X(e); if (bw > 22) { T((X(e) + X(rS)) / 2, y + h / 2 - 1, '休憩', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00', b: 1 }); T((X(e) + X(rS)) / 2, y + h / 2 + 10, (rS - e) + '分', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00' }); } } }
+      if (hd === 'レフト' && rS != null) { const e = sc.end['レフト'][t]; if (rS - e >= 1) { Rr(X(e), y, X(rS) - X(e), h, '#fff2cc', '#e6c46a', 0.6); const bw = X(rS) - X(e); if (bw > 22 && !opt.post) { T((X(e) + X(rS)) / 2, y + h / 2 - 1, '休憩', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00', b: 1 }); T((X(e) + X(rS)) / 2, y + h / 2 + 10, (rS - e) + '分', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00' }); } } }
       us.forEach(u => {
         const a = sc.at[u], inf = kUnitInfo(u), g = kGroup(kDivByKey(inf.div).group), x = X(a.s), w = X(a.e) - X(a.s);
         if (w <= 0) return;
@@ -684,16 +684,16 @@ function kTimelineSVG(P, sc, opt) {
         let lines = wide ? [l1.join('　')] : l1.length > 1 ? l1 : [clsTxt, wtTxt].filter(Boolean);
         let need = Math.max(...lines.map(z => kTW(z, fs)));
         if (need > avail) { fs = Math.max(5.5, fs * avail / need); }
-        const sub = [tTxt + (kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '｜' + nTxt : ''), kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '' : nTxt].filter(Boolean);
+        const sub = opt.post ? [] : [tTxt + (kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '｜' + nTxt : ''), kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '' : nTxt].filter(Boolean);
         const all = lines.length + sub.length, lh = fs * 1.25, y0 = y + h / 2 - (all * lh) / 2 + fs * 0.95;
         lines.forEach((z, k) => T(cx, y0 + k * lh, z, fs, { a: 'middle', fill: fc, b: 1 }));
-        const ss = Math.max(5, Math.min(fs * 0.82, avail / (Math.max(...sub.map(z => kTW(z, 1))) || 1)));
+        const ss = sub.length ? Math.max(5, Math.min(fs * 0.82, avail / (Math.max(...sub.map(z => kTW(z, 1))) || 1))) : 0;
         sub.forEach((z, k) => T(cx, y0 + (lines.length + k) * lh + 2, z, ss, { a: 'middle', fill: '#222' }));
         out.push('</g>');
       });
       // 終わりの時刻
       const e = sc.end[hd][t];
-      if (hd === 'ライト' || rS == null) { Ln(X(e), y - 2, X(e), y + h + 2, '#e0302a', 2); T(X(e) + 4, y + 8, kM2t(e) + ' 終', 8, { fill: '#e0302a' }); }
+      if (!opt.post && (hd === 'ライト' || rS == null)) { Ln(X(e), y - 2, X(e), y + h + 2, '#e0302a', 2); T(X(e) + 4, y + 8, kM2t(e) + ' 終', 8, { fill: '#e0302a' }); }
     });
   });
   let y = yB + 40;
@@ -743,16 +743,17 @@ function kTimelineSVG(P, sc, opt) {
   }
   return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Math.ceil(y) + '" width="' + W + '" height="' + Math.ceil(y) + '"><rect x="0" y="0" width="' + W + '" height="' + Math.ceil(y) + '" fill="#fff"/>' + out.join('') + '</svg>', w: W, h: y, geo: { L, px, t0, gy, rowH, keys } };
 }
-async function kTimetablePdf() {
+async function kTimetablePdf(post) {
   const ev = kEv(), P = kPlan(), sc = kSchedule(P), D = await KP.doc(['R', 'B', 'BB'], ev.full + ' タイムスケジュール');
-  const [W, H] = A3L, pg = D.page(W, H), tl = kTimelineSVG(P, sc), sc2 = Math.min(1, (H - 40) / tl.h);
-  pg.svg(tl.svg.replace(/<rect x="0" y="0" width="1190"[^>]*\/>/, ''), (W - tl.w * sc2) / 2, 20, sc2);
+  const [W, H] = post ? A3L : A4L, m = post ? 20 : 14, pg = D.page(W, H), tl = kTimelineSVG(P, sc, { post }), sc2 = Math.min((W - m * 2) / tl.w, (H - m * 2) / tl.h);
+  pg.svg(tl.svg.replace(/<rect x="0" y="0" width="1190"[^>]*\/>/, ''), (W - tl.w * sc2) / 2, m, sc2);
+  if (post) return D.save();
   // スタッフ用QR（右下）
   const url = kQrUrl().replace(/\/$/, '') + '/login', qr = qrcode(0, 'Q'); qr.addData(url); qr.make();
-  const n = qr.getModuleCount(), size = 4 * 10 * KMM, cell = size / n, qx = W - 60 - size, qy = H - 60 - size;
-  pg.text(qx + size / 2, qy - 12, 'トーナメントツール', { f: 'B', size: 14, a: 'middle' });
+  const n = qr.getModuleCount(), size = 2.6 * 10 * KMM, cell = size / n, qx = W - 40 - size, qy = H - 46 - size;
+  pg.text(qx + size / 2, qy - 7, 'トーナメントツール', { f: 'B', size: 9, a: 'middle' });
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) pg.rect(qx + c * cell, qy + r * cell, cell + 0.3, cell + 0.3, { fill: '#000' });
-  pg.text(qx + size / 2, qy + size + 18, url.replace(/^https?:\/\//, ''), { f: 'R', size: 11, a: 'middle' });
+  pg.text(qx + size / 2, qy + size + 11, url.replace(/^https?:\/\//, ''), { f: 'R', size: 7, a: 'middle' });
   return D.save();
 }
 
@@ -821,9 +822,10 @@ const KIT_DOCS = [
   { key: 'blank', en: 'BLANK BRACKETS', ja: '予備 空欄トーナメント表（2〜48名）', size: 'A3 横', dir: '02_トーナメント表', files: async () => [{ path: '予備_空欄トーナメント表_2〜48名.pdf', data: await kBlankPdf() }] },
   { key: 'names', en: 'NAME TAGS', ja: '選手ネームホルダー＋空欄', size: 'A3 98×63MM', dir: '06_ネームホルダー',
     files: async () => [{ path: '選手ネームホルダー_A3_98x63mm.pdf', data: await kNamePdf(false) }, { path: '選手ネームホルダー_空欄_A3_98x63mm.pdf', data: await kNamePdf(true) }] },
-  { key: 'timetable', en: 'TIME SCHEDULE', ja: 'タイムスケジュール', size: 'A3 横', dir: '03_タイムスケジュール', files: async () => [{ path: kFileBase() + '_タイムスケジュール.pdf', data: await kTimetablePdf() }] },
+  { key: 'timetable', en: 'TIME SCHEDULE', ja: 'タイムスケジュール（スタッフ用）', size: 'A4 横', dir: '03_タイムスケジュール', files: async () => [{ path: kFileBase() + '_タイムスケジュール.pdf', data: await kTimetablePdf() }] },
+  { key: 'timetable_post', en: 'TIME SCHEDULE', ja: 'タイムスケジュール（掲示用）', size: 'A3 横', dir: '03_タイムスケジュール', files: async () => [{ path: 'タイムスケジュール_掲示用_A3.pdf', data: await kTimetablePdf(true) }] },
   { key: 'check', en: 'CHECK-IN SHEET', ja: '選手受付チェックシート', size: 'A4 縦', dir: '04_受付', files: async () => [{ path: '選手受付チェックシート.pdf', data: await kCheckPdf() }] },
-  { key: 'desksign', en: 'CHECK-IN SIGNS', ja: '受付案内掲示', size: 'A4 横', dir: '04_受付', files: async () => [{ path: '受付案内掲示.pdf', data: await kDeskSignPdf() }] },
+  { key: 'desksign', en: 'CHECK-IN SIGNS', ja: '受付案内掲示', size: 'A3 横', dir: '04_受付', files: async () => [{ path: '受付案内掲示.pdf', data: await kDeskSignPdf() }] },
   { key: 'tables', en: 'TABLE SIGNS', ja: 'テーブル表示（予選・決勝）', size: 'A3 横・縦', dir: '05_会場掲示物', orient: true,
     files: async opt => {
       const both = opt && opt.zip, out = [];
