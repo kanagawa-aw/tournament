@@ -587,8 +587,23 @@ async function kQrPdf() {
   const [W, H] = A3P, pg = D.page(W, H), url = kQrUrl();
   pg.rect(36, 36, W - 72, H - 72, { stroke: '#000', sw: 3, r: 24 });
   const lg = await D.img('img/kit/jawa_gray.png'); pg.fit(lg, W / 2 - 115, 90, 230, 87);
-  pg.text(W / 2, 247, (ev.date + ' ' + ev.lat).trim(), { f: 'BB', size: 58, a: 'middle', ls: 4.5, maxW: W - 150 });
-  if (ev.sub) pg.text(W / 2, 292, ev.sub, { f: 'B', size: 22, a: 'middle', ls: 2.5, maxW: W - 160 });
+  // 1段目：日付、2段目：大会名
+  // 大会名が長いときは、区切り（スペース）で2行にする
+  const mw = W - 140, nm = ev.name, fits = (t, z) => pg.tw(t, z, 'BB', 3 * z / 50) <= mw;
+  let lines = [nm];
+  if (!fits(nm, 34)) {
+    const sp = [...nm.matchAll(/[ 　]/g)].map(m => m.index);
+    if (sp.length) { const mid = nm.length / 2, i = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [nm.slice(0, i).trim(), nm.slice(i + 1).trim()]; }
+    else { const i = Math.ceil(nm.length / 2); lines = [nm.slice(0, i), nm.slice(i)]; }
+  }
+  if (lines.length === 1) {
+    if (ev.date) pg.text(W / 2, 232, ev.date, { f: 'BB', size: 40, a: 'middle', ls: 4 });
+    pg.text(W / 2, ev.date ? 292 : 270, nm, { f: 'BB', size: 50, a: 'middle', ls: 3, maxW: mw });
+  } else {
+    if (ev.date) pg.text(W / 2, 214, ev.date, { f: 'BB', size: 30, a: 'middle', ls: 3 });
+    const z = Math.min(34, ...lines.map(t => { let k = 34; while (k > 14 && !fits(t, k)) k -= 0.5; return k; }));
+    lines.forEach((t, k) => pg.text(W / 2, (ev.date ? 256 : 246) + k * (z + 9), t, { f: 'BB', size: z, a: 'middle', ls: 3 * z / 50 }));
+  }
   pg.line(W / 2 - 212, 326, W / 2 + 212, 326, { sw: 2 });
   pg.text(W / 2, 418, 'BRACKET & RESULTS', { f: 'BB', size: 113, a: 'middle', ls: 3.5, maxW: W - 140 });
   pg.text(W / 2, 482, 'トーナメント表・試合結果', { f: 'K', size: 26, a: 'middle', ls: 8 });
@@ -824,7 +839,7 @@ const KIT_DOCS = [
 
 // ---------- タブ：EVENT KIT ----------
 let kitTTX = 0, kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
-function kitReset() { kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
+function kitReset() { kitTipHide(); kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
 function kitDraftGet() {
   if (!kitDraft || kitDraft.tid !== TID) kitDraft = { tid: TID, plan: kPlan(), split: JSON.parse(JSON.stringify((SETUP.meta || {}).kitSplit || {})), dirty: false };
   return kitDraft;
@@ -864,6 +879,7 @@ async function kitPdfLib() {
   try { return await kitPdfjs; } catch (e) { kitPdfjs = null; throw e; }
 }
 async function kitPreview(d) {
+  kitTipHide();
   let files;
   try { files = await withBusy(() => kitWithDraft(() => d.files(Object.assign({}, kitOpt, { cls: d.pick ? kitOpt.cls : '' })))); }
   catch (e) { return toast('作れませんでした：' + e.message, 6000); }
@@ -1018,33 +1034,42 @@ function kitTTDrag(box, geo, P, sc, done) {
   svg.addEventListener('contextmenu', e => { if (unitAt(e)) e.preventDefault(); });
 }
 // 赤枠のクラスの注意を吹き出しで（PCはカーソルを合わせる、スマホはタップ）
+// 吹き出しは画面に1つだけ。図の外に出た・スクロールした・画面を描き直したときは必ず消す
+function kitTipHide() { document.querySelectorAll('.ktip').forEach(x => x.remove()); }
+let kitTipWired = false;
+function kitTipWire() {
+  if (kitTipWired) return; kitTipWired = true;
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !(e.target.closest && e.target.closest('.ktt [data-u]'))) kitTipHide(); }, { passive: true });
+  window.addEventListener('scroll', kitTipHide, { passive: true, capture: true });
+  document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('.ktt [data-u]'))) kitTipHide(); }, { passive: true });
+  window.addEventListener('blur', kitTipHide);
+}
 function kitTTTips(box, chk) {
   const svg = box.querySelector('svg'); if (!svg) return;
+  kitTipWire(); kitTipHide();
   const msgs = u => chk.filter(c => c.lv > 0 && (c.us || []).includes(u)).map(c => c.msg);
-  let tip = null;
-  const hide = () => { if (tip) tip.remove(); tip = null; };
+  let curU = null;
   const show = (u, cx, cy) => {
-    hide(); const m = msgs(u); if (!m.length) return;
-    tip = h('div', { class: 'ktip' }, h('b', null, kUnitLabel(u)), m.map(x => h('div', null, '⚠ ' + x)));
-    document.body.append(tip);
+    const m = msgs(u); if (!m.length) { kitTipHide(); curU = null; return; }
+    let tip = document.querySelector('.ktip');
+    if (!tip || curU !== u) { kitTipHide(); tip = h('div', { class: 'ktip' }, h('b', null, kUnitLabel(u)), m.map(x => h('div', null, '⚠ ' + x))); document.body.append(tip); curU = u; }
     const w = tip.offsetWidth, hh = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px';
     tip.style.top = (cy - hh - 14 < 8 ? cy + 18 : cy - hh - 14) + 'px';
   };
   const uOf = e => { const g = e.target.closest && e.target.closest('[data-u]'); return g ? g.getAttribute('data-u') : null; };
-  svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || box.classList.contains('dragging')) return; const u = uOf(e); if (u && msgs(u).length) show(u, e.clientX, e.clientY); else hide(); });
-  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
-  svg.addEventListener('pointerdown', () => hide());
+  svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (box.classList.contains('dragging')) { kitTipHide(); return; } const u = uOf(e); if (u) show(u, e.clientX, e.clientY); else { kitTipHide(); curU = null; } });
+  svg.addEventListener('pointerleave', () => { kitTipHide(); curU = null; });
   let t0 = null;
-  svg.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; hide(); }, { passive: true });
+  svg.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; kitTipHide(); curU = null; }, { passive: true });
   svg.addEventListener('touchend', e => {
     if (!t0 || box.classList.contains('dragging')) return; const t = e.changedTouches[0];
     if (Date.now() - t0.at < 350 && Math.hypot(t.clientX - t0.x, t.clientY - t0.y) < 8) { const u = uOf(e); if (u) show(u, t.clientX, t.clientY); }
     t0 = null;
   });
-  window.addEventListener('scroll', hide, { passive: true, once: true });
 }
 function kitPlanView() {
+  kitTipHide();
   const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
   P.time = Object.assign({}, K_TIME0, P.time);
   const sc = kSchedule(P), chk = kCheck(P, sc);

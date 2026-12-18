@@ -5,6 +5,8 @@ const KP = (() => {
   const MM = 72 / 25.4;
   const VER = ((document.querySelector('script[src*="kitpdf.js"]') || {}).src || '').split('?v=')[1] || '';
   const FONT_FILES = { R: 'NotoSansJP-Regular', B: 'NotoSansJP-Bold', K: 'NotoSansJP-Black', RB: 'Roboto-Bold', RM: 'Roboto-Medium', CB: 'RobotoCondensed-Bold', CM: 'RobotoCondensed-Medium', BB: 'BebasNeue-Regular' };
+  const FALLBACK = { BB: 'K', RB: 'B', CB: 'B', RM: 'R', CM: 'R' }; // 英字フォント → 日本語の代わり
+  const FB_SCALE = { BB: 0.8, CB: 0.92, CM: 0.92 }; // 細長い英字フォントに合わせて、日本語を少し小さく
   let libP = null;
   const bin = {};
   function loadScript(src) {
@@ -34,7 +36,15 @@ const KP = (() => {
   class Page {
     constructor(doc, pg, w, h) { this.doc = doc; this.pg = pg; this.W = w; this.H = h; }
     font(f) { return this.doc.F[f || 'R']; }
-    tw(s, size, f, ls) { s = String(s == null ? '' : s); const fo = this.font(f); return fo.widthOfTextAtSize(s, size) + (ls || 0) * Math.max(0, [...s].length - 1); }
+    // 英字用フォントにない文字（日本語など）は、日本語フォントで書く
+    runs(s, f) {
+      f = f || 'R'; const fb = FALLBACK[f]; if (!fb || !this.doc.F[fb]) return [[s, f]];
+      const out = []; let cur = '', cf = null;
+      for (const ch of s) { const k = this.doc.has(f, ch) ? f : fb; if (k !== cf && cur) { out.push([cur, cf]); cur = ''; } cf = k; cur += ch; }
+      if (cur) out.push([cur, cf]); return out;
+    }
+    rsz(size, f, k) { return k !== (f || 'R') && FB_SCALE[f] ? size * FB_SCALE[f] : size; }
+    tw(s, size, f, ls) { s = String(s == null ? '' : s); return this.runs(s, f).reduce((a, [t, k]) => a + this.font(k).widthOfTextAtSize(t, this.rsz(size, f, k)), 0) + (ls || 0) * Math.max(0, [...s].length - 1); }
     // 文字（y はベースライン）。a: 'start' | 'middle' | 'end'、maxW: はみ出すときは小さくする、ls: 字間（pt）
     text(x, y, s, o) {
       o = o || {}; s = String(s == null ? '' : s); if (!s) return 0;
@@ -42,9 +52,14 @@ const KP = (() => {
       if (o.maxW) while (size > 3 && this.tw(s, size, f, ls * size / (o.size || 10)) > o.maxW) size -= 0.25;
       const lsz = ls * size / (o.size || 10), w = this.tw(s, size, f, lsz);
       let x0 = o.a === 'middle' ? x - w / 2 : o.a === 'end' ? x - w : x;
-      const opt = { size, font: this.font(f), color: col(o.fill || '#000000') };
-      if (!lsz) this.pg.drawText(s, Object.assign({ x: x0, y: this.H - y }, opt));
-      else for (const ch of s) { this.pg.drawText(ch, Object.assign({ x: x0, y: this.H - y }, opt)); x0 += this.font(f).widthOfTextAtSize(ch, size) + lsz; }
+      const color = col(o.fill || '#000000');
+      for (const [t, k] of this.runs(s, f)) {
+        const fo = this.font(k);
+        for (const ch of t) if (!this.doc.has(k, ch) && ch.trim()) console.warn('KP: この文字はフォントにありません', JSON.stringify(ch), k);
+        const sz = this.rsz(size, f, k);
+        if (!lsz) { this.pg.drawText(t, { x: x0, y: this.H - y, size: sz, font: fo, color }); x0 += fo.widthOfTextAtSize(t, sz); }
+        else for (const ch of t) { this.pg.drawText(ch, { x: x0, y: this.H - y, size: sz, font: fo, color }); x0 += fo.widthOfTextAtSize(ch, sz) + lsz; }
+      }
       return size;
     }
     // 縦の中央に合わせた文字
@@ -84,7 +99,13 @@ const KP = (() => {
     }
   }
   class Doc {
-    constructor(pdf, F) { this.pdf = pdf; this.F = F; this.imgs = {}; }
+    constructor(pdf, F) { this.pdf = pdf; this.F = F; this.imgs = {}; this.gl = {}; }
+    // そのフォントに文字があるか
+    has(f, ch) {
+      const m = this.gl[f] || (this.gl[f] = {}); if (ch in m) return m[ch];
+      let ok = true; try { const fk = this.F[f].embedder && this.F[f].embedder.font; if (fk && fk.hasGlyphForCodePoint) ok = fk.hasGlyphForCodePoint(ch.codePointAt(0)); } catch (e) { ok = true; }
+      return (m[ch] = ok);
+    }
     page(w, h) { return new Page(this, this.pdf.addPage([w, h]), w, h); }
     // 画像（URL か dataURL）。同じ画像は1回だけ入れる
     async img(src) {
@@ -104,15 +125,16 @@ const KP = (() => {
     const pdf = await PDFLib.PDFDocument.create(); pdf.registerFontkit(fontkit);
     if (title) pdf.setTitle(title);
     pdf.setCreator('AW TOURNAMENT MANAGER');
-    const F = {};
-    for (const k of fonts) F[k] = await pdf.embedFont(await fontBytes(k), { subset: true });
+    const F = {}, need = new Set(fonts); fonts.forEach(k => { if (FALLBACK[k]) need.add(FALLBACK[k]); });
+    for (const k of need) F[k] = await pdf.embedFont(await fontBytes(k), { subset: true });
     return new Doc(pdf, F);
   }
   // 既存のPDFを読み込んで、上から描き足す（空欄トーナメント表など）
   async function load(url, fonts) {
     await lib();
     const pdf = await PDFLib.PDFDocument.load(await fetchBin(url)); pdf.registerFontkit(fontkit);
-    const F = {}; for (const k of fonts) F[k] = await pdf.embedFont(await fontBytes(k), { subset: true });
+    const F = {}, need = new Set(fonts); fonts.forEach(k => { if (FALLBACK[k]) need.add(FALLBACK[k]); });
+    for (const k of need) F[k] = await pdf.embedFont(await fontBytes(k), { subset: true });
     const d = new Doc(pdf, F);
     d.pages = pdf.getPages().map(pg => { const s = pg.getSize(); return new Page(d, pg, s.width, s.height); });
     return d;
