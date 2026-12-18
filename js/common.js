@@ -66,8 +66,31 @@ function viewGate() {
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri en', onclick: go }, 'LOGIN')))));
   setTimeout(() => i.focus(), 50);
 }
-function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+// ログイン（パスワード・権限）はこのタブの中だけ覚える。タブやブラウザを閉じたら消え、次はパスワードを聞く
+const SESSION_KEYS = { pass: 1, role: 1 };
+function storeFor(k) { return SESSION_KEYS[k] ? sessionStorage : localStorage; }
+function lsGet(k, d) { try { const v = storeFor(k).getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { storeFor(k).setItem(k, v); } catch (e) { } }
+(() => {
+  try {
+    // 以前の版で端末に残したログインを消す
+    localStorage.removeItem('pass'); localStorage.removeItem('role');
+    // 運営画面から別タブで開いたページ（印刷用の表など）へ、ログインを一度だけ引き継ぐ（15秒以内）
+    const raw = localStorage.getItem('awHand');
+    if (raw) {
+      const hd = JSON.parse(raw);
+      if (!hd || hd.x < Date.now()) localStorage.removeItem('awHand');
+      else if (!sessionStorage.getItem('pass')) { localStorage.removeItem('awHand'); sessionStorage.setItem('pass', hd.p); sessionStorage.setItem('role', hd.r || ''); }
+    }
+  } catch (e) { }
+  const hand = e => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || a.origin !== location.origin) return;
+    if (!(a.target === '_blank' || e.button === 1 || e.metaKey || e.ctrlKey || e.shiftKey)) return;
+    try { const p = sessionStorage.getItem('pass'); if (p) localStorage.setItem('awHand', JSON.stringify({ p, r: sessionStorage.getItem('role') || '', x: Date.now() + 15000 })); } catch (er) { }
+  };
+  document.addEventListener('click', hand, true); document.addEventListener('auxclick', hand, true);
+})();
 
 // 再読み込み（⌘＋R など）で開いたか。入口やリンクから開いたときは false＝最初の画面から
 const isReload = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type === 'reload' : performance.navigation.type === 1; } catch (e) { return false; } })();
