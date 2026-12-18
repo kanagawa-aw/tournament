@@ -186,7 +186,7 @@ function deWarn(d) {
   const out = [], b = d.bracket, M = {}; b.matches.forEach(m => M[m.id] = m);
   const r1 = b.matches.filter(m => m.br === 'W' && m.rnd === 1);
   const nm = m => m.slots.filter(s => s[0] === 'n').map(s => s[1]);
-  r1.forEach(m => { const n = nm(m); if (n.length === 2 && deSameTeam(n[0], n[1])) out.push('同じチームが1回戦で対戦：' + n.join(' と ')); if (!n.length) out.push(m.id.replace(/^[AB]-/, '') + ' に選手がいません（BYE同士）'); });
+  r1.forEach(m => { const n = nm(m); if (n.length === 2 && deSameTeam(n[0], n[1])) out.push('同じチームが1回戦で対戦：' + n.join(' と ')); });
   // 反対の手：1回戦の相手が同じ・両方シード
   const o = (DE ? DE.ed : SETUP).divisions.find(x => x.group === d.group && x.hand !== d.hand && x.bracket);
   if (o) {
@@ -219,7 +219,10 @@ async function deUpdate() {
   const src = DE;
   const done = await saveSetup(ed => {
     ed.players = clone(src.ed.players);
-    ids.forEach(id => { const k = ed.divisions.findIndex(x => x.id === id); ed.divisions[k] = clone(src.ed.divisions.find(x => x.id === id)); ed.divisions[k].reprint = true; });
+    ids.forEach(id => { const k = ed.divisions.findIndex(x => x.id === id), od = ed.divisions[k], nd = clone(src.ed.divisions.find(x => x.id === id)), tt = deTitle(nd) + '：';
+      // 当日の変更の記録：最初の変更前の位置(base)と、変更の内容(changes)を残す（印刷し直した後も残る）
+      nd.base = od.base || dePos(od); nd.changes = (od.changes || []).concat(src.ops.filter(x => x.startsWith(tt)).map(x => ({ t: Date.now(), x: x.slice(tt.length) })));
+      nd.reprint = true; ed.divisions[k] = nd; });
   }, '組み合わせ変更：' + src.ops.join('／'));
   if (done) { undo.rev = SETUP.rev; lsSet('deUndo_' + TID, JSON.stringify(undo)); DE = null; deSwap = null; render(true); }
 }
@@ -259,11 +262,13 @@ function deTap(d, m) {
 }
 // 確定済みクラスの表（変更中はためている内容で表示）
 // 変更前と比べて、クラス移動してきた選手(mv)・同じクラス内で位置が変わった選手(pos)
+// 変更中は UPDATE 前と比べる。UPDATE 後は、当日最初の変更の前（印刷表の状態）と比べる
+function dePos(d) { const r = {}; ((d.bracket || {}).matches || []).forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') r[s[1]] = m.id + ':' + i; })); return r; }
 function deMarks(dd) {
   const o = SETUP.divisions.find(x => x.id === dd.id), mk = {};
-  if (!DE || !o || !o.bracket || !dd.bracket) return mk;
-  const at = d => { const r = {}; d.bracket.matches.forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') r[s[1]] = m.id + ':' + i; })); return r; };
-  const A = at(o), B = at(dd);
+  if (!dd.bracket) return mk;
+  const A = DE ? (o && o.bracket ? dePos(o) : null) : dd.base; if (!A) return mk;
+  const B = dePos(dd);
   Object.keys(B).forEach(n => { if (!(n in A)) mk[n] = 'mv'; else if (A[n] !== B[n]) mk[n] = 'pos'; });
   return mk;
 }
@@ -278,7 +283,11 @@ function deView(d0) {
   const warn = deWarn(d), mine = DE && DE.divs.has(d.id), u = deUndoData();
   const others = DE ? [...DE.divs].filter(x => x !== d.id) : [];
   const out = [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; deSwap = null; render(true); } }, '← 一覧に戻る'), h('b', null, c.title), h('span', { class: 'badge' }, '確定済み'),
+    d.changes && d.changes.length ? h('span', { class: 'badge chg' }, 'CHANGED') : null,
     d.reprint && !DE ? h('span', { class: 'badge warn' }, 'REPRINT') : null)];
+  // 当日に変えた内容（UPDATE したもの）
+  if (!DE && d.changes && d.changes.length) out.push(h('div', { class: 'box de-hist' }, h('b', null, ej('CHANGES', '当日の変更（' + d.changes.length + '）')),
+    h('ul', null, d.changes.map(x => { const t = new Date(x.t); return h('li', null, h('span', { class: 'tm' }, t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0')), x.x); }))));
   if (DE) out.push(h('div', { class: 'box de-pend' }, h('b', null, '未反映の変更（' + DE.ops.length + '）'), h('ul', null, DE.ops.map(x => h('li', null, x))),
     others.length ? h('div', { class: 'row' }, h('span', { class: 'muted' }, 'ほかに変わるクラス：'), others.map(id => h('button', { onclick: () => { const e = document.getElementById('de-cls-' + id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, deTitle(deDiv(id)) + ' ↓'))) : null,
     h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: deUpdate }, 'UPDATE'), h('button', { class: 'en', onclick: deDiscard }, 'CANCEL'))));

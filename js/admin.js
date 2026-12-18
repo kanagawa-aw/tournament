@@ -142,6 +142,19 @@ async function editMatch(c, m, r) {
 // ---------- タブ：試合入力（クラスを選んで、勝者をタップ） ----------
 function noClasses() { return h('div', { class: 'box' }, '確定したトーナメントがまだありません。', isAdm() ? '「トーナメント作成」で作成・確定してください。' : '管理者がトーナメントを確定すると、ここに表示されます。'); }
 function curCls(v) { return T.byId[v] ? v : (T.classes[0] && T.classes[0].id); }
+// 当日に組み合わせを変えたクラス（運営・スタッフ画面だけに印を出す。一般ユーザー画面には出さない）
+function chgDiv(id) { const d = SETUP && (SETUP.divisions || []).find(x => x.id === id); return d && d.changes && d.changes.length ? d : null; }
+// 印刷表（当日最初の変更の前）と比べて、クラス移動してきた選手(mv)・位置が変わった選手(pos)
+function chgMarks(id) {
+  const d = chgDiv(id), mk = {}; if (!d || !d.base || !d.bracket) return mk;
+  const B = {}; d.bracket.matches.forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') B[s[1]] = m.id + ':' + i; }));
+  Object.keys(B).forEach(n => { if (!(n in d.base)) mk[n] = 'mv'; else if (d.base[n] !== B[n]) mk[n] = 'pos'; });
+  return mk;
+}
+function chgRow(id) {
+  if (!chgDiv(id)) return null; const v = Object.values(chgMarks(id)); if (!v.length) return null;
+  return h('div', { class: 'de-leg' }, v.includes('mv') ? h('span', { class: 'mv' }, 'クラス移動') : null, v.includes('pos') ? h('span', { class: 'pos' }, '位置が変わった') : null);
+}
 function tabInput() {
   if (!T.classes.length) return [noClasses()];
   // 開いたときはクラスを選ぶだけ（表と結果は選んでから出す）
@@ -149,8 +162,8 @@ function tabInput() {
   const sel = classSelect(v => { fixCls = v; render(true); window.scrollTo(0, 0); }); if (c) sel.value = fixCls; sel.classList.add('clsel');
   if (!c) return [h('div', { class: 'row' }, sel)];
   const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
-  return [h('div', { class: 'row' }, sel),
-    classView(c, { onclick: editMatch, staff: true, unitCtl}),
+  return [h('div', { class: 'row' }, sel), chgRow(c.id),
+    classView(c, { onclick: editMatch, staff: true, unitCtl, mark: chgMarks(c.id) }),
     anyRes && isAdm() ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
       if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), 'RESET')) return;

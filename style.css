@@ -578,3 +578,7 @@ details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .de-leg{display:flex;gap:14px;margin:8px 0 4px;font-size:12px;color:var(--muted,#aaa)}
 .de-leg span{display:inline-flex;align-items:center;gap:6px}.de-leg span::before{content:'';width:12px;height:12px;border-radius:2px}
 .de-leg .mv::before{background:rgba(64,170,255,.35);box-shadow:inset 3px 0 #40aaff}.de-leg .pos::before{background:rgba(232,110,190,.35);box-shadow:inset 3px 0 #e86ebe}
+/* 当日に組み合わせを変えたクラス */
+.badge.chg{background:rgba(64,170,255,.15);color:#8fd0ff;border-color:#2f5f86;font-family:var(--head);letter-spacing:.1em}
+.drow.chg{box-shadow:inset 4px 0 #40aaff}
+.de-hist ul{margin:6px 0 0;padding-left:0;list-style:none}.de-hist li{padding:3px 0;font-size:13px}.de-hist .tm{display:inline-block;min-width:48px;color:var(--sub);font-family:var(--head);letter-spacing:.05em}

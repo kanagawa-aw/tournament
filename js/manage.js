@@ -614,8 +614,8 @@ function tabBrackets() {
       const main = d.fixed ? h('button', { class: 'main', onclick: open }, 'EDIT')
         : d.bracket ? h('button', { class: 'main pri', onclick: open }, 'CHECK')
           : h('button', { class: 'main pri', disabled: d.entrants.length < 2, onclick: () => saveSetup(ed => genOne(ed, ed.divisions.find(y => y.id === d.id)), d.title + '：作成') }, 'CREATE');
-      return h('div', { class: 'drow' + (d.fixed ? ' fx' : '') },
-        h('div', { class: 'nm' }, h('b', null, d.title), h('div', { class: 't' }, d.entrants.length + '名' + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '・A/Bブロック' : d.blocks === 2 ? '・A/Bブロック' : ''), d.reprint ? h('span', { class: 'badge warn' }, 'REPRINT') : null),
+      return h('div', { class: 'drow' + (d.fixed ? ' fx' : '') + (d.changes && d.changes.length ? ' chg' : '') },
+        h('div', { class: 'nm' }, h('b', null, d.title), h('div', { class: 't' }, d.entrants.length + '名' + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '・A/Bブロック' : d.blocks === 2 ? '・A/Bブロック' : ''), d.changes && d.changes.length ? h('span', { class: 'badge chg' }, 'CHANGED') : null, d.reprint ? h('span', { class: 'badge warn' }, 'REPRINT') : null),
           iss.map(x => h('div', { class: 'err' }, x))),
         h('span', { class: 'st ' + st[0] }, st[1]), main, h('button', { class: 'more', onclick: () => drawMenu(d) }, '⋯'));
     })),

@@ -349,7 +349,7 @@ function classSelect(onchange, withAll) {
   const el = h('div', { class: 'csel' }, btn, pop);
   const paint = () => {
     const c = T.byId[cur]; const cs = c ? classState(c) : '';
-    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : [ej('SELECT CLASS', 'クラスを選ぶ')]));
+    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), typeof chgDiv === 'function' && chgDiv(c.id) ? h('span', { class: 'badge chg' }, 'CHANGED') : null, cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : [ej('SELECT CLASS', 'クラスを選ぶ')]));
     pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
   };
   const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };
@@ -360,6 +360,7 @@ function classSelect(onchange, withAll) {
       const cs = classState(c);
       pop.append(h('div', { class: 'csel-o', role: 'option', 'data-v': c.id, onclick: () => { close(); if (cur !== c.id) { cur = c.id; paint(); onchange(c.id); } } },
         h('span', { class: 'csel-ck' }, '✓'), h('span', { class: 'csel-t' }, (c.hand || '').replace('ハンド', '') ? c.hand + '（' + c.N + '名）' : label(c)),
+        typeof chgDiv === 'function' && chgDiv(c.id) ? h('span', { class: 'badge chg' }, 'CHANGED') : null, // 運営・スタッフ画面だけ
         cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'csel-done en' }, 'FINISHED') : null));
     });
   }
