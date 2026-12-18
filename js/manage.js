@@ -666,7 +666,7 @@ function tabPublish() {
   if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
   const lv = pubIdx ? pubLevel() : null;
   const base = siteBase();
-  const urls = [['観客・選手', base + '?t=' + TID], ['会場モニター', base + 'display.html?t=' + TID], ['スタッフ入口', base + 'login/'], ['申し込みフォーム', base + 'entry.html?t=' + TID]];
+  const urls = [['観客・選手用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID], ['エントリーフォーム', base + 'entry.html?t=' + TID]];
   const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
   return [
     secH('VISIBILITY', '観客にどこまで見せるか選ぶ'),
