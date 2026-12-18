@@ -80,7 +80,7 @@ function kUnits() { // 予選の単位
   return out;
 }
 function kNBlocks(d) { return d.bracket && d.bracket.blocks ? d.bracket.blocks.length : (+d.blocks || 1); }
-const K_TIME0 = { start: '11:00', right: '13:00', min: 2 };
+const K_TIME0 = { start: '11:00', right: '13:00', min: 2, final: '16:00' };
 const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールどおり
   tables: {
     A: ['NOVICE+70|レフト|A', 'NOVICE-70|レフト|A', 'C-75|レフト', 'NOVICE+70|ライト|A', 'NOVICE-70|ライト|A', 'A+80|ライト'],
@@ -89,7 +89,7 @@ const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールど�
     D: ['B-75|レフト', 'S|レフト', 'C+75|ライト', 'B+75|ライト', 'A-80|ライト'],
   },
   final: K_HANDS.flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
-  time: { start: '11:00', right: '13:00', min: 2 },
+  time: { start: '11:00', right: '13:00', min: 2, final: '16:00' },
 };
 function kPlan() {
   const m = SETUP.meta || {}, n = Math.max(1, Math.min(12, +m.tables || TABLES || 4)), units = kUnits();
@@ -216,8 +216,8 @@ function kCheck(plan, sc) {
   const out = [], keys = Object.keys(plan.tables), nm = id => { const p = (SETUP.players || []).find(x => x.id === id); return p ? p.name : id; };
   const lb = u => kUnitLabel(u).replace(/^(\S+) (\S+) (\S+)/, '$1 $2 $3');
   // A・Bブロックが同じテーブル
-  keys.length > 1 && kUnits().filter(u => /\|A$/.test(u)).forEach(u => { const tA = keys.find(t => plan.tables[t].includes(u)); if (tA && plan.tables[tA].includes(u.slice(0, -1) + 'B')) out.push({ lv: 2, t: tA, msg: kUnitLabel(u.slice(0, -2)) + '：A・Bブロックが同じテーブルです' }); });
-  sc.warn.forEach(w => out.push({ lv: 2, msg: kUnitLabel(w.u) + '：この位置では進められません（AB決はA・Bブロックの後へ）' }));
+  keys.length > 1 && kUnits().filter(u => /\|A$/.test(u)).forEach(u => { const tA = keys.find(t => plan.tables[t].includes(u)); if (tA && plan.tables[tA].includes(u.slice(0, -1) + 'B')) out.push({ lv: 2, t: tA, us: [u, u.slice(0, -1) + 'B'], msg: kUnitLabel(u.slice(0, -2)) + '：A・Bブロックが同じテーブルです' }); });
+  sc.warn.forEach(w => out.push({ lv: 2, us: [w.u], msg: kUnitLabel(w.u) + '：この位置では進められません（AB決はA・Bブロックの後へ）' }));
   // ライトの開始が遅れる
   const tm = Object.assign({}, K_TIME0, plan.time), rs = kT2m(tm.right);
   if (rs != null && sc.hEnd['レフト'] > rs) out.push({ lv: 1, msg: 'レフトの終わり ' + kM2t(sc.hEnd['レフト']) + ' がライト開始 ' + tm.right + ' より遅れます（ライトは ' + kM2t(sc.hEnd['ライト0']) + ' 開始）' });
@@ -225,12 +225,12 @@ function kCheck(plan, sc) {
   Object.keys(sc.at).forEach(u => {
     const a = sc.at[u], w = a.why || {}; if (a.s <= w.base) return;
     const head = 'TABLE ' + a.t + '　' + kM2t(w.base) + '〜' + kM2t(a.s) + ' 待ち（' + (a.s - w.base) + '分）：';
-    if (w.by && w.by.length) { const b = w.by[w.by.length - 1]; out.push({ lv: 1, t: a.t, msg: head + b.ps.map(nm).join('・') + ' が ' + kUnitLabel(b.u) + ' に出場中' }); }
+    if (w.by && w.by.length) { const b = w.by[w.by.length - 1]; out.push({ lv: 1, t: a.t, us: [u], msg: head + b.ps.map(nm).join('・') + ' が ' + kUnitLabel(b.u) + ' に出場中' }); }
     else if (w.m != null && a.s === w.m) out.push({ lv: 0, t: a.t, msg: head + kUnitLabel(u) + ' はA・Bブロックが終わってから' });
     else if (w.pair != null) out.push({ lv: 0, t: a.t, msg: head + kUnitLabel(u.slice(0, -2)) + ' A・Bブロックを同時に始めるため' });
   });
   // 続けて出場（間15分未満）
-  kBackToBack(sc, 15).forEach(x => out.push({ lv: 1, msg: nm(x.p) + '：' + kUnitLabel(x.a) + ' → ' + kUnitLabel(x.b) + (x.gap > 0 ? '（間 ' + x.gap + '分）' : '（続けて）') }));
+  kBackToBack(sc, 15).forEach(x => out.push({ lv: 1, us: [x.a, x.b], msg: nm(x.p) + '：' + kUnitLabel(x.a) + ' → ' + kUnitLabel(x.b) + (x.gap > 0 ? '（間 ' + x.gap + '分）' : '（続けて）') }));
   // 終わる時刻のずれ
   K_HANDS.forEach(hd => { const e = keys.filter(t => plan.tables[t].some(u => u.split('|')[1] === hd)).map(t => [t, sc.end[hd][t]]); if (e.length < 2) return;
     const mx = Math.max(...e.map(x => x[1])), mn = Math.min(...e.map(x => x[1]));
@@ -606,6 +606,115 @@ async function kQrPdf() {
   return D.save();
 }
 
+// ---------- 9. タイムスケジュール（A3横・画面の図と同じもの） ----------
+const K_TT_COL = { NOVICE: '#d9d9d9', C: '#9dc3e6', B: '#a9d18e', A: '#ffd966', WOMEN: '#f4a6a6', S: '#b4a7d6' };
+const K_TT_MORE = ['#f8cbad', '#c5e0b4', '#bdd7ee', '#ffe699', '#d5a6bd', '#b7dee8'];
+function kTTColor(cls) { if (K_TT_COL[cls]) return K_TT_COL[cls]; let h = 0; for (const c of cls) h = (h * 31 + c.charCodeAt(0)) >>> 0; return K_TT_MORE[h % K_TT_MORE.length]; }
+const kEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kTW = (s, size) => [...String(s)].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.58 : 1), 0) * size;
+function kFinalTimes(P) {
+  const tm = Object.assign({}, K_TIME0, P.time), min = Math.max(0.5, +tm.min || 2), n = P.final.length;
+  const fs = kT2m(tm.final) ?? 960, fe = fs + Math.ceil(n * 1.5 * min / 10) * 10; // 決勝：1クラス平均1.5試合
+  return { fs, fe, ae: fe + (+tm.award || 30) };
+}
+// 図（SVG文字列）。W=1190 / H は内容しだい。bad: 注意のある単位
+function kTimelineSVG(P, sc, opt) {
+  opt = opt || {};
+  const ev = kEv(), keys = Object.keys(P.tables), W = 1190, L = 70, R = W - 40;
+  const t0 = Math.floor(Math.min(sc.hEnd['レフト0'] ?? 660, ...Object.values(sc.at).map(a => a.s)) / 30) * 30;
+  const tEnd = Math.ceil((Math.max(sc.hEnd['ライト'] || 0, sc.hEnd['レフト'] || 0) + 10) / 30) * 30;
+  const px = (R - L) / Math.max(30, tEnd - t0), X = m => L + (m - t0) * px;
+  const rowH = Math.max(52, Math.min(92, 380 / Math.max(1, keys.length))), top = 128, gy = top + 14;
+  const out = [];
+  const T = (x, y, str, size, o) => { o = o || {}; out.push('<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + size.toFixed(1) + '"' + (o.b ? ' font-weight="700"' : '') + (o.a ? ' text-anchor="' + o.a + '"' : '') + ' fill="' + (o.fill || '#000') + '">' + kEsc(str) + '</text>'); };
+  const Rr = (x, y, w, h, fill, st, sw) => out.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + Math.max(0, w).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (fill || 'none') + '"' + (st ? ' stroke="' + st + '" stroke-width="' + (sw || 1) + '"' : '') + '/>');
+  const Ln = (x1, y1, x2, y2, st, sw) => out.push('<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + st + '" stroke-width="' + (sw || 1) + '"/>');
+  Rr(0, 0, W, 10, '#fff');
+  T(L - 30, 44, (ev.full + '　タイムスケジュール').trim(), 18, { b: 1 });
+  // 見出し：レフト・ライト
+  const lS = sc.hEnd['レフト0'], lE = sc.hEnd['レフト'], rS = sc.hEnd['ライト0'], rE = sc.hEnd['ライト'];
+  if (lE > lS) T((X(lS) + X(lE)) / 2, 82, 'レフトハンド予選', 13, { b: 1, a: 'middle' });
+  if (rE > rS) T((X(rS) + X(rE)) / 2, 82, 'ライトハンド予選', 13, { b: 1, a: 'middle' });
+  // 時刻の目盛り
+  const yB = gy + keys.length * rowH + 8;
+  Ln(L, top, R + 10, top, '#000', 1.2);
+  for (let m = t0; m <= tEnd; m += 10) { const x = X(m), hr = m % 30 === 0; Ln(x, top - (hr ? 6 : 3), x, top, '#000', 0.8); Ln(x, top, x, yB, hr ? '#d0d0d0' : '#eeeeee', 0.6); if (hr) T(x, top - 10, kM2t(m), 10, { a: 'middle' }); }
+  if (rS != null && rE > rS) Ln(X(rS), top, X(rS), yB, '#e0302a', 1);
+  const bad = opt.bad || new Set();
+  keys.forEach((t, i) => {
+    const y = gy + i * rowH, h = rowH - 12;
+    T(L - 22, y + h / 2 + 7, t, 20, { b: 1, a: 'middle' });
+    K_HANDS.forEach(hd => {
+      const us = P.tables[t].filter(u => u.split('|')[1] === hd && sc.at[u]);
+      if (!us.length) return;
+      // ライト開始までの空き＝休憩
+      if (hd === 'レフト' && rS != null) { const e = sc.end['レフト'][t]; if (rS - e >= 1) { Rr(X(e), y, X(rS) - X(e), h, '#fff2cc', '#e6c46a', 0.6); const bw = X(rS) - X(e); if (bw > 22) { T((X(e) + X(rS)) / 2, y + h / 2 - 1, '休憩', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00', b: 1 }); T((X(e) + X(rS)) / 2, y + h / 2 + 10, (rS - e) + '分', Math.min(9, bw / 2.6), { a: 'middle', fill: '#8a6d00' }); } } }
+      us.forEach(u => {
+        const a = sc.at[u], inf = kUnitInfo(u), g = kGroup(kDivByKey(inf.div).group), x = X(a.s), w = X(a.e) - X(a.s);
+        if (w <= 0) return;
+        const isM = inf.blk === 'M';
+        out.push('<g data-u="' + kEsc(u) + '">');
+        Rr(x, y, w, h, isM ? '#8c8c8c' : kTTColor(g.cls), bad.has(u) ? '#e0302a' : '#333', bad.has(u) ? 2.2 : 0.7);
+        const cx = x + w / 2, fc = isM ? '#fff' : '#000';
+        const clsTxt = (g.cls.length <= 2 ? g.cls + 'クラス' : g.cls) + hd, wtTxt = g.wt === 'OPEN' ? '' : g.text.replace(/^\S+\s*/, '');
+        const tTxt = kM2t(a.s) + '–' + kM2t(a.e), nTxt = isM ? 'M1〜M3' : inf.n + '名・' + inf.games + '試合';
+        if (isM) {
+          const fs = Math.min(8, w / 3.2); T(cx, y + h / 2 - fs * 0.6, 'AB決', fs, { a: 'middle', fill: fc, b: 1 }); T(cx, y + h / 2 + fs * 0.9, 'M1〜M3', fs * 0.85, { a: 'middle', fill: fc });
+          out.push('</g>'); return;
+        }
+        const l1 = [clsTxt + (wtTxt ? ' ' + wtTxt : ''), inf.blk ? inf.blk + 'ブロック' : ''].filter(Boolean);
+        const pad = 6, avail = w - pad * 2;
+        let fs = Math.min(11, rowH / 7.5);
+        const wide = kTW(l1.join(' '), fs) <= avail;
+        let lines = wide ? [l1.join('　')] : l1.length > 1 ? l1 : [clsTxt, wtTxt].filter(Boolean);
+        let need = Math.max(...lines.map(z => kTW(z, fs)));
+        if (need > avail) { fs = Math.max(5.5, fs * avail / need); }
+        const sub = [tTxt + (kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '｜' + nTxt : ''), kTW(tTxt + '｜' + nTxt, fs * 0.82) <= avail ? '' : nTxt].filter(Boolean);
+        const all = lines.length + sub.length, lh = fs * 1.25, y0 = y + h / 2 - (all * lh) / 2 + fs * 0.95;
+        lines.forEach((z, k) => T(cx, y0 + k * lh, z, fs, { a: 'middle', fill: fc, b: 1 }));
+        const ss = Math.max(5, Math.min(fs * 0.82, avail / (Math.max(...sub.map(z => kTW(z, 1))) || 1)));
+        sub.forEach((z, k) => T(cx, y0 + (lines.length + k) * lh + 2, z, ss, { a: 'middle', fill: '#222' }));
+        out.push('</g>');
+      });
+      // 終わりの時刻
+      const e = sc.end[hd][t];
+      if (hd === 'ライト' || rS == null) { Ln(X(e), y - 2, X(e), y + h + 2, '#e0302a', 2); T(X(e) + 4, y + 8, kM2t(e) + ' 終', 8, { fill: '#e0302a' }); }
+    });
+  });
+  let y = yB + 40;
+  // 決勝・表彰
+  if (opt.finals !== false) {
+    const ft = kFinalTimes(P), fx0 = L, fw = 520, fpx = fw / Math.max(30, ft.ae - ft.fs), FX = m => fx0 + (m - ft.fs) * fpx;
+    T(L - 30, y, '決勝・表彰', 13, { b: 1 }); y += 34;
+    Ln(fx0, y, fx0 + fw + 6, y, '#000', 1);
+    for (let m = ft.fs; m <= ft.ae; m += 10) { const hr = m % 30 === 0; Ln(FX(m), y - (hr ? 5 : 3), FX(m), y, '#000', 0.8); if (hr || m === ft.ae) T(FX(m), y - 8, kM2t(m), 9, { a: 'middle' }); }
+    Rr(FX(ft.fs), y + 10, FX(ft.fe) - FX(ft.fs), 46, '#f8cbad', '#333', 0.7); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 31, '決勝', 12, { a: 'middle', b: 1 }); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 46, kM2t(ft.fs) + '–' + kM2t(ft.fe), 8.5, { a: 'middle' });
+    Rr(FX(ft.fe), y + 10, FX(ft.ae) - FX(ft.fe), 46, '#ffd966', '#333', 0.7); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 31, '表彰', 12, { a: 'middle', b: 1 }); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 46, kM2t(ft.fe) + '–' + kM2t(ft.ae), 8.5, { a: 'middle' });
+    // 決勝の進行順
+    const ox = fx0 + fw + 40; let oy = y - 14;
+    T(ox, oy, '決勝の進行順', 10.5, { b: 1 }); oy += 18;
+    const nm = k => { const g = kGroup(kDivByKey(k).group); return (g.cls.length <= 2 ? g.cls + 'クラス' : g.cls) + (g.wt === 'OPEN' ? '' : ' ' + g.text.replace(/^\S+\s*/, '')); };
+    let lastHd = null, line = '';
+    const flush = () => { if (!line) return; const words = line.split(' → '); let cur = ''; words.forEach(wd => { const nx = cur ? cur + ' → ' + wd : wd; if (kTW(nx, 9) > R - 150 - ox) { T(ox, oy, cur, 9); oy += 14; cur = '　　' + wd; } else cur = nx; }); if (cur) { T(ox, oy, cur, 9); oy += 16; } line = ''; };
+    P.final.forEach(k => { const hd = k.split('|')[1]; if (hd !== lastHd) { flush(); line = hd + '：' + nm(k); lastHd = hd; } else line += ' → ' + nm(k); });
+    flush();
+    y = Math.max(y + 70, oy) + 10;
+  }
+  return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Math.ceil(y) + '" width="' + W + '" height="' + Math.ceil(y) + '"><rect x="0" y="0" width="' + W + '" height="' + Math.ceil(y) + '" fill="#fff"/>' + out.join('') + '</svg>', w: W, h: y, geo: { L, px, t0, gy, rowH, keys } };
+}
+async function kTimetablePdf() {
+  const ev = kEv(), P = kPlan(), sc = kSchedule(P), D = await KP.doc(['R', 'B', 'BB'], ev.full + ' タイムスケジュール');
+  const [W, H] = A3L, pg = D.page(W, H), tl = kTimelineSVG(P, sc), sc2 = Math.min(1, (H - 40) / tl.h);
+  pg.svg(tl.svg.replace(/<rect x="0" y="0" width="1190"[^>]*\/>/, ''), (W - tl.w * sc2) / 2, 20, sc2);
+  // スタッフ用QR（右下）
+  const url = kQrUrl().replace(/\/$/, '') + '/login', qr = qrcode(0, 'Q'); qr.addData(url); qr.make();
+  const n = qr.getModuleCount(), size = 4 * 10 * KMM, cell = size / n, qx = W - 60 - size, qy = H - 60 - size;
+  pg.text(qx + size / 2, qy - 12, 'トーナメントツール', { f: 'B', size: 14, a: 'middle' });
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) pg.rect(qx + c * cell, qy + r * cell, cell + 0.3, cell + 0.3, { fill: '#000' });
+  pg.text(qx + size / 2, qy + size + 18, url.replace(/^https?:\/\//, ''), { f: 'R', size: 11, a: 'middle' });
+  return D.save();
+}
+
 // ---------- 8. 入賞者一覧（賞状記入・決勝読み上げ用 A4縦） ----------
 async function kWinnersPdf() {
   const ev = kEv(), plan = kPlan(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 入賞者一覧');
@@ -671,6 +780,7 @@ const KIT_DOCS = [
   { key: 'blank', en: 'BLANK BRACKETS', ja: '予備 空欄トーナメント表（2〜48名）', size: 'A3 横', dir: '02_トーナメント表', files: async () => [{ path: '予備_空欄トーナメント表_2〜48名.pdf', data: await kBlankPdf() }] },
   { key: 'names', en: 'NAME TAGS', ja: '選手ネームホルダー＋空欄', size: 'A3 98×63MM', dir: '06_ネームホルダー',
     files: async () => [{ path: '選手ネームホルダー_A3_98x63mm.pdf', data: await kNamePdf(false) }, { path: '選手ネームホルダー_空欄_A3_98x63mm.pdf', data: await kNamePdf(true) }] },
+  { key: 'timetable', en: 'TIME SCHEDULE', ja: 'タイムスケジュール', size: 'A3 横', dir: '03_タイムスケジュール', files: async () => [{ path: kFileBase() + '_タイムスケジュール.pdf', data: await kTimetablePdf() }] },
   { key: 'check', en: 'CHECK-IN SHEET', ja: '選手受付チェックシート', size: 'A4 縦', dir: '04_受付', files: async () => [{ path: '選手受付チェックシート.pdf', data: await kCheckPdf() }] },
   { key: 'desksign', en: 'CHECK-IN SIGNS', ja: '受付案内掲示', size: 'A4 横', dir: '04_受付', files: async () => [{ path: '受付案内掲示.pdf', data: await kDeskSignPdf() }] },
   { key: 'tables', en: 'TABLE SIGNS', ja: 'テーブル表示（予選・決勝）', size: 'A3 横・縦', dir: '05_会場掲示物', orient: true,
@@ -687,7 +797,7 @@ const KIT_DOCS = [
 ];
 
 // ---------- タブ：EVENT KIT ----------
-let kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
+let kitTTX = 0, kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
 function kitReset() { kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
 function kitDraftGet() {
   if (!kitDraft || kitDraft.tid !== TID) kitDraft = { tid: TID, plan: kPlan(), split: JSON.parse(JSON.stringify((SETUP.meta || {}).kitSplit || {})), dirty: false };
@@ -743,6 +853,75 @@ function kitCard(d) {
   } }, x));
   return h('div', { class: 'kcard' + (on ? ' on' : '') }, ck, th, h('div', { class: 'kt' }, d.en), h('div', { class: 'kj' }, d.ja), h('div', { class: 'ksz' }, d.size), extra, h('div', { class: 'kbt' }, btn));
 }
+// タイムスケジュールの図で、クラスをドラッグして別のテーブル・順番へ（PCはそのまま、スマホは長押ししてから）
+function kitTTDrag(box, geo, P, sc, done) {
+  const svg = box.querySelector('svg'); if (!svg) return;
+  let st = null; // { u, x0, y0, on, ghost, mark, timer, id }
+  const toSvg = (cx, cy) => { const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  const target = (cx, cy) => {
+    const p = toSvg(cx, cy), r = Math.max(0, Math.min(geo.keys.length - 1, Math.floor((p.y - geo.gy) / geo.rowH))), t = geo.keys[r];
+    const hd = st.u.split('|')[1], m = geo.t0 + (p.x - geo.L) / geo.px;
+    const sub = P.tables[t].filter(x => x.split('|')[1] === hd && x !== st.u);
+    let i = sub.findIndex(x => sc.at[x] && (sc.at[x].s + sc.at[x].e) / 2 > m); if (i < 0) i = sub.length;
+    const ref = sub[i] ? sc.at[sub[i]].s : sub.length ? sc.at[sub[sub.length - 1]].e : (sc.hEnd[hd + '0'] ?? geo.t0);
+    return { t, r, i, hd, x: geo.L + (ref - geo.t0) * geo.px };
+  };
+  const show = (cx, cy) => {
+    st.ghost.style.left = cx + 'px'; st.ghost.style.top = cy + 'px';
+    const bx = box.getBoundingClientRect(); if (cx < bx.left + 30) box.scrollLeft -= 12; else if (cx > bx.right - 30) box.scrollLeft += 12;
+    const g = target(cx, cy);
+    st.mark.setAttribute('x', (g.x - 2.5).toFixed(1)); st.mark.setAttribute('y', (geo.gy + g.r * geo.rowH - 4).toFixed(1));
+  };
+  const start = (cx, cy) => {
+    st.on = true; box.classList.add('dragging');
+    const g = svg.querySelector('[data-u="' + CSS.escape(st.u) + '"]'); if (g) g.classList.add('src');
+    st.ghost = h('div', { class: 'kghost' }, kUnitLabel(st.u)); document.body.append(st.ghost);
+    st.mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    st.mark.setAttribute('width', 5); st.mark.setAttribute('height', geo.rowH - 4); st.mark.setAttribute('fill', '#e0302a'); st.mark.setAttribute('rx', 2);
+    svg.append(st.mark); show(cx, cy);
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* なし */ }
+  };
+  const end = (cx, cy, drop) => {
+    if (!st) return; clearTimeout(st.timer);
+    const was = st; st = null;
+    box.classList.remove('dragging');
+    if (!was.on) return;
+    was.ghost.remove(); was.mark.remove();
+    const g0 = svg.querySelector('.src'); if (g0) g0.classList.remove('src');
+    if (!drop) return;
+    st = was; const g = target(cx, cy); st = null;
+    const from = Object.keys(P.tables).find(k => P.tables[k].includes(was.u));
+    const sub = P.tables[g.t].filter(x => x.split('|')[1] === g.hd && x !== was.u); sub.splice(g.i, 0, was.u);
+    if (from) P.tables[from] = P.tables[from].filter(x => x !== was.u);
+    P.tables[g.t] = K_HANDS.flatMap(x => x === g.hd ? sub : P.tables[g.t].filter(y => y.split('|')[1] === x && y !== was.u));
+    done();
+  };
+  const unitAt = e => { const g = e.target.closest && e.target.closest('[data-u]'); return g ? g.getAttribute('data-u') : null; };
+  // マウス
+  svg.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const u = unitAt(e); if (!u) return;
+    e.preventDefault(); st = { u, x0: e.clientX, y0: e.clientY, on: false };
+    const mv = ev => { if (!st) return; if (!st.on && Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) > 4) start(ev.clientX, ev.clientY); if (st.on) show(ev.clientX, ev.clientY); };
+    const up = ev => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); end(ev.clientX, ev.clientY, true); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  });
+  // タッチ：長押し（0.4秒）でつかむ。すぐ動かしたときは画面のスクロール
+  svg.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { end(0, 0, false); return; }
+    const u = unitAt(e); if (!u) return;
+    const t0 = e.touches[0]; st = { u, x0: t0.clientX, y0: t0.clientY, cx: t0.clientX, cy: t0.clientY, on: false };
+    st.timer = setTimeout(() => { if (st && !st.on) start(st.cx, st.cy); }, 400);
+  }, { passive: true });
+  svg.addEventListener('touchmove', e => {
+    if (!st) return; const t = e.touches[0]; st.cx = t.clientX; st.cy = t.clientY;
+    if (st.on) { e.preventDefault(); show(t.clientX, t.clientY); }
+    else if (Math.hypot(t.clientX - st.x0, t.clientY - st.y0) > 8) { clearTimeout(st.timer); st = null; }
+  }, { passive: false });
+  svg.addEventListener('touchend', e => { if (!st) return; if (st.on) e.preventDefault(); end(st.cx, st.cy, true); });
+  svg.addEventListener('touchcancel', () => end(0, 0, false));
+  svg.addEventListener('contextmenu', e => { if (unitAt(e)) e.preventDefault(); });
+}
 function kitPlanView() {
   const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
   P.time = Object.assign({}, K_TIME0, P.time);
@@ -767,18 +946,23 @@ function kitPlanView() {
   const timeRow = h('div', { class: 'ktime' },
     tin('start', 'START'), tin('right', 'RIGHT START'),
     h('label', { class: 'kti' }, h('span', null, 'MIN / MATCH'), h('input', { type: 'text', inputmode: 'decimal', value: P.time.min, onchange: e => { const v = +e.target.value.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (v > 0 && v <= 30) { P.time.min = v; touch(); } else e.target.value = P.time.min; } })),
+    tin('final', 'FINAL START'),
     h('div', { class: 'sp' }),
     h('button', { class: 'pri', onclick: () => { busyOn(); setTimeout(() => { try { P.tables = kAutoPlan(keys.length, P.time).tables; } finally { busyOff(); } touch(); }, 60); } }, 'AUTO PLAN'));
   const nw = chk.filter(c => c.lv > 0).length;
   const check = h('div', { class: 'kcheck' + (chk.some(c => c.lv === 2) ? ' ng' : nw ? ' warn' : ' ok') },
     h('div', { class: 'kch' }, h('span', { class: 'ktl' }, 'CHECK'), h('span', null, nw ? (chk.some(c => c.lv === 2) ? '✕ ' : '⚠ ') + nw + '件' : '✓ OK')),
     chk.map(c => h('div', { class: 'kci l' + c.lv }, c.msg)));
+  const tt = h('div', { class: 'ktt' }), tl = kTimelineSVG(P, sc, { bad: new Set(chk.filter(c => c.lv > 0).flatMap(c => c.us || [])) });
+  tt.innerHTML = tl.svg; kitTTDrag(tt, tl.geo, P, sc, touch);
+  tt.addEventListener('scroll', () => { kitTTX = tt.scrollLeft; }); requestAnimationFrame(() => { tt.scrollLeft = kitTTX; });
   const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
     h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
     h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.final, i, -1) }, '▲'), h('button', { disabled: i === P.final.length - 1, onclick: () => mv(P.final, i, 1) }, '▼'))); }));
   const desks = h('div', { class: 'kchips big' }, [1, 2, 3, 4].map(n => h('button', { class: P.desks === n ? 'on' : '', onclick: () => { P.desks = n; touch(); } }, n)));
   return [
-    secH('TABLE PLAN', '予選のテーブル割り当て・時間（' + keys.length + '台）'), timeRow, check, h('div', { class: 'ktables' }, tbl),
+    secH('TABLE PLAN', '予選のテーブル割り当て・時間（' + keys.length + '台）'), timeRow, check, tt,
+    h('details', { class: 'kdet', open: kitOpen === 'list', ontoggle: e => { kitOpen = e.target.open ? 'list' : (kitOpen === 'list' ? '' : kitOpen); } }, h('summary', null, h('span', { class: 'ksT' }, 'LIST'), h('span', { class: 'ksS' }, '　一覧で直す')), h('div', { class: 'ktables' }, tbl)),
     secH('FINAL ORDER', '決勝の順番'), fin,
     secH('CHECK-IN DESKS', '受付の数'), desks,
   ];
@@ -787,7 +971,7 @@ function kitSplitView() {
   const dr = kitDraftGet(), list = kPlayers().map(e => e.p).sort((a, b) => (kKana(a) || a.name).localeCompare(kKana(b) || b.name, 'ja'));
   const cur = n => { const f = dr.split[n]; if (f === 0) return 0; if (f) return f; const a = kSplitAuto(n); return a.includes(' ') ? a.indexOf(' ') : 0; };
   const set = (n, v) => { dr.split[n] = v; dr.dirty = true; render(true); };
-  return h('details', { class: 'kdet', open: kitOpen === 'split', ontoggle: e => { kitOpen = e.target.open ? 'split' : ''; } }, h('summary', null, h('span', { class: 'ksT' }, 'NAME SPACING'), h('span', { class: 'ksS' }, '　姓と名の区切り')),
+  return h('details', { class: 'kdet', open: kitOpen === 'split', ontoggle: e => { kitOpen = e.target.open ? 'split' : (kitOpen === 'split' ? '' : kitOpen); } }, h('summary', null, h('span', { class: 'ksT' }, 'NAME SPACING'), h('span', { class: 'ksS' }, '　姓と名の区切り')),
     h('div', { class: 'kplan' }, list.map(p => { const c = cur(p.name), L = [...p.name].length; return h('div', { class: 'kr' },
       h('div', { class: 'kcn' }, c ? p.name.slice(0, c) + '　' + p.name.slice(c) : p.name, h('small', null, '　' + (kKana(p) || ''))),
       h('div', { class: 'kchips' }, h('button', { disabled: c <= 0, onclick: () => set(p.name, c - 1) }, '◀'), h('button', { disabled: c >= L - 1, onclick: () => set(p.name, c + 1) }, '▶'))); })));

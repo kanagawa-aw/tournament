@@ -501,3 +501,11 @@ a.tile:hover{border-color:#6b5a2e}
 .kplan .kcn small.kb{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:1px}
 .kcheck .kci.l0{color:var(--sub)}
 .kcheck .kci.l0::before{content:'・';color:var(--sub)}
+.ktt{background:#fff;border-radius:14px;padding:8px;margin-bottom:10px;overflow-x:auto}
+.ktt svg{display:block;width:100%;height:auto;min-width:900px;font-family:'Noto Sans JP',sans-serif}
+.ktt svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ktt [data-u]{cursor:grab}
+.ktt [data-u]:hover rect{filter:brightness(1.06)}
+.ktt.dragging [data-u]{cursor:grabbing}
+.ktt [data-u].src{opacity:.35}
+.kghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-130%);background:var(--gold);color:#111;font-weight:700;font-size:13px;padding:6px 12px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap}
