@@ -159,10 +159,10 @@ function snsCanvas(c) {
   const gold = (x0, y0, x1, y1) => { const l = g.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, '#f6e3a6'); l.addColorStop(.45, '#e3c06b'); l.addColorStop(1, '#a9812f'); return l; };
   // 背景
   g.fillStyle = INK; g.fillRect(0, 0, W, H);
-  const rg = g.createRadialGradient(W * .9, H * .05, 20, W * .9, H * .05, 1000); rg.addColorStop(0, 'rgba(227,192,107,.22)'); rg.addColorStop(1, 'rgba(13,14,17,0)');
+  const rg = g.createRadialGradient(W * .9, H * .05, 20, W * .9, H * .05, 1000); rg.addColorStop(0, 'rgba(227,192,107,.12)'); rg.addColorStop(1, 'rgba(13,14,17,0)');
   g.fillStyle = rg; g.fillRect(0, 0, W, H);
-  // 斜めの細い金ライン
-  g.save(); g.globalAlpha = .07; g.strokeStyle = GOLD; g.lineWidth = 2;
+  // 斜めの細いライン
+  g.save(); g.globalAlpha = .035; g.strokeStyle = '#fff'; g.lineWidth = 2;
   for (let i = -6; i < 14; i++) { g.beginPath(); g.moveTo(i * 110, H); g.lineTo(i * 110 + 700, 0); g.stroke(); }
   g.restore();
   // ヘッダー：ロゴ・大会名・日付
@@ -170,37 +170,31 @@ function snsCanvas(c) {
   g.textAlign = 'right'; g.fillStyle = GOLD; g.font = `400 34px ${B}`; g.fillText(sp('OFFICIAL RESULTS', 2), W - X, 96);
   g.fillStyle = '#8d8f95'; g.font = `400 30px ${B}`; g.fillText(sp(enDate(T.event.date), 1), W - X, 134);
   g.textAlign = 'left'; g.fillStyle = '#fff'; fitTextL(g, T.event.name || '', X, 214, W - X * 2, 40, '700', F);
-  // クラス名（大きく）
+  // クラス名（大きく）：A〜S は白い札に大きな英字＋階級、NOVICE・WOMEN は文字で
   g.textBaseline = 'alphabetic';
-  const mode = window.SNS_CLS || 'A', lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], bx = mode === 'B' && lt;
-  if (!bx) { g.fillStyle = GOLD; g.fillRect(X, 244, 64, 5); }
-  const two = (a1, a2, f1, f2, x0, maxW, z0) => { // a1 白・a2 金 を1行に（入りきらなければ縮小）
-    let z = z0; for (; z > 60; z -= 4) { g.font = `${f1(z)}`; const w1 = g.measureText(a1).width; g.font = `${f2(z)}`; if (w1 + (a2 ? 24 + g.measureText(a2).width : 0) <= maxW) break; }
-    g.font = f1(z); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(a1, x0, 380); const w1 = g.measureText(a1).width;
-    if (a2) { g.font = f2(z); g.fillStyle = gold(0, 380 - z, 0, 380); g.fillText(a2, x0 + w1 + 24, 380); }
-  };
-  if (mode === 'C') { // 元のクラス名（日本語）
-    const jp = String(c.group || shortTitle(c)).replace(/[（(].*$/, '').replace(/[\s　]+/g, ' ').trim(), m2 = jp.match(/^(\S+)\s+(.+)$/);
-    two(m2 ? m2[1] : jp, m2 ? m2[2] : '', z => `900 ${z * .72}px ${F}`, z => `900 ${z * .72}px ${F}`, X, W - X * 2, 150);
-  } else if (mode === 'B' && lt) { // 大きな英字の札＋階級
+  const lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], WHITE = '#f4f4f2', SUB = '#c9cbd0';
+  if (lt) {
     const sq = 140, y0 = 394 - sq;
-    g.fillStyle = gold(X, y0, X + sq, y0 + sq); roundRect(g, X, y0, sq, sq, 16); g.fill();
+    g.fillStyle = WHITE; roundRect(g, X, y0, sq, sq, 16); g.fill();
     g.fillStyle = INK; g.textAlign = 'center'; g.font = `400 34px ${B}`; g.fillText(sp('CLASS', 2), X + sq / 2, y0 + 40);
     g.font = `400 112px ${B}`; g.fillText(lt, X + sq / 2, y0 + sq - 12);
-    if (cl.wt) { g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `400 158px ${B}`; g.fillText(cl.wt, X + sq + 28, 394); }
+    if (cl.wt) { g.textAlign = 'left'; g.fillStyle = WHITE; let z = 158; do { g.font = `400 ${z}px ${B}`; z -= 4; } while (g.measureText(cl.wt).width > W - X * 2 - sq - 28 && z > 60); g.fillText(cl.wt, X + sq + 28, 394); }
   } else {
-    const nm = mode === 'A' && lt ? lt + ' CLASS' : cl.name;
-    two(nm, cl.wt, z => `400 ${z}px ${B}`, z => `400 ${z}px ${B}`, X - 4, W - X * 2, 150);
+    let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(cl.name).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
+    g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(cl.name, X - 4, 394);
+    if (cl.wt) { const w1 = g.measureText(cl.name).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
   }
+  // 右手・左手（濃いグレーの札に白文字、左端だけ金の線）
   if (cl.hand) {
-    g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 64;
-    const hy = bx ? 414 : 404;
-    g.fillStyle = gold(X, hy, X + tw2, hy + 84); roundRect(g, X, hy, tw2, 84, 14); g.fill();
-    g.fillStyle = INK; g.textAlign = 'left'; g.fillText(t, X + 32, hy + 66);
+    g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 76, hy = 414;
+    g.fillStyle = '#23262c'; roundRect(g, X, hy, tw2, 84, 14); g.fill();
+    g.strokeStyle = '#3a3e46'; g.lineWidth = 2; roundRect(g, X, hy, tw2, 84, 14); g.stroke();
+    g.fillStyle = GOLD; g.fillRect(X + 18, hy + 18, 6, 48);
+    g.fillStyle = WHITE; g.textAlign = 'left'; g.fillText(t, X + 44, hy + 66);
   }
   // CHAMPION パネル（金・角を斜めにカット）
   const py = 530, ph = 396, cut = 70;
-  g.save(); g.shadowColor = 'rgba(227,192,107,.35)'; g.shadowBlur = 60;
+  g.save(); g.shadowColor = 'rgba(227,192,107,.18)'; g.shadowBlur = 40;
   g.beginPath(); g.moveTo(X, py); g.lineTo(W - X - cut, py); g.lineTo(W - X, py + cut); g.lineTo(W - X, py + ph); g.lineTo(X + cut, py + ph); g.lineTo(X, py + ph - cut); g.closePath();
   g.fillStyle = gold(X, py, W - X, py + ph); g.fill(); g.restore();
   // 王冠
@@ -229,9 +223,9 @@ function snsCanvas(c) {
     const tt = team(nm); if (tt) { g.fillStyle = '#8d8f95'; fitTextL(g, tt, x + 30, cy0 + 236, cw - 60, 26, '500', F); }
   });
   // フッター
-  g.fillStyle = GOLD; g.fillRect(X, H - 96, W - X * 2, 2);
+  g.fillStyle = '#2c2f36'; g.fillRect(X, H - 96, W - X * 2, 2);
   g.textAlign = 'left'; g.fillStyle = '#8d8f95'; g.font = `400 26px ${B}`; g.fillText(sp('KANAGAWA ARMWRESTLING ASSOCIATION', 2), X, H - 52);
-  g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText(sp('AW TOURNAMENT MANAGER', 2), W - X, H - 52);
+  g.textAlign = 'right'; g.fillText(sp('AW TOURNAMENT MANAGER', 2), W - X, H - 52);
   return cv;
 }
 function roundRect(g, x, y, w, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
