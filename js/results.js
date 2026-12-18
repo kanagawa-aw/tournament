@@ -170,24 +170,13 @@ function snsCanvas(c) {
   g.textAlign = 'right'; g.fillStyle = GOLD; g.font = `400 34px ${B}`; g.fillText(sp('OFFICIAL RESULTS', 2), W - X, 96);
   g.fillStyle = '#8d8f95'; g.font = `400 30px ${B}`; g.fillText(sp(enDate(T.event.date), 1), W - X, 134);
   g.textAlign = 'left'; g.fillStyle = '#fff'; fitTextL(g, T.event.name || '', X, 214, W - X * 2, 40, '700', F);
-  // クラス名（大きく）：A〜S は白い札に大きな英字＋階級、NOVICE・WOMEN は文字で
+  // クラス名（大きく）：C CLASS -75KG / NOVICE -70KG / WOMEN（同じ並び・同じ大きさ）
   g.textBaseline = 'alphabetic';
   const lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], WHITE = '#f4f4f2', SUB = '#c9cbd0';
-  const mode = window.SNS_CLS || 'X1';
-  if (lt && mode === 'X2') { // 大きな英字＋左上に小さく CLASS（札なし）
-    g.textAlign = 'left'; g.fillStyle = SUB; g.font = `400 34px ${B}`; g.fillText(sp('CLASS', 2), X, 262);
-    g.fillStyle = WHITE; g.font = `400 170px ${B}`; g.fillText(lt, X - 4, 394); const w1 = g.measureText(lt).width;
-    if (cl.wt) { g.fillStyle = '#3a3e46'; g.fillRect(X + w1 + 22, 276, 4, 112); g.fillStyle = SUB; g.font = `400 150px ${B}`; g.fillText(cl.wt, X + w1 + 50, 394); }
-  } else if (lt) { // NOVICE と同じ文字の並び：C CLASS -75KG
-    const nm = lt + ' CLASS';
-    let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
-    g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(nm, X - 4, 394);
-    if (cl.wt) { const w1 = g.measureText(nm).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
-  } else {
-    let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(cl.name).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
-    g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(cl.name, X - 4, 394);
-    if (cl.wt) { const w1 = g.measureText(cl.name).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
-  }
+  const nm = lt ? lt + ' CLASS' : cl.name;
+  let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
+  g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(nm, X - 4, 394);
+  if (cl.wt) { const w1 = g.measureText(nm).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
   // 右手・左手（濃いグレーの札に白文字、左端だけ金の線）
   if (cl.hand) {
     g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 76, hy = 414;
