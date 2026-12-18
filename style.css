@@ -398,6 +398,7 @@ label.fbtn.bigb{position:relative;display:block}
 .url{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .url:first-child{border-top:0}
 .url>div{flex:1;min-width:0}.url b{display:block}.url code{font-size:12px;color:var(--sub);word-break:break-all}
+.url a.ulink{text-decoration:none}.url a.ulink code{color:var(--gold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#b8963e66}.url a.ulink:hover code{text-decoration-color:var(--gold)}
 .qrbig{background:#fff;border-radius:10px;padding:10px;max-width:280px;margin:0 auto 10px}.qrbig svg{display:block;width:100%;height:auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px}
 a.tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:var(--ink)}

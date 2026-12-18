@@ -675,7 +675,7 @@ function tabPublish() {
       opt('listed', 'LISTED', '大会名だけ見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, '開いても表は見られない')]),
       opt('live', 'LIVE', '表と結果も見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
     secH('LINKS', 'URL・QRコード'),
-    h('div', { class: 'box urls' }, urls.map(([l, u]) => h('div', { class: 'url' }, h('div', null, h('b', null, l), h('code', null, u.replace(/^https?:\/\//, ''))),
+    h('div', { class: 'box urls' }, urls.map(([l, u]) => h('div', { class: 'url' }, h('div', null, h('b', null, l), h('a', { class: 'ulink', href: u, target: '_blank', rel: 'noopener' }, h('code', null, u.replace(/^https?:\/\//, '')))),
       h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr(l, u) }, 'QR')))),
   ];
 }
