@@ -509,3 +509,6 @@ a.tile:hover{border-color:#6b5a2e}
 .ktt.dragging [data-u]{cursor:grabbing}
 .ktt [data-u].src{opacity:.35}
 .kghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-130%);background:var(--gold);color:#111;font-weight:700;font-size:13px;padding:6px 12px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.45);white-space:nowrap}
+.ktip{position:fixed;z-index:9998;max-width:min(420px,92vw);background:#fffbe8;color:#222;border:1px solid #e0b93a;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.4);pointer-events:none}
+.ktip b{display:block;margin-bottom:2px}
+.ktip div{padding-left:0}

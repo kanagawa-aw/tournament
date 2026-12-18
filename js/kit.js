@@ -684,20 +684,46 @@ function kTimelineSVG(P, sc, opt) {
   let y = yB + 40;
   // 決勝・表彰
   if (opt.finals !== false) {
-    const ft = kFinalTimes(P), fx0 = L, fw = 520, fpx = fw / Math.max(30, ft.ae - ft.fs), FX = m => fx0 + (m - ft.fs) * fpx;
+    const ft = kFinalTimes(P), fx0 = L, fw = 400, fpx = fw / Math.max(30, ft.ae - ft.fs), FX = m => fx0 + (m - ft.fs) * fpx;
     T(L - 30, y, '決勝・表彰', 13, { b: 1 }); y += 34;
     Ln(fx0, y, fx0 + fw + 6, y, '#000', 1);
     for (let m = ft.fs; m <= ft.ae; m += 10) { const hr = m % 30 === 0; Ln(FX(m), y - (hr ? 5 : 3), FX(m), y, '#000', 0.8); if (hr || m === ft.ae) T(FX(m), y - 8, kM2t(m), 9, { a: 'middle' }); }
     Rr(FX(ft.fs), y + 10, FX(ft.fe) - FX(ft.fs), 46, '#f8cbad', '#333', 0.7); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 31, '決勝', 12, { a: 'middle', b: 1 }); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 46, kM2t(ft.fs) + '–' + kM2t(ft.fe), 8.5, { a: 'middle' });
     Rr(FX(ft.fe), y + 10, FX(ft.ae) - FX(ft.fe), 46, '#ffd966', '#333', 0.7); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 31, '表彰', 12, { a: 'middle', b: 1 }); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 46, kM2t(ft.fe) + '–' + kM2t(ft.ae), 8.5, { a: 'middle' });
-    // 決勝の進行順
-    const ox = fx0 + fw + 40; let oy = y - 14;
-    T(ox, oy, '決勝の進行順', 10.5, { b: 1 }); oy += 18;
-    const nm = k => { const g = kGroup(kDivByKey(k).group); return (g.cls.length <= 2 ? g.cls + 'クラス' : g.cls) + (g.wt === 'OPEN' ? '' : ' ' + g.text.replace(/^\S+\s*/, '')); };
-    let lastHd = null, line = '';
-    const flush = () => { if (!line) return; const words = line.split(' → '); let cur = ''; words.forEach(wd => { const nx = cur ? cur + ' → ' + wd : wd; if (kTW(nx, 9) > R - 150 - ox) { T(ox, oy, cur, 9); oy += 14; cur = '　　' + wd; } else cur = nx; }); if (cur) { T(ox, oy, cur, 9); oy += 16; } line = ''; };
-    P.final.forEach(k => { const hd = k.split('|')[1]; if (hd !== lastHd) { flush(); line = hd + '：' + nm(k); lastHd = hd; } else line += ' → ' + nm(k); });
-    flush();
+    // 決勝の進行順（色付きの短いクラス名を順に並べる）
+    const ox = fx0 + fw + 44, ow = R - 160 - ox, style = opt.finStyle || 'chips';
+    const chip = k => { const g = kGroup(kDivByKey(k).group); return { c: kTTColor(g.cls), a: g.cls, b: g.wt === 'OPEN' ? '' : g.wt.replace('KG', '') }; };
+    const rows = K_HANDS.map(hd => ({ hd, ks: P.final.filter(k => k.split('|')[1] === hd) })).filter(r => r.ks.length);
+    const same = rows.length === 2 && rows[0].ks.map(k => k.split('|')[0]).join() === rows[1].ks.map(k => k.split('|')[0]).join();
+    const drawChip = (x, yy, w, hh, k, no) => {
+      const c = chip(k), fs = Math.min(9.5, (w - 6) / Math.max(2.2, kTW(c.a, 1) * 1.12));
+      Rr(x, yy, w, hh, c.c, '#555', 0.6);
+      if (no != null) T(x + 3, yy + 8, String(no), 6.5, { fill: '#555' });
+      T(x + w / 2, yy + hh / 2 + (c.b ? -1 : 3.5), c.a, fs, { a: 'middle', b: 1 });
+      if (c.b) T(x + w / 2, yy + hh / 2 + 10, c.b, Math.min(8.5, fs), { a: 'middle' });
+    };
+    let oy = y - 14;
+    T(ox, oy, '決勝の進行順', 10.5, { b: 1 }); oy += 12;
+    if (style === 'grid') {
+      const n = Math.max(...rows.map(r => r.ks.length)), lw = 48, cw = (ow - lw) / n, ch = 32;
+      for (let i = 0; i < n; i++) T(ox + lw + cw * i + cw / 2, oy + 9, String(i + 1), 8.5, { a: 'middle', b: 1, fill: '#555' });
+      oy += 14;
+      rows.forEach(r => { Rr(ox, oy, lw, ch, '#f2f2f2', '#555', 0.6); T(ox + lw / 2, oy + ch / 2 + 4, r.hd === 'レフト' ? 'LEFT' : 'RIGHT', 10, { a: 'middle', b: 1 }); r.ks.forEach((k, i) => drawChip(ox + lw + cw * i, oy, cw, ch, k)); oy += ch; });
+      oy += 8;
+    } else if (style === 'same' && same) {
+      const ks = rows[0].ks, n = ks.length, gap = 9, cw = (ow - gap * (n - 1)) / n, ch = 34;
+      ks.forEach((k, i) => { const x = ox + i * (cw + gap); drawChip(x, oy + 4, cw, ch, k, i + 1); if (i) T(x - gap / 2, oy + 4 + ch / 2 + 3.5, '›', 11, { a: 'middle', b: 1, fill: '#777' }); });
+      oy += ch + 22;
+      T(ox, oy, 'レフト全クラス（1→' + n + '）のあと、ライト全クラス（1→' + n + '）', 9.5, { b: 1 }); oy += 10;
+    } else {
+      const lw = 46, gap = 9;
+      rows.forEach(r => {
+        const n = r.ks.length, cw = (ow - lw - gap * (n - 1)) / n, ch = 30;
+        T(ox, oy + ch / 2 + 8, r.hd === 'レフト' ? 'LEFT' : 'RIGHT', 11, { b: 1 });
+        r.ks.forEach((k, i) => { const x = ox + lw + i * (cw + gap); drawChip(x, oy + 4, cw, ch, k); if (i) T(x - gap / 2, oy + 4 + ch / 2 + 3.5, '›', 11, { a: 'middle', b: 1, fill: '#777' }); });
+        oy += ch + 8;
+      });
+    }
     y = Math.max(y + 70, oy) + 10;
   }
   return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Math.ceil(y) + '" width="' + W + '" height="' + Math.ceil(y) + '"><rect x="0" y="0" width="' + W + '" height="' + Math.ceil(y) + '" fill="#fff"/>' + out.join('') + '</svg>', w: W, h: y, geo: { L, px, t0, gy, rowH, keys } };
@@ -922,6 +948,33 @@ function kitTTDrag(box, geo, P, sc, done) {
   svg.addEventListener('touchcancel', () => end(0, 0, false));
   svg.addEventListener('contextmenu', e => { if (unitAt(e)) e.preventDefault(); });
 }
+// 赤枠のクラスの注意を吹き出しで（PCはカーソルを合わせる、スマホはタップ）
+function kitTTTips(box, chk) {
+  const svg = box.querySelector('svg'); if (!svg) return;
+  const msgs = u => chk.filter(c => c.lv > 0 && (c.us || []).includes(u)).map(c => c.msg);
+  let tip = null;
+  const hide = () => { if (tip) tip.remove(); tip = null; };
+  const show = (u, cx, cy) => {
+    hide(); const m = msgs(u); if (!m.length) return;
+    tip = h('div', { class: 'ktip' }, h('b', null, kUnitLabel(u)), m.map(x => h('div', null, '⚠ ' + x)));
+    document.body.append(tip);
+    const w = tip.offsetWidth, hh = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px';
+    tip.style.top = (cy - hh - 14 < 8 ? cy + 18 : cy - hh - 14) + 'px';
+  };
+  const uOf = e => { const g = e.target.closest && e.target.closest('[data-u]'); return g ? g.getAttribute('data-u') : null; };
+  svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || box.classList.contains('dragging')) return; const u = uOf(e); if (u && msgs(u).length) show(u, e.clientX, e.clientY); else hide(); });
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
+  svg.addEventListener('pointerdown', () => hide());
+  let t0 = null;
+  svg.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; hide(); }, { passive: true });
+  svg.addEventListener('touchend', e => {
+    if (!t0 || box.classList.contains('dragging')) return; const t = e.changedTouches[0];
+    if (Date.now() - t0.at < 350 && Math.hypot(t.clientX - t0.x, t.clientY - t0.y) < 8) { const u = uOf(e); if (u) show(u, t.clientX, t.clientY); }
+    t0 = null;
+  });
+  window.addEventListener('scroll', hide, { passive: true, once: true });
+}
 function kitPlanView() {
   const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
   P.time = Object.assign({}, K_TIME0, P.time);
@@ -954,7 +1007,7 @@ function kitPlanView() {
     h('div', { class: 'kch' }, h('span', { class: 'ktl' }, 'CHECK'), h('span', null, nw ? (chk.some(c => c.lv === 2) ? '✕ ' : '⚠ ') + nw + '件' : '✓ OK')),
     chk.map(c => h('div', { class: 'kci l' + c.lv }, c.msg)));
   const tt = h('div', { class: 'ktt' }), tl = kTimelineSVG(P, sc, { bad: new Set(chk.filter(c => c.lv > 0).flatMap(c => c.us || [])) });
-  tt.innerHTML = tl.svg; kitTTDrag(tt, tl.geo, P, sc, touch);
+  tt.innerHTML = tl.svg; kitTTDrag(tt, tl.geo, P, sc, touch); kitTTTips(tt, chk);
   tt.addEventListener('scroll', () => { kitTTX = tt.scrollLeft; }); requestAnimationFrame(() => { tt.scrollLeft = kitTTX; });
   const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
     h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
