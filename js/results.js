@@ -239,8 +239,11 @@ function bar() {
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' ? sel : null,
     VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const c of list()) { download(snsCanvas(c), shortTitle(c)); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
-    h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' ? '用紙：A4縦' : '1080×1350（インスタの縦長）')];
+    h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
+    h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
 }
+// 運営画面から別タブで開いたときはタブを閉じる。閉じられないとき（直接開いたなど）は前の画面へ
+function closePage() { window.close(); setTimeout(() => { if (history.length > 1) history.back(); else location.href = siteBase() + 'admin.html' + (TID ? '?t=' + TID : ''); }, 300); }
 const list = () => T.classes.filter(c => !ONLY || c.id === ONLY);
 function draw() {
   $('#bar').replaceChildren(...bar().filter(Boolean));
