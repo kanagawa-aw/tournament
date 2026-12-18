@@ -5,7 +5,8 @@ function isAdm() { return ROLE === 'admin' && !STAFF; }
 // ===== 運営・管理画面 =====
 let me = Object.assign({ n: 1 }, JSON.parse(lsGet('adminMe', '{}') || '{}'), { name: '' }); // 名前の入力はなし（記録は「運営」「管理」）
 let PASS = lsGet('pass', ''), ROLE = null;
-let tab = 'input', filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
+const firstTab = () => STAFF ? 'input' : 'setup'; // 運営画面は SETUP、スタッフ画面は MATCHES から
+let tab = firstTab(), filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
 // 再読み込み（⌘＋option＋R など）しても、開いていたタブ・クラスに戻す。このタブの中だけ覚える（閉じたら消える）
 // 戻すのは再読み込みのときだけ（ログイン画面などから開いたときは最初の画面）
 let viewSaved = null; try { viewSaved = isReload ? JSON.parse(sessionStorage.getItem('awView') || 'null') : null; } catch (e) { }
@@ -267,7 +268,7 @@ function render(force) {
     bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）
