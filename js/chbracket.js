@@ -32,7 +32,8 @@ function bkCard(c, m, x, y, opt) {
     if (r.status === 'skip') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, i === 0 ? '2戦目なし' : ''), h('span', { class: 'bk-s' }));
     if (p.k === 'n') {
       const isW = r.status === 'done' && p.name === r.winner, isB = r.status === 'bye', isL = r.status === 'done' && p.name !== r.winner;
-      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : ''), 'data-n': p.name, },
+      const mk = opt && opt.mark && opt.mark[p.name]; // 組み合わせ変更：クラス移動(mv)・位置が変わった(pos)
+      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : '') + (mk ? ' mk-' + mk : ''), 'data-n': p.name, },
         h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' }, kanaOf(c, p.name)), h('span', { class: 'bk-s' }, isW ? 'W' : isL ? 'L' : ''));
     }
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));

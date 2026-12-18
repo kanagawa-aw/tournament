@@ -266,6 +266,19 @@ function deTap(d, m) {
   });
 }
 // 確定済みクラスの表（変更中はためている内容で表示）
+// 変更前と比べて、クラス移動してきた選手(mv)・同じクラス内で位置が変わった選手(pos)
+function deMarks(dd) {
+  const o = SETUP.divisions.find(x => x.id === dd.id), mk = {};
+  if (!DE || !o || !o.bracket || !dd.bracket) return mk;
+  const at = d => { const r = {}; d.bracket.matches.forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') r[s[1]] = m.id + ':' + i; })); return r; };
+  const A = at(o), B = at(dd);
+  Object.keys(B).forEach(n => { if (!(n in A)) mk[n] = 'mv'; else if (A[n] !== B[n]) mk[n] = 'pos'; });
+  return mk;
+}
+function deLegend(mk) {
+  const v = Object.values(mk); if (!v.length) return null;
+  return h('div', { class: 'de-leg' }, v.includes('mv') ? h('span', { class: 'mv' }, 'クラス移動') : null, v.includes('pos') ? h('span', { class: 'pos' }, '位置が変わった') : null);
+}
 function deView(d0) {
   const d = deDiv(d0.id) || d0;
   const cOf = dd => { const cc = splitBlocks(Object.assign({}, dd.bracket, { id: dd.id, title: deTitle(dd) + '（' + dd.bracket.N + '名）', group: dd.group, hand: dd.hand })); RS[dd.id] = resolve(cc, S || normState({})); return cc; };
@@ -279,12 +292,14 @@ function deView(d0) {
     h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: deUpdate }, 'UPDATE'), h('button', { class: 'en', onclick: deDiscard }, 'CANCEL'))));
   warn.forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
   if (deSwap) out.push(h('p', { class: 'muted' }, 'SWAP：' + deSwap.name + ' と入れ替える枠をタップ'));
-  out.push(classView(c, { onclick: (cc, m) => deTap(d, m), preview: true, tapAll: true }));
+  const mk0 = deMarks(d); out.push(deLegend(mk0));
+  out.push(classView(c, { onclick: (cc, m) => deTap(d, m), preview: true, tapAll: true, mark: mk0 }));
   // MOVE CLASS などで一緒に変わるクラスの、変更後の表も下に並べる
   others.forEach(id => { const od = deDiv(id); if (!od || !od.bracket) return; const oc = cOf(od);
     out.push(h('div', { id: 'de-cls-' + id, class: 'row', style: 'margin-top:28px;scroll-margin-top:180px' }, h('b', null, oc.title), h('span', { class: 'badge warn' }, '変更後')));
     deWarn(od).forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
-    out.push(classView(oc, { onclick: (cc, m) => deTap(od, m), preview: true, tapAll: true })); });
+    const mk = deMarks(od); out.push(deLegend(mk));
+    out.push(classView(oc, { onclick: (cc, m) => deTap(od, m), preview: true, tapAll: true, mark: mk })); });
   out.push(h('div', { class: 'row', style: 'margin-top:16px' },
     h('a', { class: 'btn en', href: 'results.html?t=' + TID + '&view=sheets&c=' + d.id, target: '_blank', rel: 'noopener', onclick: () => { if (d.reprint && !DE) setTimeout(() => deClearReprint(d.id), 500); } }, 'PRINT'),
     u && !DE ? h('button', { class: 'en', onclick: deUndo }, 'UNDO') : null));

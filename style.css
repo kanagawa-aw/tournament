@@ -572,3 +572,9 @@ details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .vis.two{grid-template-columns:repeat(2,1fr)}.vis.two+.box.urls{margin-top:8px}
 @media (max-width:600px){.vis.two{grid-template-columns:1fr 1fr}.vis.two .vo{display:block}}
 @media (max-width:600px){.vis.two .vo.on .vh::before{float:right;margin:0}}
+/* 組み合わせ変更：クラス移動(mv)・位置が変わった(pos) */
+.bk-r.mk-mv{background:rgba(64,170,255,.20);box-shadow:inset 3px 0 #40aaff}.bk-r.mk-mv .bk-n{color:#8fd0ff}
+.bk-r.mk-pos{background:rgba(232,110,190,.20);box-shadow:inset 3px 0 #e86ebe}.bk-r.mk-pos .bk-n{color:#ffaee0}
+.de-leg{display:flex;gap:14px;margin:8px 0 4px;font-size:12px;color:var(--muted,#aaa)}
+.de-leg span{display:inline-flex;align-items:center;gap:6px}.de-leg span::before{content:'';width:12px;height:12px;border-radius:2px}
+.de-leg .mv::before{background:rgba(64,170,255,.35);box-shadow:inset 3px 0 #40aaff}.de-leg .pos::before{background:rgba(232,110,190,.35);box-shadow:inset 3px 0 #e86ebe}
