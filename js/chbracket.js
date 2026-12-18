@@ -137,18 +137,20 @@ function classView(c, opt) {
   let pages = null, pg = 0;
   // 試合進行（運営・スタッフ）：ブロックのないクラスも、予選と決勝をページで分ける（決勝は決勝のSTARTで始める）
   const split = !multi && !c.mCols && !!(c.fCols || []).length && !!opt.unitCtl;
+  // NOVICE（A・Bブロック）の試合進行：BLOCK A／BLOCK B／A・Bブロック決定戦／決勝 の4ページ
+  const four = multi && !!c.mCols && !!(c.fCols || []).length && !!opt.unitCtl;
   if (multi || split) {
-    pages = split ? ['予選', '決勝'] : bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(c.mCols || c.fCols ? ['決勝ラウンド'] : []);
-    const pagesEn = split ? ['QUALIFYING', 'FINAL'] : pages.map((nm, i) => i < bs.length ? 'BLOCK ' + ('AB'[i] || (i + 1)) : 'FINALS');
+    pages = split ? ['予選', '決勝'] : bs.map((b, k) => b.name || ('AB'[k] || (k + 1)) + 'ブロック').concat(four ? ['A・Bブロック決定戦', '決勝'] : c.mCols || c.fCols ? ['決勝ラウンド'] : []);
+    const pagesEn = split ? ['QUALIFYING', 'FINAL'] : pages.map((nm, i) => i < bs.length ? 'BLOCK ' + ('AB'[i] || (i + 1)) : four ? (i === bs.length ? 'PLAYOFF' : 'FINAL') : 'FINALS');
     const fIds = bkFinalIds(c);
-    const pageOf = split ? (id => fIds.includes(id) ? 1 : 0) : (id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : pages.length - 1; });
+    const pageOf = split ? (id => fIds.includes(id) ? 1 : 0) : (id => { const i = bs.findIndex((b, k) => id.startsWith('AB'[k] + '-')); return i >= 0 ? i : four && !fIds.includes(id) ? pages.length - 2 : pages.length - 1; });
     const livePgs = actives.map(pageOf);
     pg = Math.min(bkPage[c.id] || 0, pages.length - 1);
     active = actives.find(id => pageOf(id) === pg) || '';
     out.push(h('div', { class: 'bk-pages' }, pages.map((nm, i) => h('button', { class: (i === pg ? 'act' : '') + (livePgs.includes(i) ? ' live' : ''), onclick: () => { bkPage[c.id] = i; (typeof render === 'function' ? render : renderView)(true); document.querySelectorAll('.bk-wrap').forEach(w => { w.scrollLeft = 0; }); } }, livePgs.includes(i) ? h('span', { class: 'dot' }) : null, h('span', { class: 'pl' }, h('span', { class: 'en' }, pagesEn[i]), h('small', null, nm))))));
   }
   if (opt.unitCtl) { // 運営画面：このページの単位の「開始する」「中止する」
-    const us = split ? [pg ? 'F' : 'main'] : multi ? (pg < bs.length ? ['AB'[pg]] : unitsOf(c).filter(u => u === 'M' || u === 'F')) : unitsOf(c);
+    const us = split ? [pg ? 'F' : 'main'] : four ? [['A', 'B', 'M', 'F'][pg]] : multi ? (pg < bs.length ? ['AB'[pg]] : unitsOf(c).filter(u => u === 'M' || u === 'F')) : unitsOf(c);
     out.push(...us.map(u => opt.unitCtl(c, u)).filter(Boolean));
   }
   bs.forEach((b, bi) => {
@@ -164,7 +166,10 @@ function classView(c, opt) {
     c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
     secs.push(h('div', { class: 'bk-t' }, ej('FINAL', '決勝')), bkSection(c, cols, lb, opt));
   }
-  if ((c.mCols || multi && c.fCols) && (!multi || pg === pages.length - 1)) {
+  if (four && pg >= bs.length) {
+    if (pg === bs.length) secs.push(h('div', { class: 'bk-t' }, ej('A / B PLAYOFF', 'A・Bブロック決定戦')), bkSection(c, [['M1', 'M2'], ['M3']], ['本戦決勝／敗者復活準決勝', '敗者復活決勝'], opt));
+    else { const cols = [], lb = []; c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); }); secs.push(h('div', { class: 'bk-t' }, ej('FINAL', '決勝')), bkSection(c, cols, lb, opt)); }
+  } else if ((c.mCols || multi && c.fCols) && (!multi || pg === pages.length - 1)) {
     const cols = c.mCols ? [['M1', 'M2'], ['M3']] : [], lb = c.mCols ? ['本戦決勝／敗者復活準決勝', '敗者復活決勝'] : [];
     if (c.fCols) c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { cols.push([id]); lb.push(i ? '決勝 2戦目' : '決勝'); });
     secs.push(h('div', { class: 'bk-t' }, ej('FINAL ROUND', '決勝ラウンド（A・Bブロック合同）')), bkSection(c, cols, lb, opt));
