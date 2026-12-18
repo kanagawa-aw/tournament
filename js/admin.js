@@ -3,7 +3,7 @@
 const STAFF = !!window.STAFF_ONLY;
 function isAdm() { return ROLE === 'admin' && !STAFF; }
 // ===== 運営・管理画面 =====
-let me = Object.assign({ n: 1, name: '' }, JSON.parse(lsGet('adminMe', '{}') || '{}'));
+let me = Object.assign({ n: 1 }, JSON.parse(lsGet('adminMe', '{}') || '{}'), { name: '' }); // 名前の入力はなし（記録は「運営」「管理」）
 let PASS = lsGet('pass', ''), ROLE = null;
 let tab = 'input', filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
 // 再読み込み（⌘＋option＋R など）しても、開いていたタブ・クラスに戻す。このタブの中だけ覚える（閉じたら消える）
@@ -94,10 +94,9 @@ const tableNos = () => Array.from({ length: TABLES }, (_, i) => i + 1);
 function viewLogin() {
   const sy = $('#sync'); if (sy) sy.textContent = '';
   const pin = h('input', { type: 'password', placeholder: 'パスワード', autocomplete: 'current-password' });
-  const nm = h('input', { type: 'text', placeholder: 'お名前（任意）', value: me.name });
   const err = h('div', { class: 'err' });
   const go = async () => {
-    me.name = STAFF ? '' : nm.value.trim(); saveMe(); err.textContent = '確認中…';
+    me.name = ''; saveMe(); err.textContent = '確認中…';
     try {
       const j = await withBusy(() => API.post('checkPass', { pass: pin.value }));
       if (!j.role) { err.textContent = 'パスワードが違います'; return; }
@@ -106,9 +105,8 @@ function viewLogin() {
     } catch (e) { err.textContent = e.message; }
   };
   pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  return h('div', { class: 'box' }, h('h2', null, 'LOGIN'), h('div', { class: 'row' }, pin), STAFF ? null : h('div', { class: 'row' }, nm),
-    h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: go }, 'LOGIN')), err,
-    h('p', { class: 'muted' }, STAFF ? '運営パスワードを入れてください。この画面では、試合の結果の入力だけができます。' : '運営パスワード：結果の入力ができます。管理パスワード：大会の作成・選手登録・トーナメント作成もできます。'));
+  return h('div', { class: 'box' }, h('h2', null, 'LOGIN'), h('div', { class: 'row' }, pin),
+    h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: go }, 'LOGIN')), err);
 }
 
 // ---------- 共通：試合の操作 ----------
@@ -261,7 +259,7 @@ function render(force) {
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'PREPARE　準備'), h('div', { class: 'gb' }, ADMIN_TABS.map((t, i) => tb(t, i + 1)))), h('div', { class: 'sep' }),
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))))
     : h('div', { class: 'tabs grouped one' }, back, h('div', { class: 'sep' }), h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, tabs.map(t => tb(t, 0)))));
-  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
+  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営'))),
     bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
