@@ -74,7 +74,8 @@ function modal(build) {
     const close = async v => {
       if ((v === null || v === false) && snap !== null && formSnap(ov) !== snap) {
         if (asking) return; asking = true;
-        const ok = await askOk('入力内容が消えます', h('p', null, '入力した内容は保存されません。閉じますか？'), 'CLOSE');
+        const ok = await modal(c => [h('h3', null, '入力内容が消えます'), h('p', null, '入力した内容は保存されません。閉じますか？'), h('div', { class: 'row', style: 'margin-top:12px' },
+          h('button', { class: 'pri', onclick: () => c(true) }, 'OK'), h('button', { onclick: () => c(false) }, 'KEEP EDITING'))]);
         asking = false; if (!ok) return;
       }
       done(v);
