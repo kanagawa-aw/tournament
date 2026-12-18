@@ -104,10 +104,29 @@ function deNoAdd(divId) {
   return 'このクラスは試合が始まっているので、選手を追加できません';
 }
 function deTeams(name) {
-  const t = (DE ? DE.ed : SETUP).meta.teams || DE_TEAMS_1220, out = [];
+  const ed = DE ? DE.ed : SETUP;
+  const p = ed.players.find(x => x.name === name);
+  if (p && teamList(p.team).length) return teamList(p.team); // エントリーの所属チーム（複数可）を使う
+  const t = deTeamSrc(ed) || {}, out = [];
   for (const k in t) if (t[k].includes(name)) out.push(k);
-  const p = (DE ? DE.ed : SETUP).players.find(x => x.name === name); if (p && p.team && p.team !== '無所属' && !out.includes(p.team)) out.push(p.team);
   return out;
+}
+// チーム一覧（取り込んだもの。12/20 MUSCLE GATE は12/12にいただいた一覧）
+function deTeamSrc(ed) { return (ed.meta && ed.meta.teams) || ((ed.meta && ed.meta.date) === '2026.12.20' ? DE_TEAMS_1220 : null); }
+// 所属チームが空の選手に、チーム一覧から入れる（複数は「・」でつなぐ）。入れた人数を返す
+function deFillTeams(ed) {
+  const t = deTeamSrc(ed); if (!t) return 0; let n = 0;
+  ed.players.forEach(p => { if (teamList(p.team).length) return; const ks = Object.keys(t).filter(k => t[k].includes(p.name)); if (ks.length) { p.team = ks.join('・'); n++; } });
+  return n;
+}
+// 運営画面で大会を開いたとき、チームが空の選手がいれば一度だけ入れて保存する
+let deTeamsDone = '';
+async function deAutoTeams() {
+  if (deTeamsDone === TID || !SETUP || ROLE !== 'admin') return; deTeamsDone = TID;
+  if (!deFillTeams(clone(SETUP))) return;
+  try { await loadSetup(); } catch (e) { return; } // 最新の設定に入れる
+  if (!deFillTeams(clone(SETUP))) return;
+  let n = 0; await saveSetup(ed => { n = deFillTeams(ed); if (!n) return false; }, 'チーム一覧から所属チームを入れました');
 }
 const deSameTeam = (a, b) => { const A = deTeams(a); return deTeams(b).some(x => A.includes(x)); };
 function dePickBye(d, name) {

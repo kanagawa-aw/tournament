@@ -361,6 +361,7 @@ async function start() {
   $('#ev').textContent = evTitle();
   if (isAdm() && !T.classes.length && tab === 'input' && !viewScroll) tab = SETUP.players.length ? 'brackets' : 'setup';
   S = null; render(true);
+  if (isAdm() && typeof deAutoTeams === 'function') deAutoTeams();
   if (!poll) poll = startPolling(() => { $('#ev').textContent = evTitle(); render(false); }, 4000);
   else poll(true);
 }

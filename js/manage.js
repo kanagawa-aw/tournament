@@ -185,6 +185,7 @@ async function importOldJson(file) {
       return { id: c.id, group: c.group, hand: handNorm(c.hand), title, blocks: b.blocks.length, entrants: c.names.map(n => byName[n].id), bracket: b, fixed: true };
     });
     ed.players = players;
+    if (typeof deFillTeams === 'function') deFillTeams(ed); // 所属チーム（チーム一覧から）
     ed.meta.categories = catsOf(ed).filter(x => ed.divisions.some(d => d.group === x.group));
     applyFinalsRule(ed);
   }, 'トーナメント表を取り込み（' + j.classes.length + 'クラス）');
@@ -263,7 +264,7 @@ function pickBye(divId, team) {
   if (!list.length) return null;
   const tm = t => (t && t !== '無所属') ? t : '';
   const holderTeam = m => { const n = m.slots.find(x => x[0] === 'n'); return n ? tm((c.team && c.team[n[1]]) || (SETUP.players.find(pl => pl.name === n[1]) || {}).team) : ''; };
-  return (list.find(m => !tm(team) || holderTeam(m) !== tm(team)) || list[0]).id;
+  return (list.find(m => !tm(team) || !sameTeam(holderTeam(m), team)) || list[0]).id;
 }
 async function placeWalkins(items) {
   const done = [];
@@ -320,7 +321,7 @@ async function editPlayer(p) {
     const nm = h('input', { type: 'text', value: p.name, placeholder: '氏名（表に出る表記）', style: 'width:100%', disabled: inUse.length > 0 });
     const kn = h('input', { type: 'text', value: p.kana, placeholder: 'フリガナ', style: 'width:100%' });
     const bd = h('input', { type: 'date', value: pv0.birth || '', style: 'width:100%' });
-    const tm = h('input', { type: 'text', value: p.team === '無所属' ? '' : p.team, placeholder: '所属チーム（なければ空欄＝無所属）', style: 'width:100%' });
+    const tm = h('input', { type: 'text', value: p.team === '無所属' ? '' : p.team, placeholder: '所属チーム（複数は「・」で区切る。なければ空欄）', style: 'width:100%' });
     const cats = catsOf();
     const boxes = [];
     const rows = cats.map(c => h('div', { class: 'row' }, h('span', { style: 'min-width:150px' }, c.group), HANDS.map(hd => { const d = divs.find(x => x.group === c.group && x.hand === hd); if (!d) return null; const has = cur.has(d.id), free = d.fixed && !has ? openByes(d.id).length : 0;

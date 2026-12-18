@@ -54,7 +54,7 @@ const Bracket = (() => {
     const pairCost = (i, j, si, sj) => {
       const k = near(si, sj); let c = 0;
       const a = ps[i], b = ps[j];
-      if (a.team && a.team === b.team) c += k ? W_TEAM[k] : 0, c += (si.b === sj.b ? W_BLOCKTEAM : 0);
+      if (a.team && sameTeam(a.team, b.team)) c += k ? W_TEAM[k] : 0, c += (si.b === sj.b ? W_BLOCKTEAM : 0);
       if (a.opp.has(b.name)) c += W_OPP[k];
       else if (a.oppNear.has(b.name) && k >= 3) c += 5;
       return c;
@@ -238,7 +238,7 @@ const Bracket = (() => {
     const out = [];
     for (const m of c.matches) if (m.br === 'W' && m.rnd === 1) {
       const ns = m.slots.filter(s => s[0] === 'n').map(s => s[1]);
-      if (ns.length === 2 && c.team && c.team[ns[0]] && c.team[ns[0]] !== '無所属' && c.team[ns[0]] === c.team[ns[1]]) out.push(ns.join(' と ') + '（' + c.team[ns[0]] + '）');
+      if (ns.length === 2 && c.team && sameTeam(c.team[ns[0]], c.team[ns[1]])) out.push(ns.join(' と ') + '（' + teamList(c.team[ns[0]]).filter(x => teamList(c.team[ns[1]]).includes(x)).join('・') + '）');
     }
     return out;
   }

@@ -92,6 +92,9 @@ function lsSet(k, v) { try { storeFor(k).setItem(k, v); } catch (e) { } }
   document.addEventListener('click', hand, true); document.addEventListener('auxclick', hand, true);
 })();
 
+// 所属チーム：複数のときは「・」区切り（例：WARRIORS・シャボンディ湘南）。1つでも同じなら同じチーム
+function teamList(t) { return String(t || '').split(/[・、,，\/／]+/).map(x => x.trim()).filter(x => x && x !== '無所属'); }
+function sameTeam(a, b) { const A = teamList(a); return A.length > 0 && teamList(b).some(x => A.includes(x)); }
 // 再読み込み（⌘＋R など）で開いたか。入口やリンクから開いたときは false＝最初の画面から
 const isReload = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type === 'reload' : performance.navigation.type === 1; } catch (e) { return false; } })();
 // どの大会を表示するか（URLの ?t=… か、再読み込みのときだけ前回選んだもの）
