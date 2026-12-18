@@ -26,7 +26,7 @@ async function saveSetup(mut, msg, opt) {
     const j = await API.post('saveSetup', { t: TID, pass: PASS, by: me.name || '管理', msg, baseRev: SETUP.rev, setup: { meta: ed.meta, players: ed.players, divisions: ed.divisions }, priv: pv || undefined, appsDone: opt.appsDone });
     if (pv) PRIV = pv;
     if (opt.appsDone) opt.appsDone.forEach(x => { const a = APPS.find(y => y.id === x.id); if (a) a.st = x.st; });
-    ed.rev = j.rev; buildT(ed); if (S) { S.setupRev = j.rev; S.version = j.version; recompute(); }
+    ed.rev = j.rev; buildT(ed); cacheSet('setup', ed); if (S) { S.setupRev = j.rev; S.version = j.version; recompute(); }
     mBusy = false; toast('保存しました'); $('#ev').textContent = evTitle(); render(true); return true;
   } catch (e) { mBusy = false; toast('保存できませんでした：' + e.message, 6000); render(true); return false; }
 }

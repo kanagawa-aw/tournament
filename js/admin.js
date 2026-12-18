@@ -6,6 +6,22 @@ function isAdm() { return ROLE === 'admin' && !STAFF; }
 let me = Object.assign({ n: 1, name: '' }, JSON.parse(lsGet('adminMe', '{}') || '{}'));
 let PASS = lsGet('pass', ''), ROLE = null;
 let tab = 'input', filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
+// 再読み込み（⌘＋option＋R など）しても、開いていたタブ・クラスに戻す。このタブの中だけ覚える（閉じたら消える）
+let viewSaved = null; try { viewSaved = JSON.parse(sessionStorage.getItem('awView') || 'null'); } catch (e) { }
+let viewScroll = null; // 再読み込みのあと、表がそろってから戻すスクロール位置
+function saveView() {
+  if (viewScroll) return; // 戻す前に上書きしない
+  const w = document.querySelector('.bk-wrap');
+  try { sessionStorage.setItem('awView', JSON.stringify({ tid: TID, tab, fixCls, preview: typeof preview !== 'undefined' ? preview : null, pg: fixCls && typeof bkPage !== 'undefined' ? bkPage[fixCls] || 0 : 0, sy: window.scrollY, sx: w ? w.scrollLeft : 0 })); } catch (e) { }
+}
+let viewTm = 0; const saveViewSoon = () => { clearTimeout(viewTm); viewTm = setTimeout(saveView, 200); };
+window.addEventListener('scroll', saveViewSoon, { passive: true });
+document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('bk-wrap')) saveViewSoon(); }, { capture: true, passive: true });
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+function restoreScroll() {
+  const v = viewScroll; if (!v) return;
+  setTimeout(() => { window.scrollTo(0, v.sy || 0); const w = document.querySelector('.bk-wrap'); if (w) w.scrollLeft = v.sx || 0; viewScroll = null; }, 400);
+}
 const draft = { walk: {}, fin: {} };
 const saveMe = () => lsSet('adminMe', JSON.stringify(me));
 let poll = null;
@@ -205,6 +221,7 @@ function render(force) {
   if (!ROLE) { root.replaceChildren(viewLogin()); return; }
   if (!TID) return;
   if (!T || !S) { root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…')); return; }
+  if (viewScroll) restoreScroll(); else saveView();
   const ae = document.activeElement;
   if (!force && ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT') && root.contains(ae)) return;
   if (typeof manageBusy === 'function' && manageBusy() && !force) return;
@@ -243,7 +260,7 @@ async function backToLogin() {
   if (ok) logout();
 }
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
-function homeView() {
+function homeView() { viewSaved = null;
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
   const listBox = h('div');
   const logoutRow = h('div', { class: 'row' }, h('button', { onclick: backToLogin }, ej('LOGOUT', '戻る')));
@@ -291,13 +308,21 @@ async function start() {
   const root = $('#root');
   if (isAdm() && new URLSearchParams(location.search).get('new')) return newEventView();
   if (!pickTid()) return homeView();
+  if (viewSaved) {
+    if (viewSaved.tid === TID) {
+      tab = viewSaved.tab || tab; fixCls = viewSaved.fixCls || ''; if (typeof preview !== 'undefined') preview = viewSaved.preview || null;
+      if (fixCls) { bkPage[fixCls] = viewSaved.pg || 0; bkLastCls = fixCls; }
+      viewScroll = { sy: viewSaved.sy, sx: viewSaved.sx };
+    }
+    viewSaved = null;
+  }
   document.querySelector('header h1').textContent = STAFF ? 'トーナメント進行管理' : isAdm() ? '大会情報（管理）' : '運営画面';
   root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…'));
   const cs = cacheGet('setup');
   try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await withBusy(loadSetup); }
   catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '大会を開けませんでした：' + e.message), h('button', { onclick: goHome }, '大会の一覧へ')); return; }
   $('#ev').textContent = evTitle();
-  if (isAdm() && !T.classes.length && tab === 'input') tab = SETUP.players.length ? 'brackets' : 'setup';
+  if (isAdm() && !T.classes.length && tab === 'input' && !viewScroll) tab = SETUP.players.length ? 'brackets' : 'setup';
   S = null; render(true);
   if (!poll) poll = startPolling(() => { $('#ev').textContent = evTitle(); render(false); }, 4000);
   else poll(true);
