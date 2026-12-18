@@ -149,7 +149,7 @@ async function importOldJson(file) {
   let j; try { j = JSON.parse(await new Response(file).text()); } catch (e) { return toast('読み込めませんでした（JSONではありません）', 5000); }
   if (!j || !j.classes) return toast('トーナメント表のデータではありません（選んだファイル：' + file.name + '）', 6000);
   const had = hasAnyResults() || (S && Object.keys(S.started || {}).length);
-  const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。いま登録されているクラス・選手は置き換わります。'), had ? h('p', { class: 'err' }, '入力済みの結果・開始の記録も、すべて消して開始前に戻します。') : null), '取り込む');
+  const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。'), h('p', { class: 'err' }, '現在のトーナメント（クラス・選手・組み合わせ）は初期化され、取り込んだ内容に置き換わります。' + (had ? '入力済みの結果・開始の記録もすべて消えます。' : '')), h('p', null, 'よろしいですか？')), '取り込む');
   if (!ok) return;
   if (had && !await askOk('本当に取り込みますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, IMPORT', true)) return;
   const done = await saveSetup(ed => {
