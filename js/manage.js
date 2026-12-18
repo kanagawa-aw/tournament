@@ -660,7 +660,7 @@ function pubLevel() { const hid = pubIdx && pubIdx.hidden; return hid ? 'hidden'
 function tabPublish() {
   if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
   const lv = pubIdx ? pubLevel() : null;
-  const base = location.href.replace(/(admin|staff)\.html.*$/, '').replace(/[?#].*$/, '');
+  const base = siteBase();
   const urls = [['観客・選手', base + '?t=' + TID], ['会場モニター', base + 'display.html?t=' + TID], ['スタッフ入口', base + 'login/'], ['申し込みフォーム', base + 'entry.html?t=' + TID]];
   const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
   return [
@@ -698,7 +698,7 @@ function showQr(label, u) {
 
 // ---------- タブ：結果・印刷 ----------
 function tabOutputs() {
-  const base = location.href.replace(/(admin|staff)\.html.*$/, '').replace(/[?#].*$/, '') + 'results.html?t=' + TID;
+  const base = siteBase() + 'results.html?t=' + TID;
   const tile = (v, ic, en, ja) => h('a', { class: 'tile', href: base + '&view=' + v, target: '_blank', rel: 'noopener' }, h('div', { class: 'ic' }, ic), ej(en, ja), h('span', { class: 'go' }, 'OPEN ›'));
   return [h('div', { class: 'tiles' },
     tile('sheets', '🖨', 'BLANK SHEETS', '印刷用トーナメント表（A3）'),
