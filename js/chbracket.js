@@ -91,11 +91,12 @@ function bkOrder(c) {
 // 決勝の2戦目（F2）は、F1で1敗の選手が勝ったときだけ表に出す
 function bkFShow(c, id) { const m = matchById(c, id); if (!m || !m.cond) return true; const R = RS[c.id], f = R[m.cond], r = R[id]; return !!(f && f.status === 'done' && r && r.status !== 'skip'); }
 function bkFinalIds(c) { return [].concat(...(c.fCols || [])); }
-// いま競技中の試合：開始した単位（ブロック・AB決・決勝）ごとに、順番の中でまだ結果が出ていない最初の試合
+// いま競技中の試合：開始した単位（ブロック・AB決・決勝）ごとに、試合順（#番号）でまだ結果が出ていない最初の試合
 // 各ブロックは本戦 → 敗者復活の順。どの単位をいつ始めるかは、担当者が開始ボタンで決める
 function bkActives(c) {
-  const R = RS[c.id];
-  return unitsOf(c).filter(u => unitStarted(c, u)).map(u => unitLane(c, u).find(id => R[id] && R[id].status === 'ready')).filter(Boolean);
+  const R = RS[c.id], no = bkOrder(c), key = id => no[id] || 9999;
+  // 試合順（#番号）の小さい順。番号のない試合は後ろ（表の並び順のまま）
+  return unitsOf(c).filter(u => unitStarted(c, u)).map(u => unitLane(c, u).filter(id => R[id] && R[id].status === 'ready').sort((a, b) => key(a) - key(b))[0]).filter(Boolean);
 }
 function bkActive(c) { return bkActives(c)[0] || ''; }
 const bkLastAct = {};

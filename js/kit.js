@@ -587,8 +587,9 @@ async function kQrPdf() {
   const [W, H] = A3P, pg = D.page(W, H), url = kQrUrl();
   pg.rect(36, 36, W - 72, H - 72, { stroke: '#000', sw: 3, r: 24 });
   const lg = await D.img('img/kit/jawa_gray.png'); pg.fit(lg, W / 2 - 115, 90, 230, 87);
-  pg.text(W / 2, 247, (ev.date + ' ' + ev.lat).trim(), { f: 'BB', size: 58, a: 'middle', ls: 4.5, maxW: W - 150 });
-  if (ev.sub) pg.text(W / 2, 292, ev.sub, { f: 'B', size: 22, a: 'middle', ls: 2.5, maxW: W - 160 });
+  // 1段目：日付、2段目：大会名
+  if (ev.date) pg.text(W / 2, 232, ev.date, { f: 'BB', size: 40, a: 'middle', ls: 4 });
+  pg.text(W / 2, ev.date ? 292 : 270, ev.name, { f: 'BB', size: 50, a: 'middle', ls: 3, maxW: W - 140 });
   pg.line(W / 2 - 212, 326, W / 2 + 212, 326, { sw: 2 });
   pg.text(W / 2, 418, 'BRACKET & RESULTS', { f: 'BB', size: 113, a: 'middle', ls: 3.5, maxW: W - 140 });
   pg.text(W / 2, 482, 'トーナメント表・試合結果', { f: 'K', size: 26, a: 'middle', ls: 8 });
