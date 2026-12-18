@@ -173,12 +173,16 @@ function snsCanvas(c) {
   // クラス名（大きく）：A〜S は白い札に大きな英字＋階級、NOVICE・WOMEN は文字で
   g.textBaseline = 'alphabetic';
   const lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], WHITE = '#f4f4f2', SUB = '#c9cbd0';
-  if (lt) {
-    const sq = 140, y0 = 394 - sq;
-    g.fillStyle = WHITE; roundRect(g, X, y0, sq, sq, 16); g.fill();
-    g.fillStyle = INK; g.textAlign = 'center'; g.font = `400 34px ${B}`; g.fillText(sp('CLASS', 2), X + sq / 2, y0 + 40);
-    g.font = `400 112px ${B}`; g.fillText(lt, X + sq / 2, y0 + sq - 12);
-    if (cl.wt) { g.textAlign = 'left'; g.fillStyle = WHITE; let z = 158; do { g.font = `400 ${z}px ${B}`; z -= 4; } while (g.measureText(cl.wt).width > W - X * 2 - sq - 28 && z > 60); g.fillText(cl.wt, X + sq + 28, 394); }
+  const mode = window.SNS_CLS || 'X1';
+  if (lt && mode === 'X2') { // 大きな英字＋左上に小さく CLASS（札なし）
+    g.textAlign = 'left'; g.fillStyle = SUB; g.font = `400 34px ${B}`; g.fillText(sp('CLASS', 2), X, 262);
+    g.fillStyle = WHITE; g.font = `400 170px ${B}`; g.fillText(lt, X - 4, 394); const w1 = g.measureText(lt).width;
+    if (cl.wt) { g.fillStyle = '#3a3e46'; g.fillRect(X + w1 + 22, 276, 4, 112); g.fillStyle = SUB; g.font = `400 150px ${B}`; g.fillText(cl.wt, X + w1 + 50, 394); }
+  } else if (lt) { // NOVICE と同じ文字の並び：C CLASS -75KG
+    const nm = lt + ' CLASS';
+    let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
+    g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(nm, X - 4, 394);
+    if (cl.wt) { const w1 = g.measureText(nm).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
   } else {
     let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(cl.name).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
     g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(cl.name, X - 4, 394);
