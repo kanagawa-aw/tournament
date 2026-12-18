@@ -864,6 +864,7 @@ async function kitPdfLib() {
   try { return await kitPdfjs; } catch (e) { kitPdfjs = null; throw e; }
 }
 async function kitPreview(d) {
+  kitTipHide();
   let files;
   try { files = await withBusy(() => kitWithDraft(() => d.files(Object.assign({}, kitOpt, { cls: d.pick ? kitOpt.cls : '' })))); }
   catch (e) { return toast('作れませんでした：' + e.message, 6000); }
