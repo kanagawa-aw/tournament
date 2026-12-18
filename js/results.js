@@ -255,7 +255,7 @@ function draw() {
   if (VIEW === 'winners') root.replaceChildren(winnersView());
   else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, list().map(c => { const cv = snsCanvas(c); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, shortTitle(c)) }, '画像を保存'))); })));
   else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
-  document.title = pdfName();
+  document.title = 'AWTM RESULTS';
 }
 // PDFに保存するときのファイル名（印刷画面の「PDFとして保存」で、この名前が最初から入る）
 function pdfName() {
@@ -266,6 +266,9 @@ function pdfName() {
   return String(i).padStart(2, '0') + '_' + shTitle(c).replace(/（(\d+)名）/, '_$1名').replace(/[\s　]+/g, '_') + (FILLED ? '_結果入り' : '');
 }
 function printNow() { document.title = pdfName(); window.print(); }
+// 印刷・PDF保存のあいだだけ、タイトルをPDFのファイル名にする（ふだんのタブ・履歴は AWTM RESULTS）
+window.addEventListener('beforeprint', () => { document.title = pdfName(); });
+window.addEventListener('afterprint', () => { document.title = 'AWTM RESULTS'; });
 (async () => {
   if (!pickTid()) { tournamentChooser($('#root'), () => location.reload()); return; }
   try {
