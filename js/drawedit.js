@@ -268,18 +268,23 @@ function deTap(d, m) {
 // 確定済みクラスの表（変更中はためている内容で表示）
 function deView(d0) {
   const d = deDiv(d0.id) || d0;
-  const c = splitBlocks(Object.assign({}, d.bracket, { id: d.id, title: deTitle(d) + '（' + d.bracket.N + '名）', group: d.group, hand: d.hand }));
-  RS[d.id] = resolve(c, S || normState({}));
+  const cOf = dd => { const cc = splitBlocks(Object.assign({}, dd.bracket, { id: dd.id, title: deTitle(dd) + '（' + dd.bracket.N + '名）', group: dd.group, hand: dd.hand })); RS[dd.id] = resolve(cc, S || normState({})); return cc; };
+  const c = cOf(d);
   const warn = deWarn(d), mine = DE && DE.divs.has(d.id), u = deUndoData();
   const others = DE ? [...DE.divs].filter(x => x !== d.id) : [];
   const out = [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; deSwap = null; render(true); } }, '← 一覧に戻る'), h('b', null, c.title), h('span', { class: 'badge' }, '確定済み'),
     d.reprint && !DE ? h('span', { class: 'badge warn' }, 'REPRINT') : null)];
   if (DE) out.push(h('div', { class: 'box de-pend' }, h('b', null, '未反映の変更（' + DE.ops.length + '）'), h('ul', null, DE.ops.map(x => h('li', null, x))),
-    others.length ? h('p', { class: 'muted' }, 'ほかのクラスも変わります：' + others.map(id => deTitle(deDiv(id))).join('、')) : null,
+    others.length ? h('div', { class: 'row' }, h('span', { class: 'muted' }, 'ほかに変わるクラス：'), others.map(id => h('button', { onclick: () => { const e = document.getElementById('de-cls-' + id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, deTitle(deDiv(id)) + ' ↓'))) : null,
     h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: deUpdate }, 'UPDATE'), h('button', { class: 'en', onclick: deDiscard }, 'CANCEL'))));
   warn.forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
   if (deSwap) out.push(h('p', { class: 'muted' }, 'SWAP：' + deSwap.name + ' と入れ替える枠をタップ'));
   out.push(classView(c, { onclick: (cc, m) => deTap(d, m), preview: true, tapAll: true }));
+  // MOVE CLASS などで一緒に変わるクラスの、変更後の表も下に並べる
+  others.forEach(id => { const od = deDiv(id); if (!od || !od.bracket) return; const oc = cOf(od);
+    out.push(h('div', { id: 'de-cls-' + id, class: 'row', style: 'margin-top:28px;scroll-margin-top:180px' }, h('b', null, oc.title), h('span', { class: 'badge warn' }, '変更後')));
+    deWarn(od).forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
+    out.push(classView(oc, { onclick: (cc, m) => deTap(od, m), preview: true, tapAll: true })); });
   out.push(h('div', { class: 'row', style: 'margin-top:16px' },
     h('a', { class: 'btn en', href: 'results.html?t=' + TID + '&view=sheets&c=' + d.id, target: '_blank', rel: 'noopener', onclick: () => { if (d.reprint && !DE) setTimeout(() => deClearReprint(d.id), 500); } }, 'PRINT'),
     u && !DE ? h('button', { class: 'en', onclick: deUndo }, 'UNDO') : null));
