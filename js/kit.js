@@ -68,47 +68,242 @@ function kNameSp(name) {
   return kSplitAuto(name);
 }
 
-// ---------- テーブル割り当て・決勝の順番 ----------
-// plan = { tables: { A: ['NOVICE+70|レフト|A', ...], ... }, final: ['NOVICE-70|レフト', ...], desks: 2 }
+// ---------- テーブル割り当て・決勝の順番・時間 ----------
+// plan = { tables: { A: ['NOVICE+70|レフト|A', 'NOVICE+70|レフト|M', ...], ... }, final: ['NOVICE-70|レフト', ...], desks: 2,
+//          time: { start: '11:00', right: '13:00', min: 2 } }
+// 単位: ブロックなし 'C-75|レフト'、A・Bブロック 'NOVICE-70|レフト|A' / '|B' / '|M'（AB決 M1〜M3）
 const K_LET = n => String.fromCharCode(65 + n);
-function kUnits() { // 予選の単位（NOVICEなどA・Bブロックはブロックごと）
+const K_HANDS = ['レフト', 'ライト'];
+function kUnits() { // 予選の単位
   const out = [];
-  kDivs().forEach(d => { const k = kDivKey(d), nb = d.bracket && d.bracket.blocks ? d.bracket.blocks.length : (d.blocks || 1); if (nb > 1) ['A', 'B'].forEach(b => out.push(k + '|' + b)); else out.push(k); });
+  kDivs().forEach(d => { const k = kDivKey(d); if (kNBlocks(d) > 1) ['A', 'B', 'M'].forEach(b => out.push(k + '|' + b)); else out.push(k); });
   return out;
 }
+function kNBlocks(d) { return d.bracket && d.bracket.blocks ? d.bracket.blocks.length : (+d.blocks || 1); }
+const K_TIME0 = { start: '11:00', right: '13:00', min: 2 };
 const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールどおり
   tables: {
     A: ['NOVICE+70|レフト|A', 'NOVICE-70|レフト|A', 'C-75|レフト', 'NOVICE+70|ライト|A', 'NOVICE-70|ライト|A', 'A+80|ライト'],
-    B: ['NOVICE+70|レフト|B', 'NOVICE-70|レフト|B', 'B+75|レフト', 'NOVICE+70|ライト|B', 'NOVICE-70|ライト|B', 'S|ライト'],
+    B: ['NOVICE+70|レフト|B', 'NOVICE+70|レフト|M', 'NOVICE-70|レフト|B', 'NOVICE-70|レフト|M', 'B+75|レフト', 'NOVICE+70|ライト|B', 'NOVICE+70|ライト|M', 'NOVICE-70|ライト|B', 'NOVICE-70|ライト|M', 'S|ライト'],
     C: ['C+75|レフト', 'A-80|レフト', 'A+80|レフト', 'WOMEN|レフト', 'B-75|ライト', 'C-75|ライト', 'WOMEN|ライト'],
     D: ['B-75|レフト', 'S|レフト', 'C+75|ライト', 'B+75|ライト', 'A-80|ライト'],
   },
-  final: ['レフト', 'ライト'].flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
+  final: K_HANDS.flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
+  time: { start: '11:00', right: '13:00', min: 2 },
 };
 function kPlan() {
   const m = SETUP.meta || {}, n = Math.max(1, Math.min(12, +m.tables || TABLES || 4)), units = kUnits();
   const divKeys = kDivs().map(kDivKey);
   let src = m.kitPlan ? JSON.parse(JSON.stringify(m.kitPlan)) : null;
   if (!src && /MUSCLE GATE/.test(m.name || '') && m.date === '2026.12.20') src = JSON.parse(JSON.stringify(K_PRESET_1220));
-  src = src || { tables: {}, final: [] };
-  const tables = {}; for (let i = 0; i < n; i++) tables[K_LET(i)] = [];
-  const used = new Set();
-  Object.keys(src.tables || {}).forEach(t => (src.tables[t] || []).forEach(u => { if (!units.includes(u) || used.has(u)) return; used.add(u); (tables[t] || tables[K_LET(n - 1)]).push(u); }));
-  // まだ割り当てていないものは、人数の少ないテーブルへ（A・Bブロックは別のテーブルへ）
-  const load = t => tables[t].reduce((a, u) => a + kUnitSize(u), 0);
-  units.filter(u => !used.has(u)).forEach(u => {
-    const keys = Object.keys(tables), blk = u.split('|')[2];
-    let cand = keys; if (blk && n > 1) { const pair = u.replace(/\|[AB]$/, '|' + (blk === 'A' ? 'B' : 'A')); cand = keys.filter(t => !tables[t].includes(pair)); }
-    const t = cand.slice().sort((a, b) => load(a) - load(b))[0]; tables[t].push(u);
-  });
-  const final = (src.final || []).filter(k => divKeys.includes(k));
+  const time = Object.assign({}, K_TIME0, src && src.time);
+  let tables;
+  if (!src) tables = kAutoPlan(n, time).tables;
+  else {
+    tables = {}; for (let i = 0; i < n; i++) tables[K_LET(i)] = [];
+    const used = new Set();
+    Object.keys(src.tables || {}).forEach(t => (src.tables[t] || []).forEach(u => { if (!units.includes(u) || used.has(u)) return; used.add(u); (tables[t] || tables[K_LET(n - 1)]).push(u); }));
+    // 保存後に増えたクラスは、終わりの早いテーブルの最後へ
+    units.filter(u => !used.has(u)).forEach(u => {
+      if (/\|M$/.test(u)) { // AB決は、ブロックのあるテーブルでブロックのすぐ後へ（Bブロック優先）
+        const bk = ['B', 'A'].map(b => u.slice(0, -1) + b), t = bk.map(x => Object.keys(tables).find(k => tables[k].includes(x))).find(Boolean);
+        if (t) { const L = tables[t], i = Math.max(...bk.map(x => L.indexOf(x))); L.splice(i + 1, 0, u); return; }
+      }
+      const hd = u.split('|')[1], sc = kSchedule({ tables, time }), blk = u.split('|')[2];
+      let keys = Object.keys(tables);
+      if (blk && keys.length > 1) { const pair = u.replace(/\|[ABM]$/, '|' + (blk === 'A' ? 'B' : 'A')); if (blk !== 'M') keys = keys.filter(t => !tables[t].includes(pair)); }
+      const t = keys.slice().sort((a, b) => sc.end[hd][a] - sc.end[hd][b])[0];
+      kPutUnit(tables[t], u);
+    });
+  }
+  const final = ((src && src.final) || []).filter(k => divKeys.includes(k));
   const cats = (m.categories || []).map(c => kGroup(c.group).code);
   divKeys.filter(k => !final.includes(k)).sort((a, b) => { const [ca, ha] = a.split('|'), [cb, hb] = b.split('|'); return (ha === hb ? 0 : ha === 'レフト' ? -1 : 1) || cats.indexOf(ca) - cats.indexOf(cb); }).forEach(k => final.push(k));
-  return { tables, final, desks: Math.max(1, Math.min(6, +(src.desks || 2))) };
+  return { tables, final, desks: Math.max(1, Math.min(6, +((src && src.desks) || 2))), time };
 }
-function kUnitSize(u) { const [code, hd, b] = u.split('|'), d = kDivs().find(x => kDivKey(x) === code + '|' + hd); if (!d) return 0; return b ? Math.ceil(d.entrants.length / 2) : d.entrants.length; }
-function kUnitLabel(u) { const [code, hd, b] = u.split('|'), d = kDivs().find(x => kDivKey(x) === code + '|' + hd); return (d ? String(d.group).replace(/[\s　]+/g, ' ') + ' ' + hd : code + ' ' + hd) + (b ? '　' + b + 'ブロック' : ''); }
+// レフトはレフトの最後、ライトはライトの最後へ
+function kPutUnit(list, u) { const hd = u.split('|')[1]; if (hd === 'ライト') list.push(u); else { const i = list.findIndex(x => x.split('|')[1] === 'ライト'); list.splice(i < 0 ? list.length : i, 0, u); } }
+function kUnitSize(u) { const i = kUnitInfo(u); return i ? i.n : 0; }
+function kUnitLabel(u) { const [code, hd, b] = u.split('|'), d = kDivs().find(x => kDivKey(x) === code + '|' + hd); return (d ? String(d.group).replace(/[\s　]+/g, ' ') + ' ' + hd : code + ' ' + hd) + (b === 'M' ? '　AB決（M1〜M3）' : b ? '　' + b + 'ブロック' : ''); }
 const kDivByKey = k => kDivs().find(d => kDivKey(d) === k);
+// 単位ごとの人数・試合数・出る選手
+let kInfoCache = null;
+function kUnitInfo(u) {
+  const sig = TID + '|' + (SETUP.rev || '') + '|' + kDivs().map(d => d.entrants.length).join(',');
+  if (!kInfoCache || kInfoCache.sig !== sig) {
+    const byName = {}; (SETUP.players || []).forEach(p => byName[p.name] = p.id);
+    const map = {};
+    kDivs().forEach(d => {
+      const k = kDivKey(d), N = d.entrants.length, ms = (d.bracket && d.bracket.matches) || [];
+      const qn = n => Math.max(0, 2 * n - 3); // 全勝と1敗が決まるまでの試合数（BYEは数えない）
+      if (kNBlocks(d) > 1) {
+        ['A', 'B'].forEach((b, i) => {
+          const names = ms.filter(m => m.id.startsWith(b + '-') && m.br === 'W' && m.rnd === 1).flatMap(m => (m.slots || []).filter(x => x[0] === 'n').map(x => x[1]));
+          const n = names.length || (i ? Math.floor(N / 2) : Math.ceil(N / 2));
+          const ps = names.length ? names.map(x => byName[x]).filter(Boolean) : d.entrants.slice();
+          map[k + '|' + b] = { div: k, hand: kHandJa(d.hand), blk: b, n, games: qn(n), ps };
+        });
+        map[k + '|M'] = { div: k, hand: kHandJa(d.hand), blk: 'M', n: 4, games: 3, ps: d.entrants.slice() };
+      } else map[k] = { div: k, hand: kHandJa(d.hand), blk: '', n: N, games: qn(N), ps: d.entrants.slice() };
+    });
+    kInfoCache = { sig, map };
+  }
+  return kInfoCache.map[u] || null;
+}
+const kT2m = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const kM2t = m => Math.floor(m / 60) + ':' + String(Math.round(m) % 60).padStart(2, '0');
+// 予定の時刻を計算する。各テーブルは上から順に、A・Bブロックは同時に始め、AB決は両ブロックの後、
+// 同じ選手が出るほかのクラスとは時間を重ねない。ライトは全テーブルそろって始める。
+function kSchedule(plan, onlyHand, leftEnd) {
+  const tm = Object.assign({}, K_TIME0, plan.time), min = Math.max(0.5, +tm.min || 2);
+  const keys = Object.keys(plan.tables), at = {}, end = {}, warn = [];
+  let hEnd = {};
+  K_HANDS.forEach(hd => {
+    if (onlyHand && hd !== onlyHand) return;
+    const t0 = hd === 'レフト' ? (kT2m(tm.start) ?? 660) : Math.max(kT2m(tm.right) ?? 0, hd === onlyHand && leftEnd != null ? leftEnd : (hEnd['レフト'] ?? 0));
+    const q = {}, free = {}, idx = {}; keys.forEach(t => { q[t] = plan.tables[t].filter(u => u.split('|')[1] === hd && kUnitInfo(u)); free[t] = t0; idx[t] = 0; });
+    const busy = []; // { s, e, ps:Set, div }
+    const fitAfter = (est, list, by) => { // 同じ選手のクラスと重ならない時刻まで後ろへ
+      for (let moved = true; moved;) { moved = false; for (const [inf, dur] of list) for (const b of busy) { if (b.div === inf.div || est >= b.e || est + dur <= b.s) continue; const sh = inf.ps.filter(p => b.ps.has(p)); if (sh.length) { est = b.e; moved = true; by.push({ u: b.u, ps: sh }); } } }
+      return est;
+    };
+    const left = () => keys.some(t => idx[t] < q[t].length);
+    while (left()) {
+      let best = null;
+      keys.forEach(t => {
+        const u = q[t][idx[t]]; if (!u) return;
+        const inf = kUnitInfo(u), dur = inf.games * min;
+        let est = free[t], with2 = null; const why = { base: free[t] };
+        if (inf.blk === 'A' || inf.blk === 'B') {
+          const pu = u.slice(0, -1) + (inf.blk === 'A' ? 'B' : 'A'), pt = keys.find(x => x !== t && q[x].includes(pu));
+          if (pt && !at[pu]) { if (q[pt][idx[pt]] !== pu) return; with2 = [pt, pu]; est = Math.max(est, free[pt]); why.pair = est; }
+        } else if (inf.blk === 'M') {
+          const bs = ['A', 'B'].map(b => u.slice(0, -1) + b).filter(x => keys.some(k => q[k].includes(x)));
+          if (bs.some(x => !at[x])) return;
+          bs.forEach(x => est = Math.max(est, at[x].e)); why.m = est;
+        }
+        const list = [[inf, dur]]; if (with2) { const pi = kUnitInfo(with2[1]); list.push([pi, pi.games * min]); }
+        why.by = []; est = fitAfter(est, list, why.by);
+        if (!best || est < best.est) best = { t, u, est, dur, inf, with2, why };
+      });
+      if (!best) { // 並び方の都合で進めないとき：一番上を順番どおりに置く
+        const t = keys.find(x => idx[x] < q[x].length), u = q[t][idx[t]], inf = kUnitInfo(u);
+        best = { t, u, est: free[t], dur: inf.games * min, inf, with2: null, why: { base: free[t], by: [] } }; warn.push({ type: 'order', u });
+      }
+      const put = (t, u, inf, dur, why) => { at[u] = { t, s: best.est, e: best.est + dur, why: Object.assign({}, why, { base: free[t] }) }; free[t] = best.est + dur; idx[t]++; busy.push({ u, s: best.est, e: best.est + dur, ps: new Set(inf.ps), div: inf.div }); };
+      put(best.t, best.u, best.inf, best.dur, best.why);
+      if (best.with2) { const [pt, pu] = best.with2, pi = kUnitInfo(pu); put(pt, pu, pi, pi.games * min, best.why); }
+    }
+    end[hd] = {}; keys.forEach(t => end[hd][t] = free[t]);
+    hEnd[hd] = Math.max(t0, ...keys.map(t => free[t]));
+    hEnd[hd + '0'] = t0;
+  });
+  return { at, end, hEnd, warn, min };
+}
+// 同じ選手のクラスが続けて（間が短く）なる人
+function kBackToBack(sc, gapMin) {
+  const per = {}; Object.keys(sc.at).forEach(u => { const inf = kUnitInfo(u), a = sc.at[u]; if (!inf || a.e === a.s || inf.blk === 'M') return; inf.ps.forEach(p => (per[p] = per[p] || []).push({ u, div: inf.div, s: a.s, e: a.e, blk: inf.blk })); });
+  const out = [];
+  Object.keys(per).forEach(p => {
+    const L = per[p].sort((a, b) => a.s - b.s);
+    for (let i = 1; i < L.length; i++) { const x = L[i - 1], y = L[i]; if (x.div === y.div) continue; if (y.s - x.e < gapMin) out.push({ p, a: x.u, b: y.u, gap: y.s - x.e }); }
+  });
+  return out;
+}
+// 組み方のチェック（自動でも手で直したものでも）
+function kCheck(plan, sc) {
+  sc = sc || kSchedule(plan);
+  const out = [], keys = Object.keys(plan.tables), nm = id => { const p = (SETUP.players || []).find(x => x.id === id); return p ? p.name : id; };
+  const lb = u => kUnitLabel(u).replace(/^(\S+) (\S+) (\S+)/, '$1 $2 $3');
+  // A・Bブロックが同じテーブル
+  keys.length > 1 && kUnits().filter(u => /\|A$/.test(u)).forEach(u => { const tA = keys.find(t => plan.tables[t].includes(u)); if (tA && plan.tables[tA].includes(u.slice(0, -1) + 'B')) out.push({ lv: 2, t: tA, msg: kUnitLabel(u.slice(0, -2)) + '：A・Bブロックが同じテーブルです' }); });
+  sc.warn.forEach(w => out.push({ lv: 2, msg: kUnitLabel(w.u) + '：この位置では進められません（AB決はA・Bブロックの後へ）' }));
+  // ライトの開始が遅れる
+  const tm = Object.assign({}, K_TIME0, plan.time), rs = kT2m(tm.right);
+  if (rs != null && sc.hEnd['レフト'] > rs) out.push({ lv: 1, msg: 'レフトの終わり ' + kM2t(sc.hEnd['レフト']) + ' がライト開始 ' + tm.right + ' より遅れます（ライトは ' + kM2t(sc.hEnd['ライト0']) + ' 開始）' });
+  // 待ち時間
+  Object.keys(sc.at).forEach(u => {
+    const a = sc.at[u], w = a.why || {}; if (a.s <= w.base) return;
+    const head = 'TABLE ' + a.t + '　' + kM2t(w.base) + '〜' + kM2t(a.s) + ' 待ち（' + (a.s - w.base) + '分）：';
+    if (w.by && w.by.length) { const b = w.by[w.by.length - 1]; out.push({ lv: 1, t: a.t, msg: head + b.ps.map(nm).join('・') + ' が ' + kUnitLabel(b.u) + ' に出場中' }); }
+    else if (w.m != null && a.s === w.m) out.push({ lv: 0, t: a.t, msg: head + kUnitLabel(u) + ' はA・Bブロックが終わってから' });
+    else if (w.pair != null) out.push({ lv: 0, t: a.t, msg: head + kUnitLabel(u.slice(0, -2)) + ' A・Bブロックを同時に始めるため' });
+  });
+  // 続けて出場（間15分未満）
+  kBackToBack(sc, 15).forEach(x => out.push({ lv: 1, msg: nm(x.p) + '：' + kUnitLabel(x.a) + ' → ' + kUnitLabel(x.b) + (x.gap > 0 ? '（間 ' + x.gap + '分）' : '（続けて）') }));
+  // 終わる時刻のずれ
+  K_HANDS.forEach(hd => { const e = keys.filter(t => plan.tables[t].some(u => u.split('|')[1] === hd)).map(t => [t, sc.end[hd][t]]); if (e.length < 2) return;
+    const mx = Math.max(...e.map(x => x[1])), mn = Math.min(...e.map(x => x[1]));
+    if (mx - mn > 20) out.push({ lv: 1, msg: hd + 'の終わりがテーブルで ' + (mx - mn) + '分ずれています（' + e.map(x => x[0] + ' ' + kM2t(x[1])).join('／') + '）' }); });
+  return out.sort((a, b) => b.lv - a.lv);
+}
+// 自動で組む：レフト→ライトの順に、終わる時刻がそろい、待ち時間が少なく、同じ選手が続けて出ないように
+let kAutoCache = {};
+function kAutoPlan(n, time) {
+  const sig = [TID, SETUP.rev || '', n, time.start, time.right, time.min, kUnits().map(u => u + ':' + kUnitInfo(u).games).join(',')].join('/');
+  if (!kAutoCache[sig]) kAutoCache[sig] = kAutoPlanRun(n, time);
+  return JSON.parse(JSON.stringify(kAutoCache[sig]));
+}
+function kAutoPlanRun(n, time) {
+  const keys = Array.from({ length: n }, (_, i) => K_LET(i)), all = kUnits().filter(u => kUnitInfo(u));
+  const tables = {}; keys.forEach(t => tables[t] = []);
+  let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x80000000; };
+  let leftEnd = null; const fixed = {};
+  K_HANDS.forEach(hd => {
+    const units = all.filter(u => u.split('|')[1] === hd);
+    const cost = tb => {
+      const sc = kSchedule({ tables: tb, time }, hd, leftEnd), ends = keys.map(t => sc.end[hd][t]), mx = Math.max(...ends), t0 = sc.hEnd[hd + '0'];
+      let c = (mx - t0) * 100 + keys.reduce((a, t, i) => a + (mx - ends[i]), 0) * 4 + sc.warn.length * 5000;
+      // テーブルの空き時間
+      keys.forEach(t => { let f = t0; tb[t].forEach(u => { const a = sc.at[u]; if (a) { c += (a.s - f) * 6; f = a.e; } }); });
+      // A・Bブロックが同じテーブル
+      units.forEach(u => { if (/\|A$/.test(u)) { const tA = keys.find(t => tb[t].includes(u)), tB = keys.find(t => tb[t].includes(u.slice(0, -1) + 'B')); if (n > 1 && tA === tB) c += 100000; } });
+      const at = Object.assign({}, fixed, sc.at);
+      c += kBackToBack({ at }, 15).length * 600;
+      return c;
+    };
+    // はじめの形：試合数の多い順に、終わりの早いテーブルへ（A・Bは別々のテーブルへ同時に、AB決はその後）
+    const init = () => {
+      const tb = {}; keys.forEach(t => tb[t] = []);
+      const load = {}; keys.forEach(t => load[t] = 0);
+      const g = u => kUnitInfo(u).games;
+      const items = units.filter(u => !/\|[BM]$/.test(u)).map(u => ({ u, w: /\|A$/.test(u) ? Math.max(g(u), g(u.slice(0, -1) + 'B')) + 3 : g(u), r: rnd() }));
+      items.sort((a, b) => (b.w - a.w) || (a.r - b.r));
+      items.forEach(({ u }) => {
+        const ord = keys.slice().sort((a, b) => (load[a] - load[b]) || (rnd() - 0.5));
+        if (/\|A$/.test(u) && n > 1) {
+          const [t1, t2] = ord, gA = g(u), gB = g(u.slice(0, -1) + 'B'), m = Math.max(load[t1], load[t2]);
+          tb[t1].push(u); tb[t2].push(u.slice(0, -1) + 'B'); load[t1] = m + gA; load[t2] = m + gB;
+          const tm = load[t1] <= load[t2] ? t1 : t2; tb[tm].push(u.slice(0, -1) + 'M'); load[tm] = Math.max(load[t1], load[t2]) + 3;
+        } else if (/\|A$/.test(u)) { const b = u.slice(0, -1); tb[ord[0]].push(u, b + 'B', b + 'M'); load[ord[0]] += g(u) + g(b + 'B') + 3; }
+        else { tb[ord[0]].push(u); load[ord[0]] += g(u); }
+      });
+      return tb;
+    };
+    const clone = tb => { const o = {}; keys.forEach(t => o[t] = tb[t].slice()); return o; };
+    let best = null, bestC = Infinity;
+    for (let rs = 0; rs < 8; rs++) {
+      let cur = init(), cc = cost(cur), bc = cur, bcc = cc;
+      const IT = 1500;
+      for (let it = 0; it < IT; it++) {
+        const temp = 400 * Math.pow(0.005, it / IT);
+        const nx = clone(cur), ts = keys.filter(t => nx[t].length);
+        if (!ts.length) break;
+        const t1 = ts[Math.floor(rnd() * ts.length)], i1 = Math.floor(rnd() * nx[t1].length), r = rnd();
+        if (r < 0.4) { const u = nx[t1].splice(i1, 1)[0], t2 = keys[Math.floor(rnd() * n)]; nx[t2].splice(Math.floor(rnd() * (nx[t2].length + 1)), 0, u); }
+        else if (r < 0.75) { const t2 = ts[Math.floor(rnd() * ts.length)], i2 = Math.floor(rnd() * nx[t2].length); [nx[t1][i1], nx[t2][i2]] = [nx[t2][i2], nx[t1][i1]]; }
+        else { const i2 = Math.floor(rnd() * nx[t1].length); [nx[t1][i1], nx[t1][i2]] = [nx[t1][i2], nx[t1][i1]]; }
+        const nc = cost(nx);
+        if (nc <= cc || rnd() < Math.exp((cc - nc) / temp)) { cur = nx; cc = nc; if (cc < bcc) { bc = cur; bcc = cc; } }
+      }
+      if (bcc < bestC) { best = bc; bestC = bcc; }
+    }
+    keys.forEach(t => tables[t].push(...best[t]));
+    const sc = kSchedule({ tables: best, time }, hd, leftEnd);
+    Object.assign(fixed, sc.at); if (hd === 'レフト') leftEnd = sc.hEnd['レフト'];
+  });
+  return { tables };
+}
 
 // ---------- 1. エントリー一覧（A4縦） ----------
 function kEntryRows() {
@@ -550,21 +745,40 @@ function kitCard(d) {
 }
 function kitPlanView() {
   const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
+  P.time = Object.assign({}, K_TIME0, P.time);
+  const sc = kSchedule(P), chk = kCheck(P, sc);
   const touch = () => { dr.dirty = true; render(true); };
+  const hdOf = u => u.split('|')[1];
+  const mvIn = (t, hd, i, d) => { const sub = P.tables[t].filter(u => hdOf(u) === hd), j = i + d; if (j < 0 || j >= sub.length) return; [sub[i], sub[j]] = [sub[j], sub[i]]; P.tables[t] = K_HANDS.flatMap(x => x === hd ? sub : P.tables[t].filter(u => hdOf(u) === x)); touch(); };
   const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); };
-  const toT = (u, from, to) => { P.tables[from] = P.tables[from].filter(x => x !== u); P.tables[to].push(u); touch(); };
-  const tbl = keys.map(t => h('div', { class: 'kplan' },
-    h('div', { class: 'kph' }, h('span', { class: 'ktl' }, 'TABLE ' + t), h('span', { class: 'muted' }, P.tables[t].length ? '' : '—')),
-    P.tables[t].map((u, i) => h('div', { class: 'kr' },
-      h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, kUnitLabel(u)),
-      keys.length > 1 ? h('div', { class: 'kchips' }, keys.map(x => h('button', { class: x === t ? 'on' : '', onclick: () => x !== t && toT(u, t, x) }, x))) : null,
-      h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.tables[t], i, -1) }, '▲'), h('button', { disabled: i === P.tables[t].length - 1, onclick: () => mv(P.tables[t], i, 1) }, '▼'))))));
+  const toT = (u, from, to) => { P.tables[from] = P.tables[from].filter(x => x !== u); kPutUnit(P.tables[to], u); touch(); };
+  const bad = new Set(chk.filter(c => c.lv === 2 && c.t).map(c => c.t));
+  const tbl = keys.map(t => h('div', { class: 'kplan' + (bad.has(t) ? ' bad' : '') },
+    h('div', { class: 'kph' }, h('span', { class: 'ktl' }, 'TABLE ' + t), h('span', { class: 'kend' }, K_HANDS.map(hd => P.tables[t].some(u => hdOf(u) === hd) ? (hd === 'レフト' ? 'L ' : 'R ') + kM2t(sc.end[hd][t]) + ' 終' : null).filter(Boolean).join('　') || '—')),
+    K_HANDS.map(hd => { const sub = P.tables[t].filter(u => hdOf(u) === hd); if (!sub.length) return null;
+      return [h('div', { class: 'khd' }, hd === 'レフト' ? 'LEFT' : 'RIGHT', h('small', null, hd + 'ハンド予選')),
+        sub.map((u, i) => { const a = sc.at[u], inf = kUnitInfo(u); return h('div', { class: 'kr' + (inf.blk === 'M' ? ' km' : '') },
+          h('span', { class: 'ktm' }, a ? kM2t(a.s) + '–' + kM2t(a.e) : '—'),
+          h('div', { class: 'kcn' }, kUnitLabel(u.split('|').slice(0, 2).join('|')), h('small', { class: 'kb' }, (inf.blk === 'M' ? 'AB決（M1〜M3）　' : inf.blk ? inf.blk + 'ブロック　' : '') + (inf.blk === 'M' ? '' : inf.n + '名・') + inf.games + '試合')),
+          keys.length > 1 ? h('div', { class: 'kchips' }, keys.map(x => h('button', { class: x === t ? 'on' : '', onclick: () => x !== t && toT(u, t, x) }, x))) : null,
+          h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mvIn(t, hd, i, -1) }, '▲'), h('button', { disabled: i === sub.length - 1, onclick: () => mvIn(t, hd, i, 1) }, '▼'))); })];
+    })));
+  const tin = (k, en) => h('label', { class: 'kti' }, h('span', null, en), h('input', { type: 'text', inputmode: 'numeric', placeholder: '11:00', value: P.time[k], onchange: e => { const v = kT2m(e.target.value.replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); if (v != null && v < 24 * 60) { P.time[k] = kM2t(v); touch(); } else e.target.value = P.time[k]; } }));
+  const timeRow = h('div', { class: 'ktime' },
+    tin('start', 'START'), tin('right', 'RIGHT START'),
+    h('label', { class: 'kti' }, h('span', null, 'MIN / MATCH'), h('input', { type: 'text', inputmode: 'decimal', value: P.time.min, onchange: e => { const v = +e.target.value.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (v > 0 && v <= 30) { P.time.min = v; touch(); } else e.target.value = P.time.min; } })),
+    h('div', { class: 'sp' }),
+    h('button', { class: 'pri', onclick: () => { busyOn(); setTimeout(() => { try { P.tables = kAutoPlan(keys.length, P.time).tables; } finally { busyOff(); } touch(); }, 60); } }, 'AUTO PLAN'));
+  const nw = chk.filter(c => c.lv > 0).length;
+  const check = h('div', { class: 'kcheck' + (chk.some(c => c.lv === 2) ? ' ng' : nw ? ' warn' : ' ok') },
+    h('div', { class: 'kch' }, h('span', { class: 'ktl' }, 'CHECK'), h('span', null, nw ? (chk.some(c => c.lv === 2) ? '✕ ' : '⚠ ') + nw + '件' : '✓ OK')),
+    chk.map(c => h('div', { class: 'kci l' + c.lv }, c.msg)));
   const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
     h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
     h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.final, i, -1) }, '▲'), h('button', { disabled: i === P.final.length - 1, onclick: () => mv(P.final, i, 1) }, '▼'))); }));
   const desks = h('div', { class: 'kchips big' }, [1, 2, 3, 4].map(n => h('button', { class: P.desks === n ? 'on' : '', onclick: () => { P.desks = n; touch(); } }, n)));
   return [
-    secH('TABLE PLAN', '予選のテーブル割り当て・順番（' + keys.length + '台）'), tbl,
+    secH('TABLE PLAN', '予選のテーブル割り当て・時間（' + keys.length + '台）'), timeRow, check, h('div', { class: 'ktables' }, tbl),
     secH('FINAL ORDER', '決勝の順番'), fin,
     secH('CHECK-IN DESKS', '受付の数'), desks,
   ];
