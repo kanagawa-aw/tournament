@@ -87,6 +87,7 @@ function normState(st) {
 }
 // 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
 function buildT(setup) {
+  (setup.divisions || []).forEach(d => { if (d.title) d.title = d.title.replace(/(ライト|レフト)(?!ハンド)/, '$1ハンド'); });
   SETUP = setup;
   TABLES = (setup.meta && +setup.meta.tables) || 4;
   const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）' })).map(splitBlocks);

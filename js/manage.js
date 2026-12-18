@@ -46,7 +46,7 @@ function syncDivs(ed) {
 }
 const handNorm = v => /ライト|右|R/i.test(v) ? 'ライト' : 'レフト';
 function nextId(list, prefix, width) { let mx = 0; list.forEach(x => { const n = parseInt(String(x.id).slice(prefix.length), 10); if (n > mx) mx = n; }); return prefix + String(mx + 1).padStart(width, '0'); }
-function divTitle(d) { return d.group + '　' + d.hand; }
+function divTitle(d) { return d.group + '　' + d.hand + 'ハンド'; }
 function divsSorted(ed) { return (ed || SETUP).divisions; }
 function playerById(id, ed) { return (ed || SETUP).players.find(p => p.id === id); }
 function hasResults(divId) { return Object.keys(S.results).some(k => k.startsWith(divId + '|')) || Object.keys(S.walkins).some(k => k.startsWith(divId + '|')); }
