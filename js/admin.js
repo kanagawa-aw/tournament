@@ -158,13 +158,15 @@ function tabInput() {
       resetClass(c);
     } }, '↺ RESET RESULTS')) : null];
 }
+// STARTボタンの表記：予選（本戦・敗者復活）／A・B決定戦／決勝戦
+function startLabel(u) { return u === 'F' ? ['START FINAL', '決勝戦を開始する'] : u === 'M' ? ['START PLAYOFF', 'A・B決定戦を開始する'] : ['START QUALIFYING', '予選を開始する']; }
 // 単位（ブロック・AB決・決勝）ごとの「開始する」「中止する」
 function unitCtl(c, u) {
   const R = RS[c.id], lane = unitLane(c, u);
   if (!lane.length || lane.every(id => !R[id] || !['ready', 'wait'].includes(R[id].status))) return null; // 終わった単位
   const nm = unitName(u);
   if (!unitStarted(c, u) && (u === 'M' || u === 'F') && !lane.some(id => R[id] && R[id].status === 'ready')) return null; // 対戦相手が決まってから出す
-  if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), ej('START', '開始する'));
+  if (!unitStarted(c, u)) return h('button', { class: 'startbig' + (u === 'F' || u === 'M' ? ' sub' : ''), onclick: () => startUnit(c, u) }, h('span', { class: 'sb-i' }, '▶'), ej(...startLabel(u)));
   if (!unitHasResults(c, u)) return h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
     const ok = await askOk('トーナメントを中止します', h('p', null, shortTitle(c) + '　' + (u === 'main' ? '' : nm) + ' を「開始前」に戻します。まだ結果は入っていないので、何も消えません。'), 'STOP');
     if (ok) stopUnit(c, u);
