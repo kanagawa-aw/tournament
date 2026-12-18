@@ -574,21 +574,3 @@ details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .mrow select{width:100%}.mrow .ex{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:600px){.mrow{grid-template-columns:96px 1fr}.mrow .ex{grid-column:2;margin-top:-4px}}
 .it .badge{white-space:nowrap;flex:0 0 auto}
-/* ナビ案 */
-.nav1{display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
-.nav1 .nb,.nav2 .nb{font-family:var(--head);letter-spacing:.12em;font-size:15px;padding:9px 12px;border-radius:999px}
-.nav1 .ncur{flex:1;display:flex;align-items:baseline;gap:10px;background:var(--gold);color:#1b1d21;border-color:var(--gold);border-radius:999px;padding:9px 16px;text-align:left}
-.nav1 .ncur .en{font-family:var(--head);font-size:20px;letter-spacing:.12em}
-.nav1 .ncur small{font-size:12px;font-weight:700;opacity:.75}.nav1 .ncur .dn{margin-left:auto}
-.nav1 .dots{flex:1 1 100%;display:flex;gap:6px;justify-content:center;margin-top:2px}
-.nav1 .dots i{width:30px;height:4px;border-radius:2px;background:#3a3e45}.nav1 .dots i.ok{background:#8a7339}.nav1 .dots i.on{background:var(--gold)}
-.nmenu .gl{font-family:var(--head);font-size:12px;letter-spacing:.18em;color:var(--sub);margin:10px 0 4px}
-.nmenu .mi{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:11px 14px;margin-bottom:6px}
-.nmenu .mi b{font-family:var(--head);font-weight:400;font-size:18px;letter-spacing:.1em}.nmenu .mi small{color:var(--sub)}
-.nmenu .mi .n{width:16px;color:var(--sub);font-size:13px}.nmenu .mi .ck{margin-left:auto;color:var(--gold)}
-.nmenu .mi.act{border-color:var(--gold);color:var(--gold)}
-.nav2{display:flex;align-items:center;gap:10px;margin:8px 0 4px;position:sticky;top:0;background:var(--bg);z-index:5;padding:6px 0}
-.nav2 .nrow{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;flex:1}
-.nav2 .nrow button{font-family:var(--head);letter-spacing:.1em;font-size:15px;padding:7px 11px;border-radius:999px;border-color:transparent;background:none;color:var(--ink)}
-.nav2 .nrow button.act{background:var(--gold);color:#1b1d21}
-.nav2 .gl{font-size:11px;color:var(--sub);margin:0 2px 0 8px}
