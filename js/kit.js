@@ -824,7 +824,7 @@ const KIT_DOCS = [
 
 // ---------- タブ：EVENT KIT ----------
 let kitTTX = 0, kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
-function kitReset() { kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
+function kitReset() { kitTipHide(); kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
 function kitDraftGet() {
   if (!kitDraft || kitDraft.tid !== TID) kitDraft = { tid: TID, plan: kPlan(), split: JSON.parse(JSON.stringify((SETUP.meta || {}).kitSplit || {})), dirty: false };
   return kitDraft;
@@ -1018,33 +1018,42 @@ function kitTTDrag(box, geo, P, sc, done) {
   svg.addEventListener('contextmenu', e => { if (unitAt(e)) e.preventDefault(); });
 }
 // 赤枠のクラスの注意を吹き出しで（PCはカーソルを合わせる、スマホはタップ）
+// 吹き出しは画面に1つだけ。図の外に出た・スクロールした・画面を描き直したときは必ず消す
+function kitTipHide() { document.querySelectorAll('.ktip').forEach(x => x.remove()); }
+let kitTipWired = false;
+function kitTipWire() {
+  if (kitTipWired) return; kitTipWired = true;
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !(e.target.closest && e.target.closest('.ktt [data-u]'))) kitTipHide(); }, { passive: true });
+  window.addEventListener('scroll', kitTipHide, { passive: true, capture: true });
+  document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('.ktt [data-u]'))) kitTipHide(); }, { passive: true });
+  window.addEventListener('blur', kitTipHide);
+}
 function kitTTTips(box, chk) {
   const svg = box.querySelector('svg'); if (!svg) return;
+  kitTipWire(); kitTipHide();
   const msgs = u => chk.filter(c => c.lv > 0 && (c.us || []).includes(u)).map(c => c.msg);
-  let tip = null;
-  const hide = () => { if (tip) tip.remove(); tip = null; };
+  let curU = null;
   const show = (u, cx, cy) => {
-    hide(); const m = msgs(u); if (!m.length) return;
-    tip = h('div', { class: 'ktip' }, h('b', null, kUnitLabel(u)), m.map(x => h('div', null, '⚠ ' + x)));
-    document.body.append(tip);
+    const m = msgs(u); if (!m.length) { kitTipHide(); curU = null; return; }
+    let tip = document.querySelector('.ktip');
+    if (!tip || curU !== u) { kitTipHide(); tip = h('div', { class: 'ktip' }, h('b', null, kUnitLabel(u)), m.map(x => h('div', null, '⚠ ' + x))); document.body.append(tip); curU = u; }
     const w = tip.offsetWidth, hh = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px';
     tip.style.top = (cy - hh - 14 < 8 ? cy + 18 : cy - hh - 14) + 'px';
   };
   const uOf = e => { const g = e.target.closest && e.target.closest('[data-u]'); return g ? g.getAttribute('data-u') : null; };
-  svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || box.classList.contains('dragging')) return; const u = uOf(e); if (u && msgs(u).length) show(u, e.clientX, e.clientY); else hide(); });
-  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hide(); });
-  svg.addEventListener('pointerdown', () => hide());
+  svg.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (box.classList.contains('dragging')) { kitTipHide(); return; } const u = uOf(e); if (u) show(u, e.clientX, e.clientY); else { kitTipHide(); curU = null; } });
+  svg.addEventListener('pointerleave', () => { kitTipHide(); curU = null; });
   let t0 = null;
-  svg.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; hide(); }, { passive: true });
+  svg.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() }; kitTipHide(); curU = null; }, { passive: true });
   svg.addEventListener('touchend', e => {
     if (!t0 || box.classList.contains('dragging')) return; const t = e.changedTouches[0];
     if (Date.now() - t0.at < 350 && Math.hypot(t.clientX - t0.x, t.clientY - t0.y) < 8) { const u = uOf(e); if (u) show(u, t.clientX, t.clientY); }
     t0 = null;
   });
-  window.addEventListener('scroll', hide, { passive: true, once: true });
 }
 function kitPlanView() {
+  kitTipHide();
   const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
   P.time = Object.assign({}, K_TIME0, P.time);
   const sc = kSchedule(P), chk = kCheck(P, sc);
