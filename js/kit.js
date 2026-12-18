@@ -340,7 +340,7 @@ async function kDeskSignPdf() {
     pg.textC(W / 2, 172, 'お名前（名字）が', { f: 'K', size: 30, a: 'middle' });
     pg.textC(W / 2, 272, '「' + dk.label + '」の方', { f: 'K', size: 84, a: 'middle', maxW: W - 110 });
     const kana = []; for (let i = dk.rows[0]; i <= dk.rows[dk.rows.length - 1]; i++) kana.push(i === 9 ? 'わ' : KROWS[i][1]);
-    const lines = kana.length > 3 ? [kana.slice(0, Math.ceil(kana.length / 2)), kana.slice(Math.ceil(kana.length / 2))] : [kana];
+    const half = Math.floor(kana.length / 2), lines = kana.length > 3 ? [kana.slice(0, half), kana.slice(half)] : [kana];
     lines.forEach((ln, li) => pg.textC(W / 2, 383 + li * 49, ln.join('　'), { f: 'K', size: 25, a: 'middle', ls: 1.5 }));
     pg.textC(W / 2, 383 + (lines.length - 1) * 49 + 62, '外国籍の方は、カタカナ表記の最初の文字でお並びください', { f: 'B', size: 12.5, a: 'middle' });
     pg.textC(W / 2, 544, ev.full, { size: 8.5, a: 'middle', fill: '#444444' });
@@ -386,7 +386,7 @@ async function kDeskPdf() { // 進行台（テーブルの数だけ）＋受付
 }
 
 // ---------- 7. 観客用QRポスター（A3縦・白黒） ----------
-function kQrUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '').replace(/login\/$/, ''); }
+function kQrUrl() { if (/^(localhost|127\.)/.test(location.hostname)) return 'https://awtm.kanagawa-aw.com/'; return location.origin + location.pathname.replace(/[^/]*$/, '').replace(/login\/$/, ''); }
 async function kQrPdf() {
   const ev = kEv(), D = await KP.doc(['B', 'K', 'BB'], ev.full + ' 観客用QRコード');
   const [W, H] = A3P, pg = D.page(W, H), url = kQrUrl();
