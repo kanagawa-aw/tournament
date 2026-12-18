@@ -177,26 +177,36 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 
 // ---------- 画面 ----------
 function bar() {
-  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), T.classes.map(c => h('option', { value: c.id, selected: c.id === ONLY }, shortTitle(c))));
+  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), T.classes.map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
   const views = [['sheets', 'トーナメント表'], ['winners', '入賞者一覧'], ['sns', 'インスタ用画像']];
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri', onclick: () => window.print() }, '印刷・PDFに保存') : h('button', { class: 'pri', onclick: async () => { for (const c of list()) { download(snsCanvas(c), shortTitle(c)); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const c of list()) { download(snsCanvas(c), shortTitle(c)); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' ? '用紙：A4縦' : '1080×1350（インスタの縦長）')];
 }
 const list = () => T.classes.filter(c => !ONLY || c.id === ONLY);
 function draw() {
   $('#bar').replaceChildren(...bar().filter(Boolean));
   let pg = document.getElementById('pagesz'); if (!pg) { pg = document.createElement('style'); pg.id = 'pagesz'; document.head.append(pg); }
-  pg.textContent = VIEW === 'winners' ? '@media print{@page{size:A4 portrait;margin:12mm}}' : '@media print{@page{size:A3 landscape;margin:6mm}}';
+  pg.textContent = VIEW === 'winners' ? '@media print{@page{size:A4 portrait;margin:12mm}}' : '@media print{@page{size:A3 landscape;margin:0}}';
   document.body.classList.toggle('a4', VIEW === 'winners');
   const root = $('#root');
   if (!T.classes.length) { root.replaceChildren(h('div', { class: 'wrap box' }, '確定したトーナメントがありません。')); return; }
   if (VIEW === 'winners') root.replaceChildren(winnersView());
   else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, list().map(c => { const cv = snsCanvas(c); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, shortTitle(c)) }, '画像を保存'))); })));
-  else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG(c)}</div>`).join(''); }
+  else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
+  document.title = pdfName();
 }
+// PDFに保存するときのファイル名（印刷画面の「PDFとして保存」で、この名前が最初から入る）
+function pdfName() {
+  if (VIEW === 'winners') return '入賞者一覧';
+  if (VIEW !== 'sheets') return '結果・印刷';
+  if (!ONLY) return 'トーナメント表_全クラス' + (FILLED ? '_結果入り' : '');
+  const c = T.byId[ONLY], i = T.classes.indexOf(c) + 1;
+  return String(i).padStart(2, '0') + '_' + shTitle(c).replace(/（(\d+)名）/, '_$1名').replace(/[\s　]+/g, '_') + (FILLED ? '_結果入り' : '');
+}
+function printNow() { document.title = pdfName(); window.print(); }
 (async () => {
   if (!pickTid()) { tournamentChooser($('#root'), () => location.reload()); return; }
   try {
@@ -208,7 +218,7 @@ function draw() {
     recompute();
   } catch (e) { $('#root').replaceChildren(h('div', { class: 'wrap box err' }, '読み込めませんでした：' + e.message)); return; }
   $('#ev').textContent = evTitle();
-  try { await Promise.all([document.fonts.load('40px "Bebas Neue"'), document.fonts.load('900 40px "Noto Sans JP"'), LOGO.decode()]); } catch (e) { }
+  try { await Promise.all([document.fonts.load('40px "Bebas Neue"'), document.fonts.load('900 40px "Noto Sans JP"'), document.fonts.load('700 20px "Noto Sans JP"'), document.fonts.load('400 20px "Noto Sans JP"'), LOGO.decode()]); } catch (e) { }
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   draw();
 })();

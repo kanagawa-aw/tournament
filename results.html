@@ -20,12 +20,13 @@
 .snsgrid .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .snsgrid canvas{width:100%;height:auto;display:block;border-radius:4px}
 @media print{
-  @page{size:A3 landscape;margin:6mm}
+  @page{size:A3 landscape;margin:0}
   body{background:#fff;color:#111}
   .winners{margin:0;border-radius:0}
   .bar,header.top{display:none}
-  .sheet{box-shadow:none;margin:0;width:100%;height:283mm;overflow:hidden;page-break-after:always;break-after:page;page-break-inside:avoid}
-  .sheet svg{width:auto;height:283mm;max-width:100%;margin:0 auto}
+  .sheet{box-shadow:none;margin:0;width:420mm;height:296.5mm;overflow:hidden;page-break-after:always;break-after:page;page-break-inside:avoid}
+  .sheet svg{width:420mm;height:296.5mm;margin:0}
+  html,body{margin:0;padding:0}
   .sheet:last-child{page-break-after:auto;break-after:auto}
   body.a4 .winners{padding:0}
 }
@@ -37,5 +38,7 @@ body.a4{}
 <div id="root"><div class="wrap muted">読み込み中…</div></div>
 <script src="js/config.js?v=202612180900"></script>
 <script src="js/common.js?v=202612180900"></script>
+<script src="js/chbracket.js?v=202612180900"></script>
+<script src="js/sheet.js?v=202612180900"></script>
 <script src="js/results.js?v=202612180900"></script>
 </body></html>
