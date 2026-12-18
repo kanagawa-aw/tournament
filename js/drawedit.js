@@ -70,8 +70,29 @@ async function deRename(d, mid, i) {
 }
 function deRemove(d, mid, i) {
   const m = deMatch(d, mid), name = m.slots[i][1];
-  deSet(d, mid, i, ['b']); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す（' + mid.replace(/^[AB]-/, '') + ' はBYE）');
+  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す（' + mid.replace(/^[AB]-/, '') + ' はBYE）'); if (f) deOp(d, f);
   return name;
+}
+// シードの選手が抜けて1回戦が「BYE 対 BYE」になったら、次で当たる隣の試合から1人を詰める
+// （隣の試合の2人が1回戦BYE・2回戦で対戦になり、2回戦を丸ごと飛ばす選手が出ないように）。詰めたときは操作の説明を返す
+function deFill(d, mid) {
+  const b = d.bracket, m = deMatch(d, mid);
+  if (!m || m.slots.some(x => x[0] !== 'b')) return '';
+  const nx = b.matches.find(x => x.br === 'W' && x.slots.some(y => y[0] === 'w' && y[1] === mid)); if (!nx) return '';
+  const sw = nx.slots.find(y => y[0] === 'w' && y[1] !== mid); const sm = sw && deMatch(d, sw[1]);
+  if (!sm || !(sm.br === 'W' && sm.rnd === 1) || sm.slots.filter(x => x[0] === 'n').length !== 2 || deLock(d.id, sm.id)) return '';
+  // どちらを詰めるか：ルールの注意（同じチーム・敗者復活1回戦など）が少ないほう
+  let best = null;
+  [0, 1].forEach(k => {
+    const keep = clone(b.matches); const mm = deMatch(d, mid), ss = deMatch(d, sm.id);
+    mm.slots[0] = ss.slots[k]; mm.slots[1] = ['b']; ss.slots[k] = ['b'];
+    const w = deWarn(d).length; const who = mm.slots[0][1];
+    b.matches = keep;
+    if (!best || w < best.w) best = { k, w, who };
+  });
+  const mm = deMatch(d, mid), ss = deMatch(d, sm.id);
+  mm.slots[0] = ss.slots[best.k]; mm.slots[1] = ['b']; ss.slots[best.k] = ['b'];
+  return deTitle(d) + '：' + best.who + ' を ' + sm.id.replace(/^[AB]-/, '') + ' から ' + mid.replace(/^[AB]-/, '') + ' へ詰める（BYE同士の試合をなくす）';
 }
 // 空いているBYEを探す（同じチームの選手と1回戦で当たらない枠を優先）
 function deOpenByes(d) {
@@ -114,7 +135,7 @@ async function deAdd(d, mid, i) {
     const fm = f.bracket.matches.find(m => m.br === 'W' && m.rnd === 1 && m.slots.some(s => s[0] === 'n' && s[1] === name));
     const lk = fm && deLock(fid, fm.id); if (lk) return toast(deTitle(f) + '：' + lk, 5000);
     const fi = fm.slots.findIndex(s => s[0] === 'n' && s[1] === name);
-    fm.slots[fi] = ['b']; deSync(DE.ed, f); deOp(f, deTitle(f) + '：' + name + ' を ' + deTitle(d) + ' へ移す');
+    fm.slots[fi] = ['b']; const fl = deFill(f, fm.id); deSync(DE.ed, f); deOp(f, deTitle(f) + '：' + name + ' を ' + deTitle(d) + ' へ移す'); if (fl) deOp(f, fl);
     deSet(d, mid, i, ['n', name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(f) + ' から移す（' + mid.replace(/^[AB]-/, '') + '）');
     return;
   }
@@ -136,7 +157,7 @@ async function deMove(d, mid, i) {
   const t = deDiv(r);
   if ((t.bracket.names || []).includes(name)) return toast(name + ' は ' + deTitle(t) + ' にもう入っています', 4000);
   const bm = dePickBye(t, name); if (!bm) return toast(deTitle(t) + ' に空いている枠がありません（組み直しが必要です）', 6000);
-  deSet(d, mid, i, ['b']); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(t) + ' へ移す');
+  deSet(d, mid, i, ['b']); const fl = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(t) + ' へ移す'); if (fl) deOp(d, fl);
   bm.slots[bm.slots.findIndex(s => s[0] === 'b')] = ['n', name]; deSync(DE.ed, t); deOp(t, deTitle(t) + '：' + name + ' を ' + deTitle(d) + ' から移す（' + bm.id.replace(/^[AB]-/, '') + '）');
 }
 function deDoSwap(d, mid, i) {
