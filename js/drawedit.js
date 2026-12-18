@@ -252,7 +252,7 @@ function deTap(d, m) {
   if (!(m.br === 'W' && m.rnd === 1)) return toast('変えられるのは1回戦の枠です');
   const lk = deLock(d.id, m.id); if (lk) return toast(lk, 4000);
   modal(close => {
-    const act = (label, fn, cls) => h('button', { class: (cls || '') + ' en', onclick: async () => { close(); deStart(); const D2 = deDiv(d.id); await fn(D2); render(true); } }, label);
+    const act = (label, fn, cls) => h('button', { class: (cls || '') + ' en', onclick: async () => { close(); deStart(); const D2 = deDiv(d.id); await fn(D2); if (DE && !DE.ops.length) DE = null; render(true); } }, label);
     const rows = mm.slots.map((s, i) => {
       if (deSwap) return h('div', { class: 'de-row' }, h('b', null, s[0] === 'n' ? s[1] : 'BYE'), act('SWAP HERE', D2 => deDoSwap(D2, m.id, i), 'pri'));
       if (s[0] === 'n') return h('div', { class: 'de-row' }, h('b', null, s[1]),
