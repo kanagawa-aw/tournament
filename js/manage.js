@@ -200,8 +200,6 @@ function hasAnyResults() { return S && (Object.keys(S.results).length || Object.
 
 // ---------- タブ：選手登録 ----------
 function age(birth) { if (!birth || !SETUP.meta.date) return ''; const d = SETUP.meta.date.replace(/\./g, '-'); const [y, m, dd] = birth.split('-').map(Number); const [Y, M, D] = d.split('-').map(Number); if (!y || !Y) return ''; return (Y - y - ((M < m || (M === m && D < dd)) ? 1 : 0)) + '歳'; }
-let entSub = 'players';
-const ENTRY_UI = () => lsGet('entryUI', 'A');
 function tabPlayers() {
   if (imp) return importView();
   loadPrivate();
@@ -210,17 +208,8 @@ function tabPlayers() {
   const pend = APPS.filter(a => a.st === 'new');
   const nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
   const addCards = () => h('div', { class: 'big3 addc' }, file,
-    h('button', { class: 'card2', onclick: () => importMenu(file) }, ej('IMPORT', 'まとめて読み込む'), h('span', { class: 'cd' }, 'Excel・CSV・PDF・Googleスプレッドシート')),
+    h('button', { class: 'card2', onclick: () => importMenu(file) }, ej('IMPORT', 'エントリーデータの入ったファイルを読み込む'), h('span', { class: 'cd' }, 'Excel・CSV・PDF・Googleスプレッドシート')),
     h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
-  if (ENTRY_UI() === 'B') {
-    const seg = [['players', 'PLAYERS', '選手 ' + SETUP.players.length], ['requests', 'REQUESTS', '申し込み ' + pend.length], ['add', 'ADD', '登録する']];
-    return [
-      h('div', { class: 'seg' }, seg.map(([k, en, ja]) => h('button', { class: k === entSub ? 'act' : '', onclick: () => { entSub = k; render(true); } }, ej(en, ja), k === 'requests' && pend.length ? h('i', { class: 'dot' }, pend.length) : null))),
-      entSub === 'players' ? [h('div', { class: 'muted cnt' }, '選手 ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList()]
-        : entSub === 'requests' ? [appsBox(pend, entryBar())]
-        : [secH('ADD PLAYERS', '選手を登録する'), addCards()],
-    ];
-  }
   return [
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
     appsBox(pend, entryBar()),
