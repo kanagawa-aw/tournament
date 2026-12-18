@@ -266,8 +266,25 @@ function render(force) {
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'PREPARE　準備'), h('div', { class: 'gb' }, ADMIN_TABS.map((t, i) => tb(t, i + 1)))), h('div', { class: 'sep' }),
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))))
     : h('div', { class: 'tabs grouped one' }, back, h('div', { class: 'sep' }), h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, tabs.map(t => tb(t, 0)))));
-  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営'))),
-    bar, fns[tab]()]);
+  const nv = adm ? lsGet('navUI', '') : '';
+  const go = k => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); };
+  let bar2 = bar;
+  if (nv === 'menu') {
+    const cur = tabs.find(t => t[0] === tab), si = ADMIN_TABS.findIndex(t => t[0] === tab);
+    const openMenu = () => modal(close => [h('div', { class: 'nmenu' },
+      h('div', { class: 'gl' }, 'PREPARE　準備'), ADMIN_TABS.map((t, i) => h('button', { class: 'mi' + (t[0] === tab ? ' act' : ''), onclick: () => { close(null); go(t[0]); } }, h('span', { class: 'n' }, i + 1), h('b', null, t[1]), h('small', null, t[2]), stepDone(t[0]) ? h('span', { class: 'ck' }, '✓') : null)),
+      h('div', { class: 'gl' }, 'EVENT DAY　当日'), DAY_TABS.map(t => h('button', { class: 'mi' + (t[0] === tab ? ' act' : ''), onclick: () => { close(null); go(t[0]); } }, h('span', { class: 'n' }), h('b', null, t[1]), h('small', null, t[2])))),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CLOSE'))]);
+    bar2 = h('div', { class: 'nav1' }, h('button', { class: 'nb', onclick: goHome }, '← EVENTS'),
+      h('button', { class: 'ncur', onclick: openMenu }, h('span', { class: 'en' }, (si >= 0 ? (si + 1) + '. ' : '') + cur[1]), h('small', null, cur[2]), h('span', { class: 'dn' }, '▾')),
+      si >= 0 ? h('div', { class: 'dots' }, ADMIN_TABS.map((t, i) => h('i', { class: (i === si ? 'on' : '') + (stepDone(t[0]) ? ' ok' : '') }))) : null);
+  } else if (nv === 'slim') {
+    bar2 = h('div', { class: 'nav2' }, h('button', { class: 'nb', onclick: goHome }, '← EVENTS'),
+      h('div', { class: 'nrow' }, h('span', { class: 'gl' }, '準備'), ADMIN_TABS.map((t, i) => h('button', { class: t[0] === tab ? 'act' : '', onclick: () => go(t[0]) }, t[1], stepDone(t[0]) ? ' ✓' : '')),
+        h('span', { class: 'gl' }, '当日'), DAY_TABS.map(t => h('button', { class: t[0] === tab ? 'act' : '', onclick: () => go(t[0]) }, t[1]))));
+  }
+  renderKeep(root, () => [nv ? null : h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営'))),
+    bar2, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
 function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
