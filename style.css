@@ -415,7 +415,7 @@ a.tile:hover{border-color:#6b5a2e}
   .vis{grid-template-columns:1fr}.vo{display:flex;align-items:center;gap:12px}.vo .vh{flex:1}.vo.on .vh::before{float:none;margin-right:6px}.vp{flex:0 0 140px}.ph{margin-top:0;min-height:70px}
 }
 @media(max-width:600px){.tabs.grouped.one{flex-wrap:nowrap}.tabs.grouped.one .grp{flex:1 1 auto}}
-@media(max-width:600px){.tabs.grouped .gb{flex-wrap:wrap}.tabs.grouped .gb button{flex:1 1 30%}}
+@media(max-width:600px){.tabs.grouped:not(.one) .gb{flex-wrap:wrap}.tabs.grouped:not(.one) .gb button{flex:1 1 30%}}
 /* ===== EVENT KIT（大会運営キット） ===== */
 .kzip{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#2b2a24,#24272c);border:1px solid #6b5a2e;border-radius:14px;padding:14px 16px;margin:12px 0 16px}
 .kzip button.pri.big{width:auto;font-family:var(--head);font-size:22px;letter-spacing:.1em;padding:10px 22px;font-weight:400}
