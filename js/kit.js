@@ -588,8 +588,22 @@ async function kQrPdf() {
   pg.rect(36, 36, W - 72, H - 72, { stroke: '#000', sw: 3, r: 24 });
   const lg = await D.img('img/kit/jawa_gray.png'); pg.fit(lg, W / 2 - 115, 90, 230, 87);
   // 1段目：日付、2段目：大会名
-  if (ev.date) pg.text(W / 2, 232, ev.date, { f: 'BB', size: 40, a: 'middle', ls: 4 });
-  pg.text(W / 2, ev.date ? 292 : 270, ev.name, { f: 'BB', size: 50, a: 'middle', ls: 3, maxW: W - 140 });
+  // 大会名が長いときは、区切り（スペース）で2行にする
+  const mw = W - 140, nm = ev.name, fits = (t, z) => pg.tw(t, z, 'BB', 3 * z / 50) <= mw;
+  let lines = [nm];
+  if (!fits(nm, 34)) {
+    const sp = [...nm.matchAll(/[ 　]/g)].map(m => m.index);
+    if (sp.length) { const mid = nm.length / 2, i = sp.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0]; lines = [nm.slice(0, i).trim(), nm.slice(i + 1).trim()]; }
+    else { const i = Math.ceil(nm.length / 2); lines = [nm.slice(0, i), nm.slice(i)]; }
+  }
+  if (lines.length === 1) {
+    if (ev.date) pg.text(W / 2, 232, ev.date, { f: 'BB', size: 40, a: 'middle', ls: 4 });
+    pg.text(W / 2, ev.date ? 292 : 270, nm, { f: 'BB', size: 50, a: 'middle', ls: 3, maxW: mw });
+  } else {
+    if (ev.date) pg.text(W / 2, 214, ev.date, { f: 'BB', size: 30, a: 'middle', ls: 3 });
+    const z = Math.min(34, ...lines.map(t => { let k = 34; while (k > 14 && !fits(t, k)) k -= 0.5; return k; }));
+    lines.forEach((t, k) => pg.text(W / 2, (ev.date ? 256 : 246) + k * (z + 9), t, { f: 'BB', size: z, a: 'middle', ls: 3 * z / 50 }));
+  }
   pg.line(W / 2 - 212, 326, W / 2 + 212, 326, { sw: 2 });
   pg.text(W / 2, 418, 'BRACKET & RESULTS', { f: 'BB', size: 113, a: 'middle', ls: 3.5, maxW: W - 140 });
   pg.text(W / 2, 482, 'トーナメント表・試合結果', { f: 'K', size: 26, a: 'middle', ls: 8 });
