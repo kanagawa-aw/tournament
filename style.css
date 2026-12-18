@@ -569,3 +569,6 @@ details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
 .mrow select{width:100%}.mrow .ex{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:600px){.mrow{grid-template-columns:96px 1fr}.mrow .ex{grid-column:2;margin-top:-4px}}
 .it .badge{white-space:nowrap;flex:0 0 auto}
+.vis.two{grid-template-columns:repeat(2,1fr)}.vis.two+.box.urls{margin-top:8px}
+@media (max-width:600px){.vis.two{grid-template-columns:1fr 1fr}.vis.two .vo{display:block}}
+@media (max-width:600px){.vis.two .vo.on .vh::before{float:right;margin:0}}

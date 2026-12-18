@@ -212,7 +212,7 @@ function tabPlayers() {
     h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
   return [
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
-    appsBox(pend, entryBar()),
+    appsBox(pend),
     secH('PLAYERS', '登録済み ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList(),
   ];
 }
@@ -228,12 +228,6 @@ function playerList() {
         h('div', { class: 'chips' }, entriesOf(p).map(d => h('span', { class: 'chip' + (d.fixed ? ' fx' : '') }, d.title)))),
       h('span', { class: 'badge' }, '編集')); })),
     list.length > 300 ? h('div', { class: 'muted' }, '検索で絞ってください（300名まで表示）') : null];
-}
-// 申し込みフォームの受付
-function entryBar() {
-  const on = !!SETUP.meta.entryOpen;
-  return h('div', { class: 'box stat' }, h('span', { class: 'pill ' + (on ? 'on' : 'off') }, h('i'), on ? '受付中' : '停止中'), h('span', { class: 'grow muted' }, '選手が自分で申し込むフォーム'),
-    h('button', { class: on ? '' : 'pri', onclick: () => { if (!catsOf().length) return toast('先に SETUP でクラス・階級を登録してください', 4000); saveSetup(ed => { ed.meta.entryOpen = !ed.meta.entryOpen; }, on ? '申し込みの受付を停止' : '申し込みの受付を開始'); } }, on ? 'CLOSE ENTRY' : 'OPEN ENTRY'));
 }
 async function importMenu(file) {
   const it = (k, t, d) => h('button', { class: 'mi', onclick: () => { if (k === 'file') { close0(null); file.click(); } else close0(k); } }, h('b', null, t), h('span', { class: 'cd' }, d));
@@ -689,7 +683,9 @@ function tabPublish() {
   if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
   const lv = pubIdx ? pubLevel() : null;
   const base = siteBase();
-  const urls = [['観客・選手用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID], ['エントリーフォーム', base + 'entry.html?t=' + TID]];
+  const urls = [['観客・選手用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID]];
+  const eon = !!SETUP.meta.entryOpen;
+  const eopt = (v, en, ja) => h('div', { class: 'vo' + (eon === v ? ' on' : ''), onclick: () => eon !== v && setEntry(v) }, h('div', { class: 'vh' }, ej(en, ja)));
   const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
   return [
     secH('VISIBILITY', '観客にどこまで見せるか選ぶ'),
@@ -697,10 +693,22 @@ function tabPublish() {
       opt('hidden', 'HIDDEN', '観客には見せない', h('div', { class: 'ghost' }, '一覧に大会が出ない')),
       opt('listed', 'LISTED', '大会名だけ見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, '開いても表は見られない')]),
       opt('live', 'LIVE', '表と結果も見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
+    secH('ENTRY FORM', '選手の申し込みフォーム'),
+    h('div', { class: 'vis two' },
+      eopt(true, 'OPEN', '申し込みを受け付ける'), eopt(false, 'CLOSED', '受け付けない')),
+    h('div', { class: 'box urls' }, urlRow('エントリーフォーム', base + 'entry.html?t=' + TID)),
     secH('LINKS', 'URL・QRコード'),
-    h('div', { class: 'box urls' }, urls.map(([l, u]) => h('div', { class: 'url' }, h('div', null, h('b', null, l), h('a', { class: 'ulink', href: u, target: '_blank', rel: 'noopener' }, h('code', null, u.replace(/^https?:\/\//, '')))),
-      h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr(l, u) }, 'QR')))),
+    h('div', { class: 'box urls' }, urls.map(([l, u]) => urlRow(l, u))),
   ];
+}
+function urlRow(l, u) {
+  return h('div', { class: 'url' }, h('div', null, h('b', null, l), h('a', { class: 'ulink', href: u, target: '_blank', rel: 'noopener' }, h('code', null, u.replace(/^https?:\/\//, '')))),
+    h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr(l, u) }, 'QR'));
+}
+async function setEntry(v) {
+  if (v && !catsOf().length) return toast('先に SETUP でクラス・階級を登録してください', 4000);
+  if (!await askOk('申し込みフォーム', h('p', null, v ? '申し込みの受付を始めます。' : '申し込みの受付を止めます。'), 'OK')) return;
+  await saveSetup(ed => { ed.meta.entryOpen = v; }, v ? '申し込みの受付を開始' : '申し込みの受付を停止');
 }
 async function setLevel(k) {
   const nm = { hidden: 'HIDDEN（観客には見せない）', listed: 'LISTED（大会名だけ見せる）', live: 'LIVE（表と結果も見せる）' }[k];
