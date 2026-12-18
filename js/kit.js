@@ -90,12 +90,16 @@ const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールど�
   },
   final: K_HANDS.flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
   time: { start: '11:00', right: '13:00', min: 2, final: '16:00' },
+  staff: { A: { ref: ['関谷', '小椎尾', '平野'], run: ['関谷'] }, B: { ref: ['加藤', '神野', '田中'], run: ['星野', '三郎'] }, C: { ref: ['花井', '河合', '政虎'], run: ['佐藤', '加藤'] }, D: { ref: ['佐藤', '金丸', '芝岡'], run: ['古屋'] } },
 };
 function kPlan() {
   const m = SETUP.meta || {}, n = Math.max(1, Math.min(12, +m.tables || TABLES || 4)), units = kUnits();
   const divKeys = kDivs().map(kDivKey);
   let src = m.kitPlan ? JSON.parse(JSON.stringify(m.kitPlan)) : null;
-  if (!src && /MUSCLE GATE/.test(m.name || '') && m.date === '2026.12.20') src = JSON.parse(JSON.stringify(K_PRESET_1220));
+  const is1220 = /MUSCLE GATE/.test(m.name || '') && m.date === '2026.12.20';
+  if (!src && is1220) src = JSON.parse(JSON.stringify(K_PRESET_1220));
+  const staffSrc = (src && src.staff) || (is1220 ? K_PRESET_1220.staff : {}), staff = {};
+  for (let i = 0; i < n; i++) { const t = K_LET(i), x = staffSrc[t] || {}; staff[t] = { ref: x.ref || '', run: x.run || '' }; }
   const time = Object.assign({}, K_TIME0, src && src.time);
   let tables;
   if (!src) tables = kAutoPlan(n, time).tables;
@@ -119,8 +123,12 @@ function kPlan() {
   const final = ((src && src.final) || []).filter(k => divKeys.includes(k));
   const cats = (m.categories || []).map(c => kGroup(c.group).code);
   divKeys.filter(k => !final.includes(k)).sort((a, b) => { const [ca, ha] = a.split('|'), [cb, hb] = b.split('|'); return (ha === hb ? 0 : ha === 'レフト' ? -1 : 1) || cats.indexOf(ca) - cats.indexOf(cb); }).forEach(k => final.push(k));
-  return { tables, final, desks: Math.max(1, Math.min(6, +((src && src.desks) || 2))), time };
+  return { tables, final, desks: Math.max(1, Math.min(6, +((src && src.desks) || 2))), time, staff };
 }
+// 担当（1テーブル各4人まで）
+const K_STAFF_N = 4;
+function kStaff4(v) { const a = Array.isArray(v) ? v : String(v || '').split(/[、,，・\s]+/); const r = a.map(x => String(x || '').trim()).slice(0, K_STAFF_N); while (r.length < K_STAFF_N) r.push(''); return r; }
+const kStaffTxt = (a, sep) => kStaff4(a).filter(Boolean).join(sep);
 // レフトはレフトの最後、ライトはライトの最後へ
 function kPutUnit(list, u) { const hd = u.split('|')[1]; if (hd === 'ライト') list.push(u); else { const i = list.findIndex(x => x.split('|')[1] === 'ライト'); list.splice(i < 0 ? list.length : i, 0, u); } }
 function kUnitSize(u) { const i = kUnitInfo(u); return i ? i.n : 0; }
@@ -741,11 +749,23 @@ function kTimelineSVG(P, sc, opt) {
     }
     y = Math.max(y + 70, oy) + 10;
   }
+  if (opt.staff) {
+    const st = t => ({ ref: kStaffTxt((opt.staff[t] || {}).ref, '、'), run: kStaffTxt((opt.staff[t] || {}).run, '・') });
+    const rows = keys.filter(t => st(t).ref || st(t).run);
+    if (rows.length) {
+      y += 14; T(L - 30, y, '担当表', 13, { b: 1 }); y += 14;
+      const cw = [80, 330, 160], rh = 22, x0 = L - 20; let x;
+      const row = (cells, fill, b) => { x = x0; cells.forEach((c, i) => { Rr(x, y, cw[i], rh, fill, '#555', 0.6); T(x + cw[i] / 2, y + rh / 2 + 4.5, c, 12, { a: 'middle', b }); x += cw[i]; }); y += rh; };
+      row(['テーブル', 'レフリー', '進行'], '#e8e8e8', 1);
+      rows.forEach(t => row([t, st(t).ref, st(t).run], '#fff', 0));
+      y += 10;
+    }
+  }
   return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Math.ceil(y) + '" width="' + W + '" height="' + Math.ceil(y) + '"><rect x="0" y="0" width="' + W + '" height="' + Math.ceil(y) + '" fill="#fff"/>' + out.join('') + '</svg>', w: W, h: y, geo: { L, px, t0, gy, rowH, keys } };
 }
 async function kTimetablePdf(post) {
   const ev = kEv(), P = kPlan(), sc = kSchedule(P), D = await KP.doc(['R', 'B', 'BB'], ev.full + ' タイムスケジュール');
-  const [W, H] = post ? A3L : A4L, m = post ? 20 : 14, pg = D.page(W, H), tl = kTimelineSVG(P, sc, { post }), sc2 = Math.min((W - m * 2) / tl.w, (H - m * 2) / tl.h);
+  const [W, H] = post ? A3L : A4L, m = post ? 20 : 14, pg = D.page(W, H), tl = kTimelineSVG(P, sc, { post, staff: post ? null : P.staff }), sc2 = Math.min((W - m * 2) / tl.w, (H - m * 2) / tl.h);
   pg.svg(tl.svg.replace(/<rect x="0" y="0" width="1190"[^>]*\/>/, ''), (W - tl.w * sc2) / 2, m, sc2);
   if (post) return D.save();
   // スタッフ用QR（右下）
@@ -1108,11 +1128,16 @@ function kitPlanView() {
   const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
     h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
     h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.final, i, -1) }, '▲'), h('button', { disabled: i === P.final.length - 1, onclick: () => mv(P.final, i, 1) }, '▼'))); }));
+  P.staff = P.staff || {};
+  const sin = (t, k, i) => h('input', { type: 'text', value: kStaff4((P.staff[t] || {})[k])[i], onchange: e => { const x = P.staff[t] = { ref: kStaff4((P.staff[t] || {}).ref), run: kStaff4((P.staff[t] || {}).run) }; x[k][i] = e.target.value.trim(); touch(); } });
+  const sgrp = (t, k, en, ja) => h('div', { class: 'ksg' }, h('span', { class: 'ksl' }, en, h('small', null, ja)), h('div', { class: 'ks4' }, [0, 1, 2, 3].map(i => sin(t, k, i))));
+  const staffBox = h('div', { class: 'kstaff' }, keys.map(t => h('div', { class: 'ksr' }, h('b', null, h('i', null, 'TABLE '), t), sgrp(t, 'ref', 'REFEREE', 'レフリー'), sgrp(t, 'run', 'OFFICIAL', '進行'))));
   const desks = h('div', { class: 'kchips big' }, [1, 2, 3, 4].map(n => h('button', { class: P.desks === n ? 'on' : '', onclick: () => { P.desks = n; touch(); } }, n)));
   return [
     secH('TABLE PLAN', '予選のテーブル割り当て・時間（' + keys.length + '台）'), timeRow, check, tt,
     h('details', { class: 'kdet', open: kitOpen === 'list', ontoggle: e => { kitOpen = e.target.open ? 'list' : (kitOpen === 'list' ? '' : kitOpen); } }, h('summary', null, h('span', { class: 'ksT' }, 'LIST'), h('span', { class: 'ksS' }, '　一覧で直す')), h('div', { class: 'ktables' }, tbl)),
     secH('FINAL ORDER', '決勝の順番'), fin,
+    secH('STAFF', 'テーブルの担当'), staffBox,
     secH('CHECK-IN DESKS', '受付の数'), desks,
   ];
 }
