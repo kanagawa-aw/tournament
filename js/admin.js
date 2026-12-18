@@ -122,6 +122,7 @@ function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, m
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
 async function editMatch(c, m, r) {
   if (SAVING.has(c.id + '|' + m.id)) { toast('この試合は保存中です。少しお待ちください'); return; }
+  if (matchLocked(c, m.id)) { toast('STARTを押してから入力してください'); return; }
   await modal(close => {
     const kids = [h('h3', null, shortTitle(c) + '　' + m.id)];
     const names = r.parts.map(p => p.k === 'n' ? p.name : null);

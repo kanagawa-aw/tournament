@@ -270,7 +270,7 @@ function tableCard(it) {
 function classState(c) {
   if (!RS[c.id]) return '';
   if (placings(c).first) return 'done';
-  return clsStarted(c) ? 'live' : '';
+  return clsLive(c) ? 'live' : ''; // 本戦・敗者復活が終わったら、次（AB決・決勝）のSTARTまでLIVEを消す
 }
 // クラスの試合が始まっているか（結果が1つでもある／進行スタッフが「開始」を押した）
 // 進行の単位（それぞれの担当者が「開始」を押して始める）
@@ -289,6 +289,10 @@ function trashIcon() { const s = h('span', { class: 'ico' }); s.innerHTML = '<sv
 function homeHead(ja) { document.querySelector('header h1').replaceChildren(ej('EVENTS', ja)); }
 function unitEn(u) { return { A: 'BLOCK A', B: 'BLOCK B', M: 'PLAYOFF', F: 'FINAL', main: 'CLASS' }[u] || u; }
 function unitName(u) { return { A: 'Aブロック', B: 'Bブロック', M: 'AB決（M1〜M3）', F: '決勝', main: 'このクラス' }[u] || u; }
+// 試合がどの単位（ブロック・AB決・決勝）に入るか
+function unitOfMatch(c, id) { return unitsOf(c).find(u => unitLane(c, u).includes(id)) || unitsOf(c)[0]; }
+// 開始前（STARTを押す前）の試合は結果を入れられない。結果がすでにある試合は訂正できる
+function matchLocked(c, id) { return !S.results[c.id + '|' + id] && !unitStarted(c, unitOfMatch(c, id)); }
 function unitHasResults(c, u) { return unitLane(c, u).some(id => S.results[c.id + '|' + id]); }
 function unitStarted(c, u) {
   const k = c.id + ':' + u, first = unitsOf(c)[0];
@@ -296,6 +300,9 @@ function unitStarted(c, u) {
     || u === first && (!!(S.started && S.started[c.id]) || lsGet('start_' + TID + '_' + c.id, '') === '1'); // 以前の形式（クラス単位の開始）
 }
 function clsStarted(c) { return Object.keys(S.results).some(k => k.startsWith(c.id + '|')) || unitsOf(c).some(u => unitStarted(c, u)); }
+// いま競技中か：STARTを押した単位に、まだ終わっていない試合がある
+function unitLive(c, u) { const R = RS[c.id] || {}; return unitStarted(c, u) && unitLane(c, u).some(id => R[id] && ['ready', 'wait'].includes(R[id].status)); }
+function clsLive(c) { return unitsOf(c).some(u => unitLive(c, u)); }
 function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
 // クラスの選択：システムの色に合わせた、独自のドロップダウン（どのブラウザでも同じ見た目）
 let cselOpen = false;

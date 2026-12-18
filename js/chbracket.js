@@ -40,7 +40,8 @@ function bkCard(c, m, x, y, opt) {
   });
   const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
     h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
-  const noTap = ['bye', 'void', 'skip'].includes(r.status); // 対戦相手がいない試合は押せない
+  const noTap = ['bye', 'void', 'skip'].includes(r.status) // 対戦相手がいない試合は押せない
+    || !!(opt && opt.unitCtl && matchLocked(c, m.id)); // 試合進行：STARTを押す前の試合は押せない
   if (opt && opt.onclick && (!noTap || opt.tapAll)) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');
   return el;
 }
