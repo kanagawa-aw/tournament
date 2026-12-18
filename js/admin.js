@@ -159,7 +159,7 @@ function tabInput() {
     } }, '↺ RESET RESULTS')) : null];
 }
 // STARTボタンの表記：予選（本戦・敗者復活）／A・B決定戦／決勝戦
-function startLabel(u) { return u === 'F' ? ['START FINAL', '決勝戦を開始する'] : u === 'M' ? ['START PLAYOFF', 'A・B決定戦を開始する'] : ['START QUALIFYING', '予選を開始する']; }
+function startLabel(u) { return u === 'F' ? ['START FINAL', '決勝戦を開始する'] : u === 'M' ? ['START PLAYOFF', 'A・Bブロック決定戦を開始する'] : ['START QUALIFYING', '予選を開始する']; }
 // 単位（ブロック・AB決・決勝）ごとの「開始する」「中止する」
 function unitCtl(c, u) {
   const R = RS[c.id], lane = unitLane(c, u);
