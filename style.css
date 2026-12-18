@@ -241,6 +241,7 @@ button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}
 button.sm{font-size:12px;padding:5px 10px;opacity:.85}
 /* 運営・スタッフ画面：カーソルを合わせた組み合わせを枠で囲む */
 .bk-wrap.ed .bk-m{cursor:pointer}.bk-wrap.ed .bk-m.notap{cursor:default}
+.bk-wrap.ed .bk-m.notap .bk-r{cursor:default}
 .bk-wrap.ed .bk-m:not(.notap):hover .bk-box{outline:1px solid rgba(255,255,255,.55);outline-offset:3px;border-radius:6px}
 /* 大会の一覧：カード全体を押せる見た目に */
 .list .it.tour{cursor:pointer;padding:14px 14px 14px 16px;border-color:#4a4536;transition:border-color .15s,background .15s,transform .15s}
