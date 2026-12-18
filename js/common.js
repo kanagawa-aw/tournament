@@ -248,7 +248,7 @@ function podium(pl) {
     const L = len(name), sz = L > 16 ? ' xl' : L > 9 ? ' lg' : '';
     const W = Math.max(1, ...String(name || '').split(/(?<=[\s・＝=\-])/).map(t => len(t.trim()))); // いちばん長い区切りが1行に入る大きさにする
     return h('div', { class: 'pd-p pd' + rank + (name ? '' : ' none') }, cr, h('div', { class: 'pd-en' }, en),
-      nmWrap(h('div', { class: 'pd-nm' + sz, style: '--n:' + (W + 0.4).toFixed(1) }), name || '未定'), h('div', { class: 'pd-st' }, h('span', { class: 'pd-md' }, String(rank))));
+      nmWrap(h('div', { class: 'pd-nm' + sz, style: '--n:' + (W + 0.4).toFixed(1) }), name || '—'), h('div', { class: 'pd-st' }, h('span', { class: 'pd-md' }, String(rank))));
   };
   return h('div', { class: 'pod-w' }, h('div', { class: 'pod' }, col(2, '2ND', pl.second), col(1, 'CHAMPION', pl.first), col(3, '3RD', pl.third)), h('div', { class: 'pod-base' }));
 }
@@ -258,7 +258,7 @@ function resultBox(c) {
     h('div', { class: 'res2-h' }, ej('FINAL RESULTS', '最終結果')),
     podium(pl),
     h('div', { class: 'res2-q' }, h('span', { class: 'q-h' }, ej('FINALISTS', '決勝進出')),
-      h('span', null, h('small', null, '全勝'), R[q.all].winner || '未定'), h('span', null, h('small', null, '1敗'), R[q.one].winner || '未定')));
+      h('span', null, h('small', null, '全勝'), R[q.all].winner || h('span', { class: 'q-none' }, '—')), h('span', null, h('small', null, '1敗'), R[q.one].winner || h('span', { class: 'q-none' }, '—'))));
 }
 function classView(c, opt) {
   const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];

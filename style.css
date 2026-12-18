@@ -537,3 +537,4 @@ body.kpv-open{overflow:hidden}
 .kpv-no{position:absolute;right:6px;top:-2px;transform:translateY(-100%);color:var(--sub);font-size:11px}
 .kpv-pg .kpv-no{top:auto;bottom:-14px;transform:none}
 @media(max-width:600px){.kpv-bar{padding:8px 10px;gap:6px}.kpv-t{width:100%}.kpv-t b{font-size:19px}.kpv-bar button{padding:6px 10px;font-size:14px}}
+.res2-q .q-none{color:#6d7077;font-weight:400}
