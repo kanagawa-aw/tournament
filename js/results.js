@@ -170,18 +170,33 @@ function snsCanvas(c) {
   g.textAlign = 'right'; g.fillStyle = GOLD; g.font = `400 34px ${B}`; g.fillText(sp('OFFICIAL RESULTS', 2), W - X, 96);
   g.fillStyle = '#8d8f95'; g.font = `400 30px ${B}`; g.fillText(sp(enDate(T.event.date), 1), W - X, 134);
   g.textAlign = 'left'; g.fillStyle = '#fff'; fitTextL(g, T.event.name || '', X, 214, W - X * 2, 40, '700', F);
-  g.fillStyle = GOLD; g.fillRect(X, 244, 64, 5);
   // クラス名（大きく）
   g.textBaseline = 'alphabetic';
-  let z = 150; g.font = `400 ${z}px ${B}`;
-  const nmW = () => g.measureText(cl.name).width, wtW = () => { g.font = `400 ${z}px ${B}`; return g.measureText(cl.wt).width; };
-  while (z > 70) { g.font = `400 ${z}px ${B}`; const w1 = nmW(); g.font = `400 ${z}px ${B}`; if (w1 + (cl.wt ? 24 + wtW() : 0) <= W - X * 2) break; z -= 4; }
-  g.font = `400 ${z}px ${B}`; g.fillStyle = '#fff'; g.fillText(cl.name, X - 4, 380);
-  if (cl.wt) { const w1 = g.measureText(cl.name).width; g.fillStyle = gold(0, 380 - z, 0, 380); g.fillText(cl.wt, X - 4 + w1 + 24, 380); }
+  const mode = window.SNS_CLS || 'A', lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], bx = mode === 'B' && lt;
+  if (!bx) { g.fillStyle = GOLD; g.fillRect(X, 244, 64, 5); }
+  const two = (a1, a2, f1, f2, x0, maxW, z0) => { // a1 白・a2 金 を1行に（入りきらなければ縮小）
+    let z = z0; for (; z > 60; z -= 4) { g.font = `${f1(z)}`; const w1 = g.measureText(a1).width; g.font = `${f2(z)}`; if (w1 + (a2 ? 24 + g.measureText(a2).width : 0) <= maxW) break; }
+    g.font = f1(z); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(a1, x0, 380); const w1 = g.measureText(a1).width;
+    if (a2) { g.font = f2(z); g.fillStyle = gold(0, 380 - z, 0, 380); g.fillText(a2, x0 + w1 + 24, 380); }
+  };
+  if (mode === 'C') { // 元のクラス名（日本語）
+    const jp = String(c.group || shortTitle(c)).replace(/[（(].*$/, '').replace(/[\s　]+/g, ' ').trim(), m2 = jp.match(/^(\S+)\s+(.+)$/);
+    two(m2 ? m2[1] : jp, m2 ? m2[2] : '', z => `900 ${z * .72}px ${F}`, z => `900 ${z * .72}px ${F}`, X, W - X * 2, 150);
+  } else if (mode === 'B' && lt) { // 大きな英字の札＋階級
+    const sq = 140, y0 = 394 - sq;
+    g.fillStyle = gold(X, y0, X + sq, y0 + sq); roundRect(g, X, y0, sq, sq, 16); g.fill();
+    g.fillStyle = INK; g.textAlign = 'center'; g.font = `400 34px ${B}`; g.fillText(sp('CLASS', 2), X + sq / 2, y0 + 40);
+    g.font = `400 112px ${B}`; g.fillText(lt, X + sq / 2, y0 + sq - 12);
+    if (cl.wt) { g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `400 158px ${B}`; g.fillText(cl.wt, X + sq + 28, 394); }
+  } else {
+    const nm = mode === 'A' && lt ? lt + ' CLASS' : cl.name;
+    two(nm, cl.wt, z => `400 ${z}px ${B}`, z => `400 ${z}px ${B}`, X - 4, W - X * 2, 150);
+  }
   if (cl.hand) {
     g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 64;
-    g.fillStyle = gold(X, 404, X + tw2, 488); roundRect(g, X, 404, tw2, 84, 14); g.fill();
-    g.fillStyle = INK; g.textAlign = 'left'; g.fillText(t, X + 32, 470);
+    const hy = bx ? 414 : 404;
+    g.fillStyle = gold(X, hy, X + tw2, hy + 84); roundRect(g, X, hy, tw2, 84, 14); g.fill();
+    g.fillStyle = INK; g.textAlign = 'left'; g.fillText(t, X + 32, hy + 66);
   }
   // CHAMPION パネル（金・角を斜めにカット）
   const py = 530, ph = 396, cut = 70;
