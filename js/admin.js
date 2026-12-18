@@ -186,9 +186,7 @@ async function resetClass(c) {
     // Google側（Code.gs）が古いときは、結果を1つずつ消す
     const left = Object.keys((j && j.results) || {}).filter(k => k.startsWith(c.id + '|'));
     for (const k of left) await api('result', { c: c.id, id: k.split('|')[1], w: null, msg: shortTitle(c) + ' ' + k.split('|')[1] + '：初期化で取り消し' });
-    // あとから追加した選手・手で直した順位も、このクラスの分は消す（Google側では残るため）
-    const wk = Object.keys((j && j.walkins) || S.walkins || {}).filter(k => k.startsWith(c.id + '|'));
-    for (const k of wk) await api('walkin', { c: c.id, id: k.split('|')[1], name: '', msg: shortTitle(c) + ' ' + k.split('|')[1] + '：初期化で追加選手を外す' });
+    // 手で直した順位も、このクラスの分は消す（飛び入りの選手は組み合わせの一部なので残す）
     if ((j && j.finals ? j.finals : S.finals || {})[c.id]) await api('finals', { c: c.id, first: '', second: '', third: '', msg: shortTitle(c) + '：初期化で順位を消す' });
     toast('初期状態に戻しました');
   } catch (e) { toast('戻せませんでした：' + e.message + '（もう一度お試しください）', 6000); }
