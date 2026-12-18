@@ -200,48 +200,69 @@ function hasAnyResults() { return S && (Object.keys(S.results).length || Object.
 
 // ---------- タブ：選手登録 ----------
 function age(birth) { if (!birth || !SETUP.meta.date) return ''; const d = SETUP.meta.date.replace(/\./g, '-'); const [y, m, dd] = birth.split('-').map(Number); const [Y, M, D] = d.split('-').map(Number); if (!y || !Y) return ''; return (Y - y - ((M < m || (M === m && D < dd)) ? 1 : 0)) + '歳'; }
+let entSub = 'players';
+const ENTRY_UI = () => lsGet('entryUI', 'A');
 function tabPlayers() {
   if (imp) return importView();
   loadPrivate();
   const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.pdf', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: e => { const f = e.target.files[0]; e.target.value = ''; startImport(f); } });
-  const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, style: 'flex:1;min-width:200px', oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
+  const divs = SETUP.divisions;
+  const pend = APPS.filter(a => a.st === 'new');
+  const nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
+  const addCards = () => h('div', { class: 'big3 addc' }, file,
+    h('button', { class: 'card2', onclick: () => importMenu(file) }, ej('IMPORT', 'まとめて読み込む'), h('span', { class: 'cd' }, 'Excel・CSV・PDF・Googleスプレッドシート')),
+    h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
+  if (ENTRY_UI() === 'B') {
+    const seg = [['players', 'PLAYERS', '選手 ' + SETUP.players.length], ['requests', 'REQUESTS', '申し込み ' + pend.length], ['add', 'ADD', '登録する']];
+    return [
+      h('div', { class: 'seg' }, seg.map(([k, en, ja]) => h('button', { class: k === entSub ? 'act' : '', onclick: () => { entSub = k; render(true); } }, ej(en, ja), k === 'requests' && pend.length ? h('i', { class: 'dot' }, pend.length) : null))),
+      entSub === 'players' ? [h('div', { class: 'muted cnt' }, '選手 ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList()]
+        : entSub === 'requests' ? [appsBox(pend, entryBar())]
+        : [secH('ADD PLAYERS', '選手を登録する'), addCards()],
+    ];
+  }
+  return [
+    secH('ADD PLAYERS', '選手を登録する'), addCards(),
+    appsBox(pend, entryBar()),
+    secH('PLAYERS', '登録済み ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList(),
+  ];
+}
+function playerList() {
   const divs = SETUP.divisions;
   const entriesOf = p => divs.filter(d => d.entrants.includes(p.id));
   const list = SETUP.players.filter(p => !pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch)));
-  const pend = APPS.filter(a => a.st === 'new');
-  return [
-    entryBar(),
-    h('div', { class: 'big3' }, file, h('button', { class: 'pri', onclick: () => importMenu(file) }, ej('IMPORT', 'ファイル・スプレッドシート')), h('button', { onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'))),
-    appsBox(pend),
-    secH('PLAYERS', '選手 ' + SETUP.players.length + '名・エントリー ' + divs.reduce((t, d) => t + d.entrants.length, 0) + '件'),
-    h('div', { class: 'row' }, q),
+  const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, style: 'flex:1;min-width:200px', oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
+  return [h('div', { class: 'row' }, q),
+    !SETUP.players.length ? h('div', { class: 'box muted' }, 'まだ選手がいません') : null,
     h('div', { class: 'list' }, list.slice(0, 300).map(p => { const pv = PRIV && PRIV.players[p.id] || {}; return h('div', { class: 'it click', onclick: () => editPlayer(p) },
       h('div', null, h('b', null, p.name), p.kana ? h('span', { class: 'kn' }, '　' + p.kana) : null, h('div', { class: 't' }, [p.team || '無所属', pv.birth ? pv.birth + '（' + age(pv.birth) + '）' : ''].filter(Boolean).join('　')),
         h('div', { class: 'chips' }, entriesOf(p).map(d => h('span', { class: 'chip' + (d.fixed ? ' fx' : '') }, d.title)))),
       h('span', { class: 'badge' }, '編集')); })),
-    list.length > 300 ? h('div', { class: 'muted' }, '検索で絞ってください（300名まで表示）') : null,
-  ];
+    list.length > 300 ? h('div', { class: 'muted' }, '検索で絞ってください（300名まで表示）') : null];
 }
-// 申し込みの受付（ENTRIESの一番上）
+// 申し込みフォームの受付
 function entryBar() {
   const on = !!SETUP.meta.entryOpen;
-  return h('div', { class: 'box stat' }, h('span', { class: 'pill ' + (on ? 'on' : 'off') }, h('i'), on ? '受付中' : '停止中'), h('span', { class: 'grow muted' }, '申し込みフォーム'),
+  return h('div', { class: 'box stat' }, h('span', { class: 'pill ' + (on ? 'on' : 'off') }, h('i'), on ? '受付中' : '停止中'), h('span', { class: 'grow muted' }, '選手が自分で申し込むフォーム'),
     h('button', { class: on ? '' : 'pri', onclick: () => { if (!catsOf().length) return toast('先に SETUP でクラス・階級を登録してください', 4000); saveSetup(ed => { ed.meta.entryOpen = !ed.meta.entryOpen; }, on ? '申し込みの受付を停止' : '申し込みの受付を開始'); } }, on ? 'CLOSE ENTRY' : 'OPEN ENTRY'));
 }
 async function importMenu(file) {
-  const k = await modal(close => [h('h3', null, 'IMPORT'), h('div', { class: 'mlist' },
-    h('button', { class: 'mi', onclick: () => { close(null); file.click(); } }, 'ファイル（Excel・CSV・PDF）'),
-    h('button', { class: 'mi', onclick: () => close('url') }, 'Googleスプレッドシート（URL）')),
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CLOSE'))]);
+  const it = (k, t, d) => h('button', { class: 'mi', onclick: () => { if (k === 'file') { close0(null); file.click(); } else close0(k); } }, h('b', null, t), h('span', { class: 'cd' }, d));
+  let close0;
+  const k = await modal(close => { close0 = close; return [h('h3', null, 'IMPORT'), h('div', { class: 'mlist' },
+    it('file', 'ファイルを選ぶ', 'Excel・CSV・PDF'),
+    it('url', 'Googleスプレッドシート', 'URLを貼る')),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CLOSE'))]; });
   if (k === 'url') importFromUrl();
 }
 // 申し込みの確認
-function appsBox(pend) {
+function appsBox(pend, bar) {
   const head = (n, extra) => secH('REQUESTS', '確認待ち ' + n + '件', h('div', { class: 'row', style: 'margin:0 0 0 auto' }, extra || null, h('button', { class: 'ib', onclick: () => loadPrivate(true) }, 'REFRESH')));
   if (!PRIV) return h('div', { class: 'box muted' }, '申し込みを読み込み中…');
-  if (!pend.length) return head(0);
+  if (!pend.length) return h('div', null, head(0), bar || null);
   const dup = a => SETUP.players.find(p => p.name.replace(/\s/g, '') === a.name.replace(/\s/g, ''));
-  return h('div', null, head(pend.length, h('button', { class: 'pri ib', onclick: async () => { if (await askOk('まとめて承認', h('p', null, pend.length + '件を承認して、選手として登録します。'), 'APPROVE')) approveApps(pend); } }, 'APPROVE ALL')),
+  const all = h('button', { class: 'pri ib', onclick: async () => { if (await askOk('まとめて承認', h('p', null, pend.length + '件を承認して、選手として登録します。'), 'APPROVE')) approveApps(pend); } }, 'APPROVE ALL');
+  return h('div', null, bar ? [head(pend.length), bar, h('div', { class: 'row', style: 'justify-content:flex-end' }, all)] : head(pend.length, all),
     h('div', { class: 'list' }, pend.map(a => h('div', { class: 'it' },
       h('div', null, h('b', null, a.name), h('span', { class: 'kn' }, '　' + a.kana), h('div', { class: 't' }, [a.team, a.birth ? a.birth + '（' + age(a.birth) + '）' : '', a.tel, a.mail].filter(Boolean).join('　') + '　受付 ' + new Date(a.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
         h('div', { class: 'chips' }, a.entries.map(e => h('span', { class: 'chip' }, e.group + '　' + e.hand))), a.note ? h('div', { class: 't' }, '備考：' + a.note) : null,
@@ -401,7 +422,7 @@ async function startImport(file, url) {
   } catch (e) { toast('読み込めませんでした：' + e.message, 7000); }
 }
 async function importFromUrl() {
-  const u = await askText('スプレッドシートから読み込む', 'GoogleスプレッドシートのURL');
+  const u = await askText('Googleスプレッドシート', 'URLを貼り付けてください（共有は「リンクを知っている全員」）');
   if (u) startImport(null, u);
 }
 function loadSheet() {
@@ -488,9 +509,19 @@ function importPlan() {
 }
 function importView() {
   const H = (imp.rows[imp.hdr] || []).map((x, i) => String(x).trim() || ('列' + (i + 1)));
-  const colSel = (key, label, note) => {
-    const s = h('select', { onchange: e => { imp.map[key] = +e.target.value; render(true); } }, h('option', { value: -1 }, '（使わない）'), key === 'cls' && imp.sec ? h('option', { value: -2, selected: imp.map.cls === -2 }, '（表の上のクラス名）') : null, H.map((x, i) => h('option', { value: i, selected: imp.map[key] === i }, x)));
-    return h('div', { class: 'row' }, h('b', { style: 'width:150px' }, label), s, note ? h('span', { class: 'muted' }, note) : null);
+  const body = imp.rows.slice(imp.hdr + 1);
+  // 選んだ列の中身の例（最初に値が入っている行）
+  const sample = key => {
+    const i = imp.map[key];
+    if (i === -2) { const t = (imp.sec || []).find(Boolean); return t || ''; }
+    if (i == null || i < 0) return '';
+    const r = body.find(r => String(r[i] == null ? '' : r[i]).trim() && String(r[i]).trim() !== H[i]);
+    return r ? String(r[i]).trim().slice(0, 24) : '';
+  };
+  const colSel = (key, label) => {
+    const s = h('select', { onchange: e => { imp.map[key] = +e.target.value; render(true); } }, h('option', { value: -1 }, '（なし）'), key === 'cls' && imp.sec ? h('option', { value: -2, selected: imp.map.cls === -2 }, '表の上のクラス名') : null, H.map((x, i) => h('option', { value: i, selected: imp.map[key] === i }, x)));
+    const ex = sample(key);
+    return h('div', { class: 'mrow' }, h('b', null, label), s, h('span', { class: 'muted ex' }, ex ? '例：' + ex : ''));
   };
   const plan = importPlan();
   const groups = {};
@@ -498,24 +529,26 @@ function importView() {
   const shSel = h('select', { onchange: e => { imp.sheet = e.target.value; loadSheet(); render(true); } }, imp.wb.SheetNames.map(n => h('option', { value: n, selected: n === imp.sheet }, n)));
   const hdrSel = h('select', { onchange: e => { imp.hdr = +e.target.value; guessMap(); render(true); } }, imp.rows.slice(0, 15).map((r, i) => h('option', { value: i, selected: i === imp.hdr }, (i + 1) + '行目：' + r.filter(Boolean).slice(0, 4).join(' / '))));
   const sepMode = imp.map.left >= 0 || imp.map.right >= 0;
+  const bad = !plan.players.length || imp.map.name < 0;
   return [
-    h('div', { class: 'box' }, h('h2', null, 'ファイルの読み込み：' + imp.file),
-      h('div', { class: 'row' }, h('b', { style: 'width:150px' }, 'シート'), shSel), h('div', { class: 'row' }, h('b', { style: 'width:150px' }, '見出しの行'), hdrSel)),
-    h('div', { class: 'box' }, h('h2', null, 'どの列に何が入っているか'), h('p', { class: 'muted' }, '自動で選んでいます。違っていたら直してください。'),
-      colSel('name', '氏名（必須）'), colSel('kana', 'フリガナ'), colSel('birth', '生年月日'), colSel('team', '所属チーム'), colSel('cls', 'クラス', '例：Cクラス・NOVICE'), colSel('wt', '階級', '例：75kg以下級'),
-      colSel('hand', '左右', '例：右・左・両方'), colSel('left', 'レフトの列', '左右が別々の列の場合'), colSel('right', 'ライトの列', '左右が別々の列の場合'),
-      !sepMode && imp.map.hand < 0 && imp.map.cls !== -2 ? h('div', { class: 'row' }, h('b', { style: 'width:150px' }, '左右の列がない場合'),
-        h('select', { onchange: e => { imp.defHands = JSON.parse(e.target.value); render(true); } }, [['["レフト","ライト"]', '全員 両方'], ['["ライト"]', '全員 ライトだけ'], ['["レフト"]', '全員 レフトだけ']].map(([v, l]) => h('option', { value: v, selected: JSON.stringify(imp.defHands) === v }, l)))) : null),
-    h('div', { class: 'box' }, h('h2', null, '読み込み結果（確認）'),
-      h('p', null, '選手 ', h('b', null, plan.players.length + '名'), '　エントリー ', h('b', null, plan.entries.length + '件')),
-      h('div', { class: 'list' }, Object.keys(groups).map(g => h('div', { class: 'it' }, h('b', null, g), h('span', null, groups[g] + '名')))),
-      plan.warn.length ? h('details', null, h('summary', { class: 'err' }, '確認が必要な点 ' + plan.warn.length + '件'), h('ul', null, plan.warn.map(w => h('li', { class: 'muted' }, w)))) : null,
-      h('div', { class: 'sec-h' }, '先頭の5名'), h('div', { class: 'list' }, plan.players.slice(0, 5).map(p => h('div', { class: 'it' }, h('div', null, h('b', null, p.name), ' ', h('span', { class: 'kn' }, p.kana), h('div', { class: 't' }, p.team || '')))))),
+    secH('IMPORT', imp.file),
     h('div', { class: 'box' },
-      h('label', { class: 'row' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'add', onchange: () => { imp.mode = 'add'; } }), '今の登録に追加する（同じ名前の選手はまとめる）'),
-      h('label', { class: 'row' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'replace', onchange: () => { imp.mode = 'replace'; } }), '今の登録を消して、置き換える（確定済みのクラスは残す）'),
-      h('div', { class: 'row' }, h('button', { class: 'pri', disabled: !plan.players.length || imp.map.name < 0, onclick: () => doImport(plan) }, 'この内容で登録する'),
-        h('button', { onclick: () => { imp = null; render(true); } }, 'CANCEL'))),
+      h('div', { class: 'isum' }, h('div', null, h('b', null, plan.players.length), h('span', null, '選手')), h('div', null, h('b', null, plan.entries.length), h('span', null, 'エントリー')), h('div', null, h('b', null, Object.keys(groups).length), h('span', null, 'クラス'))),
+      bad ? h('p', { class: 'err' }, '選手が読み取れませんでした。下の「読み取りを直す」で「氏名」の列を選んでください。') : null,
+      h('div', { class: 'glist' }, Object.keys(groups).map(g => h('div', null, h('span', null, g), h('b', null, groups[g] + '名')))),
+      plan.warn.length ? h('details', null, h('summary', { class: 'err' }, '確認が必要な点 ' + plan.warn.length + '件'), h('ul', null, plan.warn.map(w => h('li', { class: 'muted' }, w)))) : null,
+      plan.players.length ? h('div', { class: 'muted', style: 'margin-top:8px' }, '最初の選手：' + plan.players.slice(0, 3).map(p => p.name + (p.kana ? '（' + p.kana + '）' : '')).join('、') + (plan.players.length > 3 ? ' ほか' : '')) : null),
+    h('div', { class: 'box' },
+      h('label', { class: 'row rad' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'add', onchange: () => { imp.mode = 'add'; } }), h('span', null, h('b', null, '今の選手に追加する'), h('small', null, '同じ名前の選手は1人にまとめます'))),
+      h('label', { class: 'row rad' }, h('input', { type: 'radio', name: 'impmode', checked: imp.mode === 'replace', onchange: () => { imp.mode = 'replace'; } }), h('span', null, h('b', null, '全部入れ替える'), h('small', null, '今の選手を消して、この内容にします（組み合わせ確定済みのクラスは残します）')))),
+    h('div', { class: 'row' }, h('button', { class: 'pri', disabled: bad, onclick: () => doImport(plan) }, 'REGISTER'), h('button', { onclick: () => { imp = null; render(true); } }, 'CANCEL')),
+    h('details', { class: 'box fix', open: bad }, h('summary', null, '読み取りを直す（人数やクラスが違うとき）'),
+      imp.wb.SheetNames.length > 1 ? h('div', { class: 'mrow' }, h('b', null, 'シート'), shSel, h('span')) : null,
+      h('div', { class: 'mrow' }, h('b', null, '見出しの行'), hdrSel, h('span')),
+      colSel('name', '氏名'), colSel('kana', 'フリガナ'), colSel('birth', '生年月日'), colSel('team', '所属チーム'), colSel('cls', 'クラス'), colSel('wt', '階級'),
+      colSel('hand', '左右'), colSel('left', 'レフトの列'), colSel('right', 'ライトの列'),
+      !sepMode && imp.map.hand < 0 && imp.map.cls !== -2 ? h('div', { class: 'mrow' }, h('b', null, '左右の列がないとき'),
+        h('select', { onchange: e => { imp.defHands = JSON.parse(e.target.value); render(true); } }, [['["レフト","ライト"]', '全員 両方'], ['["ライト"]', '全員 ライトだけ'], ['["レフト"]', '全員 レフトだけ']].map(([v, l]) => h('option', { value: v, selected: JSON.stringify(imp.defHands) === v }, l))), h('span')) : null),
   ];
 }
 async function doImport(plan) {

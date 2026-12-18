@@ -548,3 +548,29 @@ body.kpv-open{overflow:hidden}
 .kpv-pg .kpv-no{top:auto;bottom:-14px;transform:none}
 @media(max-width:600px){.kpv-bar{padding:8px 10px;gap:6px}.kpv-t{width:100%}.kpv-t b{font-size:19px}.kpv-bar button{padding:6px 10px;font-size:14px}}
 .res2-q .q-none{color:#6d7077;font-weight:400}
+/* ENTRIES */
+.addc{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.addc button.card2{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid #8a7339;background:linear-gradient(135deg,#2e2b22,#24272c)}
+.addc button.card2 .ej .en{color:var(--gold);font-size:22px}
+.addc button.card2 .cd{font-size:12px;color:var(--sub);font-weight:400;letter-spacing:0;font-family:inherit}
+.mlist .mi{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mlist .mi .cd{font-size:12px;color:var(--sub)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 6px}
+.seg button{position:relative;padding:10px 8px;text-align:center}
+.seg button.act{background:var(--gold);color:#1b1d21;border-color:var(--gold)}.seg button.act small{color:#3b3320}
+.seg .dot{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font-style:normal;font-size:12px;line-height:20px;padding:0 5px}
+.cnt{margin:4px 0 6px}
+.isum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:10px}
+.isum div{background:#1d1f24;border-radius:10px;padding:8px 4px}
+.isum b{display:block;font-family:var(--head);font-size:30px;color:var(--gold);font-weight:400;line-height:1.1}
+.isum span{font-size:12px;color:var(--sub)}
+.glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 14px}
+.glist div{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.rad{align-items:flex-start;gap:10px;margin:6px 0;cursor:pointer}
+.rad input{margin-top:4px}
+.rad span{display:flex;flex-direction:column}.rad small{color:var(--sub);font-size:12px}
+details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
+.mrow{display:grid;grid-template-columns:130px minmax(0,220px) 1fr;gap:8px;align-items:center;margin:6px 0}
+.mrow select{width:100%}.mrow .ex{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:600px){.mrow{grid-template-columns:96px 1fr}.mrow .ex{grid-column:2;margin-top:-4px}}
+.it .badge{white-space:nowrap;flex:0 0 auto}
