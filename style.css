@@ -334,3 +334,4 @@ button.role-btn .ej{text-align:center}button.role-btn .ej .en{font-size:30px;let
 .de-row .row button{padding:8px 10px}
 a.btn{display:inline-block;font-size:15px;padding:10px 14px;border:1px solid #55585e;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;cursor:pointer}
 a.btn.en{font-family:var(--head);letter-spacing:.1em}
+.badge.fix{background:var(--gold);color:#1b1d21;border-color:var(--gold);font-weight:700;margin-left:8px;vertical-align:2px}

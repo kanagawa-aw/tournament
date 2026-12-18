@@ -532,7 +532,7 @@ function tabBrackets() {
       const st = d.fixed ? '確定' : d.bracket ? '作成済み（未確定）' : d.entrants.length < 2 ? '選手が2人未満' : '未作成';
       const iss = issues(d);
       return h('div', { class: 'it bk' + (d.fixed ? ' fixed' : '') },
-        h('div', { style: 'flex:1 1 220px' }, h('b', null, d.title), h('div', { class: 't' }, d.entrants.length + '名　' + st + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '　A・Bブロック' : '')),
+        h('div', { style: 'flex:1 1 220px' }, h('b', null, d.title), d.fixed ? h('span', { class: 'badge fix' }, '確定') : null, h('div', { class: 't' }, d.entrants.length + '名　' + st + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '　A・Bブロック' : '')),
           iss.map(x => h('div', { class: 'err' }, x))),
         h('div', { class: 'row', style: 'margin:0;justify-content:flex-end' },
           h('select', { disabled: d.fixed, title: 'ブロック数', onchange: e => saveSetup(ed => { const x = ed.divisions.find(y => y.id === d.id); x.blocks = +e.target.value; x.bracket = null; }, d.title + '：ブロック数を変更') },
