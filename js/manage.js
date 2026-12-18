@@ -148,9 +148,11 @@ async function importOldJson(file) {
   if (!file) return;
   let j; try { j = JSON.parse(await new Response(file).text()); } catch (e) { return toast('読み込めませんでした（JSONではありません）', 5000); }
   if (!j || !j.classes) return toast('トーナメント表のデータではありません（選んだファイル：' + file.name + '）', 6000);
-  const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。いま登録されているクラス・選手は置き換わります。'), hasAnyResults() ? h('p', { class: 'err' }, '入力済みの結果があります。取り込んだ後に「進行データを初期化」をしてください。') : null), '取り込む');
+  const had = hasAnyResults() || (S && Object.keys(S.started || {}).length);
+  const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。いま登録されているクラス・選手は置き換わります。'), had ? h('p', { class: 'err' }, '入力済みの結果・開始の記録も、すべて消して開始前に戻します。') : null), '取り込む');
   if (!ok) return;
-  await saveSetup(ed => {
+  if (had && !await askOk('本当に取り込みますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, IMPORT', true)) return;
+  const done = await saveSetup(ed => {
     if (j.event && !ed.meta.name) { ed.meta.name = j.event.name; ed.meta.date = j.event.date; }
     if (j.teams) ed.meta.teams = j.teams; // チーム（組み合わせ変更のときの確認に使う）
     const players = [], byName = {};
@@ -167,6 +169,11 @@ async function importOldJson(file) {
     ed.meta.categories = catsOf(ed).filter(x => ed.divisions.some(d => d.group === x.group));
     applyFinalsRule(ed);
   }, 'トーナメント表を取り込み（' + j.classes.length + 'クラス）');
+  // 組み合わせが変わるので、結果・開始の記録・あとから追加した選手も消す
+  if (done && had) {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_')) lsSet(k, ''); });
+    await run(api('reset', { confirm: 'RESET', msg: 'トーナメント表の取り込みに合わせて進行データを初期化' }), '結果を初期化しました');
+  }
 }
 function hasAnyResults() { return S && (Object.keys(S.results).length || Object.keys(S.walkins).length); }
 
