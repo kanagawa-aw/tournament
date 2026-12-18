@@ -99,14 +99,14 @@ function tabSetup() {
         saveSetup(ed => { catsOf(ed).push({ group: g }); }, 'クラスを追加：' + g);
       } }, 'ADD'))),
     h('div', { class: 'dz' }, secH('DANGER ZONE', '初期化・削除'),
-      dzRow('結果だけ消す', '全クラスの結果・開始・飛び入りを消す。選手と表は残る', 'RESET RESULTS', async () => {
-        if (!await askOk('結果をすべて消します', h('p', null, '全クラスの結果・開始・飛び入りを消して、試合前の状態に戻します。選手とトーナメント表は残ります。'), 'RESET RESULTS')) return;
+      dzRow('トーナメントを試合前に戻す', '全クラスの結果を消して、試合前の状態に戻す（選手・トーナメント表はそのまま）', 'RESET RESULTS', async () => {
+        if (!await askOk('トーナメントを試合前に戻します', h('p', null, '全クラスの結果を消して、試合前の状態に戻します。選手・トーナメント表はそのままです。'), 'RESET RESULTS')) return;
         if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, RESET')) return;
         Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_')) lsSet(k, ''); });
         run(api('reset', { confirm: 'RESET', msg: '全クラスの結果を初期化' }), '結果を消しました');
       }),
-      dzRow('大会名以外をすべて消す', 'クラス・選手・表・結果を消す', 'RESET ALL', resetEventAll),
-      dzRow('大会を削除', 'EVENTS の「削除した大会」から戻せる', 'DELETE EVENT', async () => {
+      dzRow('大会名・日付・会場だけ残す', 'クラス・選手・トーナメント表・結果をすべて消す', 'RESET ALL', resetEventAll),
+      dzRow('大会を削除する', 'この大会を一覧から消す（あとで元に戻せる）', 'DELETE EVENT', async () => {
         const nm = await askText('この大会を削除します', '確認のため、大会名「' + SETUP.meta.name + '」をそのまま入力してください');
         if (nm === null) return;
         if (nm !== SETUP.meta.name) return toast('大会名が一致しないため、削除しませんでした', 4000);
@@ -126,8 +126,8 @@ function menu(title, items) {
 // 大会情報だけ残して、ほかをすべて消す（テスト大会のやり直し用）
 async function resetEventAll() {
   const n = SETUP.players.length, k = SETUP.divisions.length;
-  if (!await askOk('すべて消します', h('div', null, h('p', null, '「' + SETUP.meta.name + '」の大会名・開催日・会場だけを残して、次のものを消します。'),
-    h('ul', null, h('li', null, 'クラス・階級（' + k + '）'), h('li', null, '選手・申し込み（' + n + '名）'), h('li', null, 'トーナメント表'), h('li', null, '入力した結果・開始の記録')),
+  if (!await askOk('大会名・日付・会場だけ残します', h('div', null, h('p', null, '次のものをすべて消します。'),
+    h('ul', null, h('li', null, 'クラス・階級（' + k + '）'), h('li', null, '選手・申し込み（' + n + '名）'), h('li', null, 'トーナメント表'), h('li', null, '結果')),
     h('p', { class: 'err' }, '元に戻せません。')), 'RESET ALL')) return;
   if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, 'エントリーとトーナメントがすべて消え、元に戻せません。'), 'YES, RESET ALL')) return;
   const appsDone = APPS.filter(a => a.st === 'new').map(a => ({ id: a.id, st: 'ng' }));

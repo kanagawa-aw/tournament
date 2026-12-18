@@ -87,7 +87,7 @@ function modal(build) {
 }
 const askOk = (title, body, ok, danger) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
   h('button', { class: danger ? 'dangerfill' : 'pri', onclick: () => close(true) }, ok || 'OK'), h('button', { onclick: () => close(false) }, 'CANCEL'))]);
-const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))]; });
+const askText = (title, label, val) => modal(close => { const i = h('input', { type: 'text', value: val || '', style: 'width:100%' }); setTimeout(() => i.focus(), 50); return [h('h3', null, title), h('div', { class: 'muted', style: 'line-height:1.6;margin-bottom:10px' }, label), i, h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(i.value.trim()) }, 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))]; });
 const tableNos = () => Array.from({ length: TABLES }, (_, i) => i + 1);
 
 // ---------- ログイン ----------
