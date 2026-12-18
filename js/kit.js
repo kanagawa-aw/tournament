@@ -691,7 +691,7 @@ function kTimelineSVG(P, sc, opt) {
     Rr(FX(ft.fs), y + 10, FX(ft.fe) - FX(ft.fs), 46, '#f8cbad', '#333', 0.7); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 31, '決勝', 12, { a: 'middle', b: 1 }); T((FX(ft.fs) + FX(ft.fe)) / 2, y + 46, kM2t(ft.fs) + '–' + kM2t(ft.fe), 8.5, { a: 'middle' });
     Rr(FX(ft.fe), y + 10, FX(ft.ae) - FX(ft.fe), 46, '#ffd966', '#333', 0.7); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 31, '表彰', 12, { a: 'middle', b: 1 }); T((FX(ft.fe) + FX(ft.ae)) / 2, y + 46, kM2t(ft.fe) + '–' + kM2t(ft.ae), 8.5, { a: 'middle' });
     // 決勝の進行順（色付きの短いクラス名を順に並べる）
-    const ox = fx0 + fw + 44, ow = R - 160 - ox, style = opt.finStyle || 'chips';
+    const ox = fx0 + fw + 44, ow = R - 160 - ox, style = opt.finStyle || 'same';
     const chip = k => { const g = kGroup(kDivByKey(k).group); return { c: kTTColor(g.cls), a: g.cls, b: g.wt === 'OPEN' ? '' : g.wt.replace('KG', '') }; };
     const rows = K_HANDS.map(hd => ({ hd, ks: P.final.filter(k => k.split('|')[1] === hd) })).filter(r => r.ks.length);
     const same = rows.length === 2 && rows[0].ks.map(k => k.split('|')[0]).join() === rows[1].ks.map(k => k.split('|')[0]).join();
