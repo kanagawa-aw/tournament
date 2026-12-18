@@ -690,9 +690,9 @@ function tabPublish() {
   return [
     secH('VISIBILITY', '一般ユーザーにどこまで見せるか選ぶ'),
     h('div', { class: 'vis' },
-      opt('hidden', 'HIDDEN', '一般ユーザーには見せない', h('div', { class: 'ghost' }, '一覧に大会が出ない')),
-      opt('listed', 'LISTED', '大会名だけ見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, '開いてもトーナメント表は見られない')]),
-      opt('live', 'LIVE', 'トーナメント表と結果も見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
+      opt('hidden', 'HIDDEN', '大会一覧に出さない', h('div', { class: 'ghost' }, '表示なし')),
+      opt('listed', 'LISTED', '大会名だけ一覧に出す', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, 'トーナメント表は見られない')]),
+      opt('live', 'LIVE', 'トーナメント表と結果も見られる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
     secH('ENTRY FORM', '選手の申し込みフォーム'),
     h('div', { class: 'vis two' },
       eopt(true, 'OPEN', '申し込みを受け付ける'), eopt(false, 'CLOSED', '受け付けない')),
@@ -711,7 +711,7 @@ async function setEntry(v) {
   await saveSetup(ed => { ed.meta.entryOpen = v; }, v ? '申し込みの受付を開始' : '申し込みの受付を停止');
 }
 async function setLevel(k) {
-  const nm = { hidden: 'HIDDEN（一般ユーザーには見せない）', listed: 'LISTED（大会名だけ見せる）', live: 'LIVE（トーナメント表と結果も見せる）' }[k];
+  const nm = { hidden: 'HIDDEN（大会一覧に出さない）', listed: 'LISTED（大会名だけ一覧に出す）', live: 'LIVE（トーナメント表と結果も見られる）' }[k];
   if (!await askOk('公開範囲を変更', h('p', null, nm + ' にします。'), 'OK')) return;
   const hid = k === 'hidden', pub = k === 'live';
   if (!!pubIdx.hidden !== hid) { const r = await run(API.post('updateIndex', { t: TID, pass: PASS, hidden: hid })); if (!r) return; pubIdx.hidden = hid; }
