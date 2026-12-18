@@ -135,39 +135,88 @@ function winnersView() {
 }
 let teamMap = {};
 
-// ---------- インスタ用画像 ----------
+// ---------- インスタ用画像（英語表記・黒×金） ----------
 const LOGO = new Image(); LOGO.src = 'img/jawa_dark.png';
+function clsEnParts(c) {
+  const g = String(c.group || shortTitle(c)).replace(/[（(].*$/, '').replace(/[\s　]+/g, ' ').trim();
+  const m = g.match(/^(.*?)\s*(\d+)\s*kg\s*(以下級|超級)/i);
+  let name = (m ? m[1] : g).replace(/([A-Z])\s*クラス/g, 'CLASS $1').trim().toUpperCase();
+  const wt = m ? (m[3] === '超級' ? '+' : '-') + m[2] + 'KG' : '';
+  const s = String(c.hand || c.title || ''), hand = /レフト/.test(s) ? 'LEFT HAND' : /ライト/.test(s) ? 'RIGHT HAND' : '';
+  return { name, wt, hand };
+}
+function enDate(d) {
+  const m = String(d || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); if (!m) return String(d || '');
+  return ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1];
+}
 function snsCanvas(c) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), F = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif", B = "'Bebas Neue'," + F;
-  const GOLD = '#e3c06b';
-  const p = placings(c);
-  // 背景（グラファイト＋上部の金の光）
-  g.fillStyle = '#1b1d21'; g.fillRect(0, 0, W, H);
-  const rg = g.createRadialGradient(W * .85, 0, 40, W * .85, 0, 900); rg.addColorStop(0, 'rgba(120,100,50,.55)'); rg.addColorStop(1, 'rgba(27,29,33,0)');
+  const GOLD = '#e3c06b', INK = '#0d0e11', X = 72;
+  const p = placings(c), cl = clsEnParts(c);
+  const team = nm => { const t = nm && ((c.team && c.team[nm]) || teamMap[nm]); return t && t !== '無所属' ? t : ''; };
+  const sp = (s, n) => String(s).split('').join(String.fromCharCode(8202).repeat(n || 1));
+  const gold = (x0, y0, x1, y1) => { const l = g.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, '#f6e3a6'); l.addColorStop(.45, '#e3c06b'); l.addColorStop(1, '#a9812f'); return l; };
+  // 背景
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W * .9, H * .05, 20, W * .9, H * .05, 1000); rg.addColorStop(0, 'rgba(227,192,107,.22)'); rg.addColorStop(1, 'rgba(13,14,17,0)');
   g.fillStyle = rg; g.fillRect(0, 0, W, H);
-  // 右上の王冠
-  g.save(); g.globalAlpha = .2; g.translate(W - 250, 40); g.strokeStyle = GOLD; g.fillStyle = GOLD; g.lineWidth = 4;
-  g.beginPath(); g.arc(150, 150, 140, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.moveTo(80, 190); g.lineTo(80, 125); g.lineTo(115, 158); g.lineTo(150, 105); g.lineTo(185, 158); g.lineTo(220, 125); g.lineTo(220, 190); g.closePath(); g.globalAlpha = .12; g.fill(); g.globalAlpha = .2; g.lineWidth = 6; g.stroke();
-  g.fillRect(78, 198, 144, 20); [[80, 116, 9], [150, 95, 10], [220, 116, 9]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+  // 斜めの細い金ライン
+  g.save(); g.globalAlpha = .07; g.strokeStyle = GOLD; g.lineWidth = 2;
+  for (let i = -6; i < 14; i++) { g.beginPath(); g.moveTo(i * 110, H); g.lineTo(i * 110 + 700, 0); g.stroke(); }
   g.restore();
-  // ロゴ
-  if (LOGO.complete && LOGO.naturalWidth) { const lh = 92, lw = LOGO.naturalWidth / LOGO.naturalHeight * lh; g.drawImage(LOGO, 72, 70, lw, lh); }
-  g.textAlign = 'left'; g.fillStyle = GOLD; g.font = `400 40px ${B}`; g.fillText('OFFICIAL RESULT', 72, 228);
-  g.fillStyle = '#fff'; fitTextL(g, (T.event.name || ''), 72, 290, W - 144, 50, '700', F);
-  g.fillStyle = '#bbb'; g.font = `400 36px ${B}`; g.fillText([T.event.date, T.event.venue].filter(Boolean).join('  /  '), 72, 344);
-  // クラス名の帯
-  g.fillStyle = GOLD; roundRect(g, 72, 392, W - 144, 104, 18); g.fill();
-  g.fillStyle = '#1b1d21'; g.textAlign = 'center'; fitText(g, shortTitle(c), W / 2, 462, W - 200, 54, '900', F);
-  // 順位
-  const rows = [['CHAMPION', '優勝', p.first, 96, 640, GOLD], ['2ND', '準優勝', p.second, 72, 880, '#cfcfcf'], ['3RD', '3位', p.third, 66, 1090, '#c58b54']];
-  rows.forEach(([en, jp, nm, size, y, col]) => {
-    g.textAlign = 'center'; g.fillStyle = col; g.font = `400 ${Math.round(size * .55)}px ${B}`; g.fillText(en + '  ' + jp, W / 2, y - size * .35);
-    g.fillStyle = '#fff'; fitText(g, nm || '―', W / 2, y + size * .7, W - 160, size, '900', F);
-    const tm = nm && ((c.team && c.team[nm]) || teamMap[nm]); if (tm && tm !== '無所属') { g.fillStyle = '#9a9da3'; g.font = `500 30px ${F}`; g.fillText(tm, W / 2, y + size * .7 + 48); }
+  // ヘッダー：ロゴ・大会名・日付
+  if (LOGO.complete && LOGO.naturalWidth) { const lh = 70, lw = LOGO.naturalWidth / LOGO.naturalHeight * lh; g.drawImage(LOGO, X, 64, lw, lh); }
+  g.textAlign = 'right'; g.fillStyle = GOLD; g.font = `400 34px ${B}`; g.fillText(sp('OFFICIAL RESULTS', 2), W - X, 96);
+  g.fillStyle = '#8d8f95'; g.font = `400 30px ${B}`; g.fillText(sp(enDate(T.event.date), 1), W - X, 134);
+  g.textAlign = 'left'; g.fillStyle = '#fff'; fitTextL(g, T.event.name || '', X, 214, W - X * 2, 40, '700', F);
+  g.fillStyle = GOLD; g.fillRect(X, 244, 64, 5);
+  // クラス名（大きく）
+  g.textBaseline = 'alphabetic';
+  let z = 150; g.font = `400 ${z}px ${B}`;
+  const nmW = () => g.measureText(cl.name).width, wtW = () => { g.font = `400 ${z}px ${B}`; return g.measureText(cl.wt).width; };
+  while (z > 70) { g.font = `400 ${z}px ${B}`; const w1 = nmW(); g.font = `400 ${z}px ${B}`; if (w1 + (cl.wt ? 24 + wtW() : 0) <= W - X * 2) break; z -= 4; }
+  g.font = `400 ${z}px ${B}`; g.fillStyle = '#fff'; g.fillText(cl.name, X - 4, 380);
+  if (cl.wt) { const w1 = g.measureText(cl.name).width; g.fillStyle = gold(0, 380 - z, 0, 380); g.fillText(cl.wt, X - 4 + w1 + 24, 380); }
+  if (cl.hand) {
+    g.font = `400 34px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 44;
+    g.strokeStyle = GOLD; g.lineWidth = 2.5; roundRect(g, X, 410, tw2, 54, 27); g.stroke();
+    g.fillStyle = GOLD; g.textAlign = 'left'; g.fillText(t, X + 22, 450);
+  }
+  // CHAMPION パネル（金・角を斜めにカット）
+  const py = 520, ph = 400, cut = 70;
+  g.save(); g.shadowColor = 'rgba(227,192,107,.35)'; g.shadowBlur = 60;
+  g.beginPath(); g.moveTo(X, py); g.lineTo(W - X - cut, py); g.lineTo(W - X, py + cut); g.lineTo(W - X, py + ph); g.lineTo(X + cut, py + ph); g.lineTo(X, py + ph - cut); g.closePath();
+  g.fillStyle = gold(X, py, W - X, py + ph); g.fill(); g.restore();
+  // 王冠
+  const crown = (cx, cy, s, col) => {
+    g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col; g.beginPath();
+    g.moveTo(-50, 30); g.lineTo(-56, -26); g.lineTo(-24, 2); g.lineTo(0, -40); g.lineTo(24, 2); g.lineTo(56, -26); g.lineTo(50, 30); g.closePath(); g.fill();
+    g.fillRect(-50, 38, 100, 12); [[-56, -32], [0, -47], [56, -32]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); });
+    g.restore();
+  };
+  crown(X + 92, py + 100, .95, INK);
+  g.fillStyle = INK; g.textAlign = 'left'; g.font = `400 76px ${B}`; g.fillText(sp('CHAMPION', 3), X + 168, py + 128);
+  g.fillStyle = 'rgba(13,14,17,.35)'; g.fillRect(X + 56, py + 172, W - X * 2 - 112, 3);
+  g.textAlign = 'center'; g.fillStyle = INK; fitText(g, p.first || '―', W / 2, py + 290, W - X * 2 - 120, 112, '900', F);
+  const t1 = team(p.first); if (t1) { g.fillStyle = 'rgba(13,14,17,.72)'; fitText(g, t1, W / 2, py + 352, W - X * 2 - 160, 36, '700', F); }
+  // 2位・3位
+  const cy0 = 960, chh = 260, gap = 28, cw = (W - X * 2 - gap) / 2;
+  [['2', 'ND', p.second, '#d9dbe0', '#8e929a'], ['3', 'RD', p.third, '#e2a877', '#9c6236']].forEach(([n, suf, nm, c1, c2], i) => {
+    const x = X + i * (cw + gap);
+    g.fillStyle = '#17191e'; g.fillRect(x, cy0, cw, chh);
+    const lg = g.createLinearGradient(x, 0, x + cw, 0); lg.addColorStop(0, c1); lg.addColorStop(1, c2);
+    g.fillStyle = lg; g.fillRect(x, cy0, cw, 6);
+    g.textAlign = 'left'; g.fillStyle = lg; g.font = `400 120px ${B}`; g.fillText(n, x + 30, cy0 + 132);
+    const nw = g.measureText(n).width; g.font = `400 50px ${B}`; g.fillText(suf, x + 34 + nw, cy0 + 84);
+    g.font = `400 30px ${B}`; g.fillStyle = '#8d8f95'; g.textAlign = 'right'; g.fillText(sp('PLACE', 2), x + cw - 30, cy0 + 60);
+    g.textAlign = 'left'; g.fillStyle = '#fff'; fitTextL(g, nm || '―', x + 30, cy0 + 196, cw - 60, 52, '900', F);
+    const tt = team(nm); if (tt) { g.fillStyle = '#8d8f95'; fitTextL(g, tt, x + 30, cy0 + 236, cw - 60, 26, '500', F); }
   });
-  g.fillStyle = GOLD; g.fillRect(72, H - 70, W - 144, 3);
+  // フッター
+  g.fillStyle = GOLD; g.fillRect(X, H - 96, W - X * 2, 2);
+  g.textAlign = 'left'; g.fillStyle = '#8d8f95'; g.font = `400 26px ${B}`; g.fillText(sp('KANAGAWA ARMWRESTLING ASSOCIATION', 2), X, H - 52);
+  g.textAlign = 'right'; g.fillStyle = GOLD; g.fillText(sp('AW TOURNAMENT MANAGER', 2), W - X, H - 52);
   return cv;
 }
 function roundRect(g, x, y, w, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
