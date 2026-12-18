@@ -241,8 +241,10 @@ function placings(c) {
 }
 const CROWN_SVG = '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="currentColor" d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7zm2 12.5h14V21H5z"/></svg>';
 // 名前を区切り（空白・「・」「＝」「-」）のところで折り返す
+// 区切りの文字のすぐ後ろで分ける（古いiPhoneでも動くように、後読みの正規表現は使わない）
+function nmParts(name) { return String(name || '').match(/[^\s・＝=\-]*[\s・＝=\-]|[^\s・＝=\-]+$/g) || ['']; }
 function nmWrap(el, name) {
-  String(name).split(/(?<=[\s・＝=\-])/).forEach((t, i) => { const sp = /\s$/.test(t); if (i) el.append(h('wbr')); el.append(h('span', { class: 'nm-seg' }, t.replace(/\s+$/, ''))); if (sp) el.append(' '); });
+  nmParts(name).forEach((t, i) => { const sp = /\s$/.test(t); if (i) el.append(h('wbr')); el.append(h('span', { class: 'nm-seg' }, t.replace(/\s+$/, ''))); if (sp) el.append(' '); });
   return el;
 }
 // 表彰台（左から2位・1位・3位。長い名前は文字を小さくして折り返す）
@@ -251,7 +253,7 @@ function podium(pl) {
   const col = (rank, en, name) => {
     const cr = rank === 1 ? h('div', { class: 'pd-cr' }) : null; if (cr) cr.innerHTML = CROWN_SVG;
     const L = len(name), sz = L > 16 ? ' xl' : L > 9 ? ' lg' : '';
-    const W = Math.max(1, ...String(name || '').split(/(?<=[\s・＝=\-])/).map(t => len(t.trim()))); // いちばん長い区切りが1行に入る大きさにする
+    const W = Math.max(1, ...nmParts(name).map(t => len(t.trim()))); // いちばん長い区切りが1行に入る大きさにする
     return h('div', { class: 'pd-p pd' + rank + (name ? '' : ' none') }, cr, h('div', { class: 'pd-en' }, en),
       nmWrap(h('div', { class: 'pd-nm' + sz, style: '--n:' + (W + 0.4).toFixed(1) }), name || '—'), h('div', { class: 'pd-st' }, h('span', { class: 'pd-md' }, String(rank))));
   };

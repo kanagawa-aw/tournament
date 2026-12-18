@@ -238,6 +238,7 @@ button.startbig.sub{font-size:19px;padding:14px 16px;animation:none}
 .saving-pill .spin{width:14px;height:14px;border-width:2px}
 .bk-m.saving .bk-box{border-style:dashed;border-color:var(--gold)}
 .bk-tb.sv{color:var(--gold)}
+.bk-tb.chk{color:#ff9f43}.bk-m.chk .bk-box{box-shadow:0 0 0 2px #ff9f43}
 button.sm{font-size:12px;padding:5px 10px;opacity:.85}
 /* 運営・スタッフ画面：カーソルを合わせた組み合わせを枠で囲む */
 .bk-wrap.ed .bk-m{cursor:pointer}.bk-wrap.ed .bk-m.notap{cursor:default}
@@ -574,10 +575,11 @@ details.fix summary{cursor:pointer;font-weight:700;color:var(--gold)}
 @media (max-width:600px){.vis.two .vo.on .vh::before{float:right;margin:0}}
 /* 組み合わせ変更：クラス移動(mv)・位置が変わった(pos) */
 .bk-r.mk-mv{background:rgba(64,170,255,.20);box-shadow:inset 3px 0 #40aaff}.bk-r.mk-mv .bk-n{color:#8fd0ff}
+.bk-r.mk-new{background:rgba(80,200,120,.20);box-shadow:inset 3px 0 #50c878}.bk-r.mk-new .bk-n{color:#a6f0bf}
 .bk-r.mk-pos{background:rgba(232,110,190,.20);box-shadow:inset 3px 0 #e86ebe}.bk-r.mk-pos .bk-n{color:#ffaee0}
 .de-leg{display:flex;gap:14px;margin:8px 0 4px;font-size:12px;color:var(--muted,#aaa)}
 .de-leg span{display:inline-flex;align-items:center;gap:6px}.de-leg span::before{content:'';width:12px;height:12px;border-radius:2px}
-.de-leg .mv::before{background:rgba(64,170,255,.35);box-shadow:inset 3px 0 #40aaff}.de-leg .pos::before{background:rgba(232,110,190,.35);box-shadow:inset 3px 0 #e86ebe}
+.de-leg .new::before{background:rgba(80,200,120,.35);box-shadow:inset 3px 0 #50c878}.de-leg .mv::before{background:rgba(64,170,255,.35);box-shadow:inset 3px 0 #40aaff}.de-leg .pos::before{background:rgba(232,110,190,.35);box-shadow:inset 3px 0 #e86ebe}
 /* 当日に組み合わせを変えたクラス */
 .badge.chg{background:rgba(64,170,255,.15);color:#8fd0ff;border-color:#2f5f86;font-family:var(--head);letter-spacing:.1em}
 .drow.chg{box-shadow:inset 4px 0 #40aaff}

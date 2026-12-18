@@ -39,8 +39,9 @@ function bkCard(c, m, x, y, opt) {
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
     return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));
   });
-  const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
-    h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+  const chk = !!(r.invalid && opt && opt.unitCtl); // 試合進行：前の試合の結果を訂正して、入っていた結果が合わなくなった試合
+  const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : '') + (chk ? ' chk' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
+    h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : chk ? h('div', { class: 'bk-tb chk' }, '⚠ 要確認') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   const noTap = ['bye', 'void', 'skip'].includes(r.status) // 対戦相手がいない試合は押せない
     || !!(opt && opt.unitCtl && matchLocked(c, m.id)); // 試合進行：STARTを押す前の試合は押せない
   if (opt && opt.onclick && (!noTap || opt.tapAll)) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');

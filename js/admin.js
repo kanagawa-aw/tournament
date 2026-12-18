@@ -129,6 +129,7 @@ async function editMatch(c, m, r) {
     const names = r.parts.map(p => p.k === 'n' ? p.name : null);
     kids.push(h('div', null, r.parts.map(p => h('div', { class: 'row' }, p.k === 'n' ? h('b', null, p.name) : h('span', { class: 'muted' }, p.k === 'p' ? p.src + ' の' + (p.t === 'w' ? '勝者' : '敗者') + '待ち' : (p.k === 'e' ? '相手なし' : ''))))));
     if (r.status === 'ready' || r.status === 'done') {
+      if (r.invalid) kids.push(h('p', { class: 'err' }, '⚠ 要確認：前の試合の結果が変わりました。勝者をもう一度選んでください'));
       kids.push(h('div', { class: 'sec-h' }, '勝った選手をタップ（訂正もここ）'));
       names.filter(Boolean).forEach(nm => kids.push(h('div', { class: 'win-tap' + (r.winner === nm ? ' cur' : ''), onclick: async () => { close(); await setResult(c, m, nm, true); } }, h('div', { class: 'wn' }, nm), r.winner === nm ? h('div', { class: 'wk' }, '現在の勝者') : null)));
       if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
@@ -148,12 +149,20 @@ function chgDiv(id) { const d = SETUP && (SETUP.divisions || []).find(x => x.id 
 function chgMarks(id) {
   const d = chgDiv(id), mk = {}; if (!d || !d.base || !d.bracket) return mk;
   const B = {}; d.bracket.matches.forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') B[s[1]] = m.id + ':' + i; }));
-  Object.keys(B).forEach(n => { if (!(n in d.base)) mk[n] = 'mv'; else if (d.base[n] !== B[n]) mk[n] = 'pos'; });
+  Object.keys(B).forEach(n => { if (!(n in d.base)) mk[n] = chgWasIn(n, id, SETUP.divisions, true) ? 'mv' : 'new'; else if (d.base[n] !== B[n]) mk[n] = 'pos'; });
   return mk;
 }
+// ほかのクラスにいた選手か（いなければ、当日追加した選手）。useBase：変更前の位置（base）があるクラスはそちらで見る
+function chgWasIn(name, exceptId, divs, useBase) {
+  return (divs || []).some(x => x.id !== exceptId && x.bracket && (useBase && x.base ? name in x.base : (x.bracket.matches || []).some(m => (m.slots || []).some(s => s && s[0] === 'n' && s[1] === name))));
+}
+// 凡例：クラス移動（青）・当日追加（緑）・位置が変わった（ピンク）
+function chgLegend(mk) {
+  const v = Object.values(mk); if (!v.length) return null;
+  return h('div', { class: 'de-leg' }, v.includes('mv') ? h('span', { class: 'mv' }, 'クラス移動') : null, v.includes('new') ? h('span', { class: 'new' }, '追加') : null, v.includes('pos') ? h('span', { class: 'pos' }, '位置が変わった') : null);
+}
 function chgRow(id) {
-  if (!chgDiv(id)) return null; const v = Object.values(chgMarks(id)); if (!v.length) return null;
-  return h('div', { class: 'de-leg' }, v.includes('mv') ? h('span', { class: 'mv' }, 'クラス移動') : null, v.includes('pos') ? h('span', { class: 'pos' }, '位置が変わった') : null);
+  if (!chgDiv(id)) return null; return chgLegend(chgMarks(id));
 }
 function tabInput() {
   if (!T.classes.length) return [noClasses()];
