@@ -411,8 +411,8 @@ async function tournamentChooser(root, onPick, pass, opt) {
     const sy = $('#sync'); if (sy) sy.textContent = '';
   } catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '読み込めませんでした：' + e.message)); }
 }
-// 画面の一番下に「POWERED BY AW TOURNAMENT MANAGER」
+// 画面の一番下に「POWERED BY AW TOURNAMENT MANAGER」と著作権表示
 document.addEventListener('DOMContentLoaded', () => {
   if (document.body.classList.contains('mon') || document.querySelector('.awft')) return;
-  document.body.appendChild(h('div', { class: 'awft' }, 'POWERED BY', h('b', null, 'AW TOURNAMENT MANAGER')));
+  document.body.appendChild(h('div', { class: 'awft' }, 'POWERED BY', h('b', null, 'AW TOURNAMENT MANAGER'), h('div', { class: 'cp' }, '© 2026 KANAGAWA ARMWRESTLING ASSOCIATION')));
 });

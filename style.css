@@ -14,7 +14,7 @@ header.top .tag{font-family:var(--head);font-size:15px;letter-spacing:.14em;colo
 header.top .ev{position:relative;font-family:var(--head);font-size:15px;letter-spacing:.08em;color:#c9c9c9}
 header.top h1{position:relative;margin:2px 0 0;font-family:var(--head);font-weight:400;font-size:30px;letter-spacing:.04em;line-height:1.05;color:#fff}
 .sync{position:relative;font-size:11px;color:var(--red);margin-top:2px}.sync:empty{display:none}
-.wrap{padding:12px 12px 60px;max-width:1200px;margin:0 auto}
+.wrap{padding:12px 12px 20px;max-width:1200px;margin:0 auto}
 h2{font-family:var(--head);font-weight:400;font-size:21px;letter-spacing:.1em;color:var(--gold);margin:20px 0 8px}
 /* テーブルの試合 */
 .tables{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -280,8 +280,9 @@ header.top .ev:not(:empty)+h1{font-family:'Noto Sans JP',sans-serif;font-size:13
 body.mon header.top .ev:not(:empty){font-size:40px}
 body.mon header.top .ev:not(:empty)+h1{font-size:18px}
 /* 画面の一番下 */
-.awft{text-align:center;padding:26px 0 30px;font-family:var(--head);letter-spacing:.25em;font-size:11px;color:#7d7766}
+.awft{text-align:center;padding:10px 0 14px;font-family:var(--head);letter-spacing:.25em;font-size:11px;color:#7d7766}
 .awft b{display:block;font-weight:400;font-size:15px;color:var(--gold);letter-spacing:.2em;margin-top:4px}
+.awft .cp{margin-top:5px;font-size:9px;letter-spacing:.16em;color:#6f6a5c;white-space:nowrap}
 @media print{.awft{display:none}}
 @media (max-width:600px){header.top .ev:not(:empty){font-size:23px}}
 header.top h1 .ej .en{letter-spacing:.1em}header.top h1 .ej small{font-size:13px;color:#9a9a9a;margin-top:6px;opacity:1}
