@@ -641,7 +641,7 @@ async function drawMenu(d) {
   if (k === 'blocks') saveSetup(ed => { const x = ed.divisions.find(y => y.id === d.id); x.blocks = d.blocks === 2 ? 1 : 2; x.bracket = null; }, d.title + '：ブロック数を変更');
   if (k === 'unfix') {
     const warn = hasResults(d.id);
-    if (await askOk('確定を解除', h('div', null, h('p', null, d.title + ' の確定を解除します。運営・観客の画面から消えます。'), warn ? h('p', { class: 'err' }, 'このクラスには入力済みの結果があります。組み直すと結果が合わなくなります。') : null), 'UNFIX', true))
+    if (await askOk('確定を解除', h('div', null, h('p', null, d.title + ' の確定を解除します。運営・一般ユーザーの画面から消えます。'), warn ? h('p', { class: 'err' }, 'このクラスには入力済みの結果があります。組み直すと結果が合わなくなります。') : null), 'UNFIX', true))
       saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = false; }, d.title + '：確定を解除');
   }
 }
@@ -683,14 +683,14 @@ function tabPublish() {
   if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
   const lv = pubIdx ? pubLevel() : null;
   const base = siteBase();
-  const urls = [['観客・選手用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID]];
+  const urls = [['一般ユーザー用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID]];
   const eon = !!SETUP.meta.entryOpen;
   const eopt = (v, en, ja) => h('div', { class: 'vo' + (eon === v ? ' on' : ''), onclick: () => eon !== v && setEntry(v) }, h('div', { class: 'vh' }, ej(en, ja)));
   const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
   return [
-    secH('VISIBILITY', '観客にどこまで見せるか選ぶ'),
+    secH('VISIBILITY', '一般ユーザーにどこまで見せるか選ぶ'),
     h('div', { class: 'vis' },
-      opt('hidden', 'HIDDEN', '観客には見せない', h('div', { class: 'ghost' }, '一覧に大会が出ない')),
+      opt('hidden', 'HIDDEN', '一般ユーザーには見せない', h('div', { class: 'ghost' }, '一覧に大会が出ない')),
       opt('listed', 'LISTED', '大会名だけ見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, '開いてもトーナメント表は見られない')]),
       opt('live', 'LIVE', 'トーナメント表と結果も見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
     secH('ENTRY FORM', '選手の申し込みフォーム'),
@@ -711,7 +711,7 @@ async function setEntry(v) {
   await saveSetup(ed => { ed.meta.entryOpen = v; }, v ? '申し込みの受付を開始' : '申し込みの受付を停止');
 }
 async function setLevel(k) {
-  const nm = { hidden: 'HIDDEN（観客には見せない）', listed: 'LISTED（大会名だけ見せる）', live: 'LIVE（トーナメント表と結果も見せる）' }[k];
+  const nm = { hidden: 'HIDDEN（一般ユーザーには見せない）', listed: 'LISTED（大会名だけ見せる）', live: 'LIVE（トーナメント表と結果も見せる）' }[k];
   if (!await askOk('公開範囲を変更', h('p', null, nm + ' にします。'), 'OK')) return;
   const hid = k === 'hidden', pub = k === 'live';
   if (!!pubIdx.hidden !== hid) { const r = await run(API.post('updateIndex', { t: TID, pass: PASS, hidden: hid })); if (!r) return; pubIdx.hidden = hid; }
@@ -728,7 +728,7 @@ function showQr(label, u) {
   const q = qrcode(0, 'M'); q.addData(u); q.make();
   const svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
   const box = h('div', { class: 'qrbig' }); box.innerHTML = svg;
-  const save = () => { const a = h('a', { href: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), download: 'QR_' + TID + '_' + ({ '観客・選手': 'view', '会場モニター': 'monitor', 'スタッフ入口': 'login', '申し込みフォーム': 'entry' }[label] || 'link') + '.svg' }); document.body.append(a); a.click(); a.remove(); };
+  const save = () => { const a = h('a', { href: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), download: 'QR_' + TID + '_' + ({ '一般ユーザー用URL': 'view', '会場モニター画面': 'monitor', 'スタッフ用URL': 'login', 'エントリーフォーム': 'entry' }[label] || 'link') + '.svg' }); document.body.append(a); a.click(); a.remove(); };
   modal(close => [h('h3', null, label), box, h('div', { class: 'muted', style: 'word-break:break-all;text-align:center' }, u), h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: save }, 'SAVE'), h('button', { onclick: () => close(null) }, 'CLOSE'))]);
 }
 
