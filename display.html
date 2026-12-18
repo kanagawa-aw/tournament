@@ -4,52 +4,290 @@
 <title>会場モニター</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=202612182042">
+<link rel="stylesheet" href="style.css?v=202612182105">
+<style>
+/* ===== 会場モニター（16:9 の大型画面用。画面の大きさに合わせて全体を拡大・縮小） ===== */
+html.mvx{font-size:min(1.0417vw,1.852vh)}
+body.mon{font-size:1rem;min-height:100vh;background:radial-gradient(90% 70% at 85% -10%,rgba(227,192,107,.16),transparent 60%),radial-gradient(60% 60% at -10% 110%,rgba(227,192,107,.08),transparent 60%),#121316;overflow:hidden}
+body.mon .wrap{max-width:none;padding:1rem 1.6rem}
+.mx-top{position:relative;display:flex;align-items:center;gap:1.4rem;padding:.9rem 1.6rem .8rem;border-bottom:1px solid rgba(227,192,107,.35);background:linear-gradient(180deg,rgba(0,0,0,.35),transparent)}
+.mx-top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 20%,#f6e2a6 50%,var(--gold) 80%,transparent);opacity:.8}
+.mx-top .lg{height:2.6rem;width:auto;display:block}
+.mx-top .bar{width:1px;align-self:stretch;background:rgba(227,192,107,.4)}
+.mx-top .tt{flex:1;min-width:0}
+.mx-top .app{font-family:var(--head);font-size:.85rem;letter-spacing:.32em;color:var(--gold)}
+.mx-top .ev{font-family:var(--head),'Noto Sans JP';font-size:2rem;line-height:1.05;letter-spacing:.05em;color:#fff;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-top .rt{display:flex;align-items:center;gap:1rem}
+.mx-top .live{font-size:1.1rem;padding:.35rem .8rem .25rem;border-radius:.3rem}
+.mx-top .live i{width:.6rem;height:.6rem}
+.mx-top .off{font-family:var(--head);font-size:1.1rem;letter-spacing:.2em;color:var(--gold);border:1px solid rgba(227,192,107,.5);padding:.3rem .7rem .2rem;border-radius:.3rem}
+.mx-top .clk{font-family:var(--head);font-size:2.6rem;line-height:1;letter-spacing:.04em;color:#fff;font-variant-numeric:tabular-nums}
+.mx-top .sync{position:absolute;right:1.6rem;bottom:.1rem;font-size:.7rem}
+
+.mx{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:1.4rem;padding:1.1rem 1.6rem 1.2rem;height:calc(100vh - 4.6rem)}
+.mx-sec{display:flex;flex-direction:column;min-height:0}
+.mx-h{display:flex;align-items:baseline;gap:.8rem;margin:0 0 .7rem}
+.mx-h b{font-family:var(--head);font-weight:400;font-size:2.5rem;line-height:.9;letter-spacing:.08em;color:#fff}
+.mx-h b em{font-style:normal;color:var(--gold)}
+.mx-h small{font-size:.9rem;color:var(--sub);letter-spacing:.1em}
+.mx-h .ln{flex:1;height:1px;background:linear-gradient(90deg,rgba(227,192,107,.5),transparent);align-self:center}
+
+/* UP NEXT：進行中のブロックごとに、これから3試合 */
+.lanes{flex:1;display:grid;gap:.7rem;min-height:0;grid-auto-rows:minmax(0,1fr)}
+.lane{display:grid;grid-template-columns:12.5rem minmax(0,1fr);background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.07);border-radius:.8rem;overflow:hidden;min-height:0}
+.lane-h{position:relative;display:flex;flex-direction:column;justify-content:center;gap:.25rem;padding:.6rem .9rem .6rem 1.1rem;background:linear-gradient(135deg,#25221a,#191a1d);border-right:1px solid rgba(227,192,107,.25)}
+.lane-h::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.3rem;background:linear-gradient(180deg,#f6e2a6,var(--gold2))}
+.lane-h .hd{align-self:flex-start;font-family:var(--head);font-size:.95rem;letter-spacing:.14em;line-height:1;padding:.22rem .45rem .12rem;border-radius:.2rem;color:#121316;background:var(--gold)}
+.lane-h .hd.l{background:#9fb7d8}
+.lane-h .cn{font-family:var(--head);font-size:1.75rem;line-height:.95;letter-spacing:.04em;color:#fff}
+.lane-h .un{font-family:var(--head);font-size:1.1rem;letter-spacing:.14em;color:var(--gold);line-height:1}
+.lane-h .ja{font-size:.7rem;color:var(--sub);line-height:1.3}
+.lane-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding:.6rem}
+.nc{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:.6rem;padding:.55rem .8rem .5rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.nc .tp{display:flex;align-items:center;gap:.5rem;font-family:var(--head);letter-spacing:.12em;line-height:1}
+.nc .tg{font-size:1.05rem;color:var(--sub)}
+.nc .id{margin-left:auto;font-size:.95rem;color:var(--sub)}
+.nc .id b{font-weight:400;color:#d8d8d8}
+.nc .rd{font-family:var(--head);font-size:.8rem;letter-spacing:.14em;color:#7d8087;margin-top:.15rem}
+.nc .ps{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.05rem;min-height:0}
+.nc .p{font-weight:900;font-size:1.45rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f2f2f2}
+.nc .p.pd{font-family:var(--head);font-weight:400;font-size:1.05rem;letter-spacing:.1em;color:#6f737a}
+.nc .vs{font-family:var(--head);font-size:.95rem;letter-spacing:.2em;color:var(--gold);line-height:1;display:flex;align-items:center;gap:.5rem}
+.nc .vs::after{content:"";flex:1;height:1px;background:rgba(227,192,107,.3)}
+.nc.now{background:linear-gradient(160deg,rgba(227,192,107,.24),rgba(227,192,107,.06) 60%);border-color:rgba(227,192,107,.75);box-shadow:0 0 1.4rem rgba(227,192,107,.18),inset 0 0 0 1px rgba(227,192,107,.25)}
+.nc.now .tg{color:#121316;background:var(--gold);padding:.2rem .45rem .1rem;border-radius:.2rem}
+.nc.now .p{color:#fff;font-size:1.6rem}
+.nc.nx2 .tg{color:#e9e9e9}
+.nc.off{opacity:.25;border-style:dashed;background:transparent}
+.nc .tb{font-family:var(--head);font-size:.95rem;letter-spacing:.12em;color:var(--gold)}
+.idle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px dashed rgba(227,192,107,.3);border-radius:.8rem;text-align:center}
+.idle b{font-family:var(--head);font-weight:400;font-size:5rem;letter-spacing:.12em;color:#fff;line-height:1}
+.idle small{color:var(--sub);font-size:1rem;letter-spacing:.1em;margin-top:.4rem}
+
+/* 進行中のブロックが多いときは詰めて表示 */
+.lanes.d1 .lane-h .ja,.lanes.d2 .lane-h .ja,.lanes.d1 .nc .rd,.lanes.d2 .nc .rd{display:none}
+.lanes.d1{gap:.5rem}.lanes.d1 .lane-m{padding:.4rem;gap:.45rem}.lanes.d1 .nc{padding:.35rem .7rem}.lanes.d1 .nc .ps{gap:0}.lanes.d1 .nc .p{font-size:1.2rem;line-height:1.15}.lanes.d1 .nc.now .p{font-size:1.3rem}.lanes.d1 .nc .vs{font-size:.75rem}.lanes.d1 .lane-h .cn{font-size:1.45rem}
+.lanes.d2{gap:.35rem}.lanes.d2 .lane{grid-template-columns:10.5rem minmax(0,1fr)}.lanes.d2 .lane-m{padding:.3rem;gap:.35rem}.lanes.d2 .nc{padding:.25rem .6rem}.lanes.d2 .nc .ps{flex-direction:row;align-items:center;gap:.5rem}.lanes.d2 .nc .vs::after{display:none}.lanes.d2 .nc .p,.lanes.d2 .nc.now .p{font-size:1.05rem;flex:1}.lanes.d2 .lane-h{padding:.3rem .7rem .3rem .9rem;gap:.15rem}.lanes.d2 .lane-h .cn{font-size:1.2rem}.lanes.d2 .lane-h .un{font-size:.9rem}.lanes.d2 .nc .tg,.lanes.d2 .nc .id{font-size:.85rem}
+
+/* STANDINGS：順位が決まった選手から載せる（クラスを自動で切り替え） */
+.stb{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;border-radius:.9rem;overflow:hidden;background:linear-gradient(180deg,#1d1c18,#16171a);border:1px solid rgba(227,192,107,.3)}
+.st-h{display:flex;align-items:center;gap:.8rem;padding:.8rem 1.1rem .7rem;background:linear-gradient(90deg,rgba(227,192,107,.22),rgba(227,192,107,.04));border-bottom:1px solid rgba(227,192,107,.3)}
+.st-h .hd{font-family:var(--head);font-size:.95rem;letter-spacing:.14em;line-height:1;padding:.22rem .45rem .12rem;border-radius:.2rem;color:#121316;background:var(--gold)}
+.st-h .hd.l{background:#9fb7d8}
+.st-h .cn{font-family:var(--head);font-size:2rem;line-height:1;letter-spacing:.05em;color:#fff}
+.st-h .ja{font-size:.75rem;color:var(--sub)}
+.st-h .ct{margin-left:auto;text-align:right;font-family:var(--head);letter-spacing:.12em;line-height:1;color:var(--sub);font-size:.9rem}
+.st-h .ct b{display:block;font-weight:400;font-size:1.8rem;color:var(--gold)}
+.st-l{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),minmax(0,1fr));grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.25rem .8rem;padding:.6rem .9rem;align-content:start}
+.sr{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto;align-items:center;gap:.6rem;padding:0 .6rem;border-radius:.45rem;background:rgba(255,255,255,.035);min-height:0;max-height:3.4rem}
+.sr .rk{font-family:var(--head);font-size:1.9rem;line-height:1;color:#cfd1d4;text-align:center}
+.sr .rk sup{font-size:.55em;letter-spacing:.04em;margin-left:.05em;vertical-align:.55em;color:var(--sub)}
+.sr .nm{font-weight:900;font-size:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr .rc{font-family:var(--head);font-size:1rem;letter-spacing:.1em;color:var(--sub)}
+.sr.m1{background:linear-gradient(90deg,rgba(227,192,107,.42),rgba(227,192,107,.1));box-shadow:inset 0 0 0 1px rgba(227,192,107,.6)}
+.sr.m1 .rk{color:#f6e2a6}.sr.m1 .nm{color:#fff}
+.sr.m2{background:linear-gradient(90deg,rgba(200,206,214,.26),rgba(200,206,214,.06))}.sr.m2 .rk{color:#e3e7ec}
+.sr.m3{background:linear-gradient(90deg,rgba(205,140,88,.3),rgba(205,140,88,.06))}.sr.m3 .rk{color:#e6a774}
+.sr .cr{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.12em;margin-right:.3em;color:var(--gold)}
+.sr.new{animation:srin 1s ease-out both,srglow 2.4s ease-in-out 1s 4}
+@keyframes srin{from{opacity:0;transform:translateX(1.5rem)}to{opacity:1;transform:none}}
+@keyframes srglow{50%{box-shadow:inset 0 0 0 2px var(--gold)}}
+.sr .nw{font-family:var(--head);font-size:.75rem;letter-spacing:.12em;color:#121316;background:var(--gold);padding:.15rem .35rem .05rem;border-radius:.2rem;margin-left:.4rem;vertical-align:.2em}
+.st-e{flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub);font-family:var(--head);font-size:1.6rem;letter-spacing:.14em}
+.st-f{display:flex;align-items:center;gap:.35rem;padding:.5rem 1rem .6rem;border-top:1px solid rgba(255,255,255,.06);flex-wrap:wrap}
+.st-f i{width:.55rem;height:.55rem;border-radius:50%;background:rgba(255,255,255,.18)}
+.st-f i.on{background:var(--gold);box-shadow:0 0 .4rem var(--gold)}
+.st-p{position:absolute;left:0;bottom:0;height:3px;background:var(--gold);width:0}
+.st-p.run{animation:stp linear forwards}
+@keyframes stp{from{width:0}to{width:100%}}
+@media (prefers-reduced-motion:reduce){.sr.new{animation:none}.st-p.run{animation:none}}
+
+/* スマホ・縦長の画面：上下に並べてスクロール */
+@media (max-width:900px),(max-aspect-ratio:1/1){
+  .lane-h{justify-content:flex-start}
+  html.mvx{font-size:12px}
+  body.mon{overflow:auto}
+  .mx{display:block;height:auto;padding:1rem}
+  .mx-sec+.mx-sec{margin-top:1.4rem}
+  .mx-top{flex-wrap:wrap;gap:.8rem;padding:.8rem 1rem}
+  .mx-top .bar{display:none}
+  .mx-top .tt{flex-basis:100%;order:3}
+  .mx-top .rt{margin-left:auto}
+  .mx-top .ev{font-size:1.7rem;white-space:normal}
+  .lanes{display:flex;flex-direction:column}
+  .lane{grid-template-columns:1fr}
+  .lane-h{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;border-right:0;border-bottom:1px solid rgba(227,192,107,.25)}
+  .lane-h .ja{flex-basis:100%}
+  .lane-m{grid-template-columns:1fr}
+  .nc{min-height:6.5rem}
+  .idle{min-height:14rem}
+  .stb{min-height:20rem}
+  .st-l{grid-auto-flow:row;grid-template-columns:1fr!important;grid-template-rows:none!important}
+  .sr{min-height:2.8rem}
+}
+</style>
 </head><body class="mon">
-<header class="top"><div><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">OFFICIAL LIVE</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>トーナメント進行状況</h1></div><div class="sync" id="sync"></div></header>
+<header class="mx-top" id="top" hidden>
+  <img class="lg" src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟">
+  <div class="bar"></div>
+  <div class="tt"><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div></div>
+  <div class="rt"><span id="tag"></span><span class="clk" id="clk"></span></div>
+  <div class="sync" id="sync"></div>
+</header>
+<header class="top" id="top0"><div><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">VENUE SCREEN</span></div><div class="app">AW TOURNAMENT MANAGER</div><h1>EVENTS</h1></div></header>
 <div class="wrap" id="pick"></div>
-<div class="wrap" id="live" hidden>
-  <div class="stage">
-    <div class="brk" id="brk"></div>
-    <div class="recent" id="recent"></div>
-  </div>
-</div>
-<script src="js/config.js?v=202612182042"></script>
-<script src="js/common.js?v=202612182042"></script>
+<main class="mx" id="live" hidden>
+  <section class="mx-sec"><div class="mx-h"><b>UP <em>NEXT</em></b><small>次の試合</small><span class="ln"></span></div><div class="lanes" id="lanes"></div></section>
+  <section class="mx-sec"><div class="mx-h"><b>STAND<em>INGS</em></b><small>順位</small><span class="ln"></span></div><div class="stb" id="stb"></div></section>
+</main>
+<script src="js/config.js?v=202612182105"></script>
+<script src="js/common.js?v=202612182105"></script>
+<script src="js/chbracket.js?v=202612182105"></script>
 <script>
 // 会場の大型モニター用。操作は不要で、自動で更新します。
-// 開始したブロック・決勝などの、これから行う試合（開始していないクラスは出さない）
-function nextMatches() {
+const SHOW_NEXT = 3;      // 各ブロックで、これから行う試合をいくつ出すか
+const ROTATE_MS = 12000;  // 順位表のクラスを切り替える間隔
+
+// ===== 英語の表記 =====
+function clsEn(c) {
+  const g = String(c.group || shortTitle(c)).replace(/[（(].*$/, '')
+    .replace(/([A-Z])クラス/g, 'CLASS $1').replace(/(\d+)\s*kg\s*以下級/gi, '-$1KG').replace(/(\d+)\s*kg\s*超級/gi, '+$1KG')
+    .replace(/[\s　]+/g, ' ').trim();
+  return g.toUpperCase();
+}
+function handEn(c) { const s = String(c.hand || c.title || ''); return /レフト/.test(s) ? 'LEFT' : /ライト/.test(s) ? 'RIGHT' : ''; }
+function unitTitle(c, u) { return u === 'A' ? 'BLOCK A' : u === 'B' ? 'BLOCK B' : u === 'M' ? 'A / B PLAYOFF' : u === 'F' ? 'FINAL' : (c.mCols || (c.fCols || []).length ? 'QUALIFYING' : ''); }
+function roundEn(c, id) {
+  if (/^F\d$/.test(id)) return 'FINAL';
+  if (/^M\d$/.test(id)) return id === 'M1' ? 'PLAYOFF · MAIN' : 'PLAYOFF · REPECHAGE';
+  for (const b of blocksOf(c)) {
+    const multi = blocksOf(c).length > 1, w = b.wbCols.findIndex(col => col.includes(id)), l = b.lbCols.findIndex(col => col.includes(id));
+    if (w >= 0) { const n = b.wbCols.length, r = w + 1; return r === n ? (multi ? 'BLOCK FINAL' : 'MAIN FINAL') : r === n - 1 ? 'SEMIFINAL' : r === n - 2 ? 'QUARTERFINAL' : 'ROUND ' + r; }
+    if (l >= 0) return l === b.lbCols.length - 1 ? 'REPECHAGE FINAL' : 'REPECHAGE R' + (l + 1);
+  }
+  return '';
+}
+function jaName(c) { return String(c.group || shortTitle(c)).replace(/[\s　]+/g, ' '); }
+function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH'; return s; }
+function handTag(c) { const e = handEn(c); return e ? h('span', { class: 'hd' + (e === 'LEFT' ? ' l' : '') }, e) : null; }
+
+// ===== UP NEXT：開始したブロック・決勝などごとに、試合順でこれから行う試合 =====
+function nextLanes() {
   const out = [];
-  for (const c of T.classes) for (const u of unitsOf(c)) {
-    if (!unitStarted(c, u)) continue;
-    for (const id of unitLane(c, u)) { const m = c.matches.find(x => x.id === id), r = RS[c.id][id]; if (m && r && r.status === 'ready') out.push({ c, m, r }); }
+  for (const c of T.classes) {
+    const R = RS[c.id]; let no = null;
+    for (const u of unitsOf(c)) {
+      if (!unitStarted(c, u)) continue;
+      no = no || bkOrder(c);
+      const ids = unitLane(c, u).filter(id => R[id] && (R[id].status === 'ready' || (R[id].status === 'wait' && !R[id].parts.some(p => p.k === 'e'))) && bkFShow2(c, id));
+      if (!ids.length) continue;
+      const key = id => no[id] || 9999;
+      const act = ids.find(id => R[id].status === 'ready'); // スタッフ画面の「試合中」と同じ考え方：順番の中で最初に対戦が決まっている試合
+      const ready = ids.filter(id => R[id].status === 'ready').sort((a, b) => key(a) - key(b));
+      const wait = ids.filter(id => R[id].status === 'wait').sort((a, b) => key(a) - key(b));
+      const now = bkActives(c).find(id => ids.includes(id)) || act;
+      const list = [now].concat(ready.filter(x => x !== now), wait).filter(Boolean).slice(0, SHOW_NEXT);
+      out.push({ c, u, list, no });
+    }
   }
   return out;
 }
-function renderMain() {
-  const q = nextMatches();
-  const fin = T.classes.filter(c => { const p = placings(c); return p.first; });
-  $('#brk').replaceChildren(h('h2', null, '次に行われる試合'),
-    ...(q.length ? q.slice(0, 8).map(({ c, m, r }) => h('div', { class: 'nx' }, h('span', { class: 'ncl' }, shortTitle(c) + '　' + m.id), h('span', { class: 'nvs' }, r.parts.map(p => p.name).join('　vs　')))) : [h('div', { class: 'muted' }, '準備中')]),
-    ...(fin.length ? [h('h2', { style: 'margin-top:18px' }, '最終結果'), ...fin.slice(-5).map(c => { const f = placings(c); return h('div', { class: 'nx' }, h('span', { class: 'ncl' }, shortTitle(c)), h('span', { class: 'nvs' }, '優勝 ' + (f.first || '―') + '　準優勝 ' + (f.second || '―') + '　3位 ' + (f.third || '―'))); })] : []));
+// F2（決勝2戦目）は、F1で1敗の選手が勝ったときだけ
+function bkFShow2(c, id) { const m = matchById(c, id); if (!m || !m.cond) return true; const f = RS[c.id][m.cond]; return !!(f && f.status === 'done'); }
+function srcEn(p) { return (p.t === 'w' ? 'WINNER ' : 'LOSER ') + p.src; }
+function nextCard(c, id, i, no) {
+  const r = RS[c.id][id], tb = r.status === 'ready' ? tableOf(c.id, id) : 0;
+  const tags = ['NOW', 'NEXT', 'ON DECK'];
+  const pl = p => p.k === 'n' ? h('div', { class: 'p' }, p.name) : h('div', { class: 'p pd' }, p.k === 'p' ? srcEn(p) : '—');
+  return h('div', { class: 'nc' + (i === 0 ? ' now' : i === 1 ? ' nx2' : '') },
+    h('div', { class: 'tp' }, h('span', { class: 'tg' }, tags[i] || 'NEXT'), tb ? h('span', { class: 'tb' }, 'TABLE ' + tb) : null,
+      h('span', { class: 'id' }, no[id] ? '#' + no[id] + ' · ' : '', h('b', null, id))),
+    h('div', { class: 'rd' }, roundEn(c, id)),
+    h('div', { class: 'ps' }, pl(r.parts[0]), h('div', { class: 'vs' }, 'VS'), pl(r.parts[1])));
 }
-// 最新の結果：いまのトーナメント表にある試合の、いま記録されている結果だけ（消した・初期化した結果は出さない）
-function recentResults() {
-  const out = [];
-  for (const c of T.classes) for (const m of c.matches) {
-    const x = S.results[c.id + '|' + m.id], r = RS[c.id] && RS[c.id][m.id];
-    if (!x || !x.w || !r || !r.parts || !r.parts.some(p => p.name === x.w)) continue;
-    const lo = r.parts.map(p => p.name).filter(n => n && n !== x.w)[0];
-    out.push({ t: x.t || 0, msg: shortTitle(c) + ' ' + m.id + '：' + x.w + ' 勝ち' + (lo ? '（vs ' + lo + '）' : '') });
+function renderNext() {
+  const L = nextLanes(), box = $('#lanes');
+  if (!L.length) { box.replaceChildren(h('div', { class: 'idle' }, h('b', null, 'STAND BY'), h('small', null, '試合開始までお待ちください'))); box.style.gridTemplateRows = '1fr'; return; }
+  box.style.gridTemplateRows = '';
+  box.className = 'lanes' + (L.length > 6 ? ' d2' : L.length > 4 ? ' d1' : '');
+  box.replaceChildren(...L.map(({ c, u, list, no }) => h('div', { class: 'lane' },
+    h('div', { class: 'lane-h' }, handTag(c), h('div', { class: 'cn' }, clsEn(c)), unitTitle(c, u) ? h('div', { class: 'un' }, unitTitle(c, u)) : null, h('div', { class: 'ja' }, jaName(c))),
+    h('div', { class: 'lane-m' }, ...[0, 1, 2].slice(0, SHOW_NEXT).map(i => list[i] ? nextCard(c, list[i], i, no) : h('div', { class: 'nc off' }))))));
+}
+
+// ===== STANDINGS：順位が決まった選手から載せる =====
+// 2敗した時点で敗退。順位は勝ち数の多い順、同じ勝ち負けなら試合順で後に敗退した選手が上（早く敗退した選手が下）
+// 1〜3位は決勝・敗者復活決勝の結果どおり
+function standings(c) {
+  const R = RS[c.id], no = bkOrder(c), units = unitsOf(c);
+  const phase = id => { const u = units.find(x => unitLane(c, x).includes(id)); return u === 'M' ? 1 : u === 'F' ? 2 : 0; };
+  const W = {}, L = {}, out = {};
+  for (const m of c.matches) {
+    const r = R[m.id]; if (!r || r.status !== 'done') continue;
+    W[r.winner] = (W[r.winner] || 0) + 1; L[r.loser] = (L[r.loser] || 0) + 1;
+    if (L[r.loser] >= 2 && out[r.loser] == null) out[r.loser] = phase(m.id) * 10000 + (no[m.id] || 0);
   }
-  return out.sort((a, b) => b.t - a.t).slice(0, 9);
+  const names = playersOf(c).filter(Boolean), N = names.length, pl = placings(c);
+  const top = [pl.first, pl.second, pl.third];
+  const rows = [];
+  top.forEach((n, i) => { if (n) rows.push({ rank: i + 1, name: n, w: W[n] || 0, l: L[n] || 0 }); });
+  const rest = Object.keys(out).filter(n => !top.includes(n))
+    .sort((a, b) => ((W[b] || 0) - (W[a] || 0)) || (out[b] - out[a])); // 上位から
+  let prev = null;
+  rest.forEach((n, i) => {
+    const rank = (prev && (W[prev.name] || 0) === (W[n] || 0) && out[prev.name] === out[n]) ? prev.rank : N - rest.length + 1 + i;
+    prev = { rank, name: n }; rows.push({ rank, name: n, w: W[n] || 0, l: L[n] || 0 });
+  });
+  return { rows: rows.sort((a, b) => a.rank - b.rank), N, left: N - rows.length };
 }
-function renderRecent() {
-  const rs = recentResults();
-  $('#recent').replaceChildren(h('h2', null, '最新の結果'), ...(rs.length ? rs.map(e => h('div', { class: 'r' }, h('span', { class: 'muted' }, fmtTime(e.t) + '　'), e.msg)) : [h('div', { class: 'muted' }, 'まだ結果はありません')]));
+const seen = {}; let seenInit = false, rotQ = [], rotCur = '', rotTm = 0;
+function standPages() { return T.classes.map(c => ({ c, s: standings(c) })).filter(x => x.s.rows.length); }
+function renderStand(advance) {
+  const pages = standPages(), box = $('#stb');
+  // 新しく順位が決まった選手（NEW 印）と、そのクラスを次に表示
+  const fresh = {};
+  pages.forEach(({ c, s }) => s.rows.forEach(r => { const k = c.id + '|' + r.name + '|' + r.rank; if (!seen[k]) { seen[k] = seenInit ? Date.now() : 1; if (seenInit) fresh[c.id] = 1; } }));
+  if (seenInit) Object.keys(fresh).forEach(id => { if (id !== rotCur && !rotQ.includes(id)) rotQ.push(id); });
+  seenInit = true;
+  if (!pages.length) { rotCur = ''; box.replaceChildren(h('div', { class: 'st-e' }, 'NO RESULTS YET')); return; }
+  const ids = pages.map(p => p.c.id);
+  rotQ = rotQ.filter(id => ids.includes(id));
+  if (advance || !ids.includes(rotCur)) {
+    if (rotQ.length) rotCur = rotQ.shift();
+    else { const i = ids.indexOf(rotCur); rotCur = ids[(i + 1) % ids.length]; }
+  }
+  const { c, s } = pages.find(p => p.c.id === rotCur);
+  const n = s.rows.length, cols = n > 14 ? 2 : 1, rows = Math.max(cols === 2 ? Math.ceil(n / 2) : n, 8);
+  const now = Date.now();
+  box.replaceChildren(
+    h('div', { class: 'st-h' }, handTag(c), h('div', null, h('div', { class: 'cn' }, clsEn(c)), h('div', { class: 'ja' }, jaName(c))),
+      h('div', { class: 'ct' }, s.left > 0 ? [h('b', null, String(s.left)), 'REMAINING'] : [h('b', null, String(s.N)), 'FINAL STANDINGS'])),
+    h('div', { class: 'st-l', style: '--rows:' + rows + ';--cols:' + cols }, ...s.rows.map(r => {
+      const k = c.id + '|' + r.name + '|' + r.rank, isNew = now - (seen[k] || 0) < 90000;
+      const cr = r.rank === 1 ? h('span', { class: 'cr' }) : null; if (cr) cr.innerHTML = CROWN_SVG;
+      return h('div', { class: 'sr' + (r.rank <= 3 ? ' m' + r.rank : '') + (isNew ? ' new' : '') },
+        h('span', { class: 'rk' }, String(r.rank), h('sup', null, ordinal(r.rank))),
+        h('span', { class: 'nm' }, cr, r.name, isNew ? h('span', { class: 'nw' }, 'NEW') : null),
+        h('span', { class: 'rc' }, r.w + 'W ' + r.l + 'L'));
+    })),
+    h('div', { class: 'st-f' }, ...pages.map(p => h('i', { class: p.c.id === rotCur ? 'on' : '' }))),
+    pages.length > 1 ? h('div', { class: 'st-p run', style: 'animation-duration:' + ROTATE_MS + 'ms;animation-delay:' + Math.min(0, rotTm - now - ROTATE_MS) + 'ms' }) : null);
 }
-function all() { $('#ev').textContent = evTitle(); const lv = T.classes.some(c => classState(c) === 'live'); const tg = document.querySelector('header .tag'); tg.replaceChildren(lv ? liveBadge() : document.createTextNode('OFFICIAL LIVE')); renderRecent(); renderMain(); }
-function openT() { $('#pick').replaceChildren(); $('#live').hidden = false; startPolling(all, 5000); }
+function rotLoop() { rotTm = Date.now() + ROTATE_MS; if (T && S) renderStand(true); setTimeout(rotLoop, ROTATE_MS); }
+
+function clock() { const d = new Date(); $('#clk').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function all() {
+  $('#ev').textContent = evTitle();
+  const lv = T.classes.some(c => classState(c) === 'live');
+  $('#tag').replaceChildren(lv ? liveBadge() : h('span', { class: 'off' }, 'OFFICIAL'));
+  renderNext(); renderStand(false);
+}
+function openT() {
+  document.documentElement.classList.add('mvx');
+  $('#pick').replaceChildren(); $('#pick').hidden = true; $('#top0').remove(); $('#top').hidden = false; $('#live').hidden = false;
+  clock(); setInterval(clock, 5000);
+  rotTm = Date.now() + ROTATE_MS; setTimeout(rotLoop, ROTATE_MS);
+  startPolling(all, 5000);
+}
 if (pickTid()) openT(); else tournamentChooser($("#pick"), () => openT(), '', { public: true });
 </script></body></html>
