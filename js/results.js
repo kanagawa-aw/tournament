@@ -173,10 +173,14 @@ function snsCanvas(c) {
   // クラス名（大きく）：C CLASS -75KG / NOVICE -70KG / WOMEN（同じ並び・同じ大きさ）
   g.textBaseline = 'alphabetic';
   const lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], WHITE = '#f4f4f2', SUB = '#c9cbd0';
-  const nm = lt ? lt + ' CLASS' : cl.name;
-  let z = 150; for (; z > 60; z -= 4) { g.font = `400 ${z}px ${B}`; if (g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0) <= W - X * 2) break; }
-  g.font = `400 ${z}px ${B}`; g.textAlign = 'left'; g.fillStyle = WHITE; g.fillText(nm, X - 4, 394);
-  if (cl.wt) { const w1 = g.measureText(nm).width; g.fillStyle = SUB; g.fillText(cl.wt, X - 4 + w1 + 24, 394); }
+  // A〜S は英字を大きく、CLASS を少し小さく（下の線をそろえる）
+  const nm = lt || cl.name, small = lt ? 'CLASS' : '', ks = window.SNS_K || .6;
+  const widthAt = z => { g.font = `400 ${z}px ${B}`; let w = g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0); if (small) { g.font = `400 ${z * ks}px ${B}`; w += 14 + g.measureText(small).width; } return w; };
+  let z = 150; while (z > 60 && widthAt(z) > W - X * 2) z -= 4;
+  g.textAlign = 'left'; g.fillStyle = WHITE; g.font = `400 ${z}px ${B}`; g.fillText(nm, X - 4, 394);
+  let x1 = X - 4 + g.measureText(nm).width;
+  if (small) { g.font = `400 ${z * ks}px ${B}`; x1 += 14; g.fillText(small, x1, 394); x1 += g.measureText(small).width; g.font = `400 ${z}px ${B}`; }
+  if (cl.wt) { g.fillStyle = SUB; g.fillText(cl.wt, x1 + 24, 394); }
   // 右手・左手（濃いグレーの札に白文字、左端だけ金の線）
   if (cl.hand) {
     g.font = `400 62px ${B}`; const t = sp(cl.hand, 2), tw2 = g.measureText(t).width + 76, hy = 414;
