@@ -41,7 +41,7 @@ function bkCard(c, m, x, y, opt) {
   const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
     h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   const noTap = ['bye', 'void', 'skip'].includes(r.status); // 対戦相手がいない試合は押せない
-  if (opt && opt.onclick && !noTap) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');
+  if (opt && opt.onclick && (!noTap || opt.tapAll)) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');
   return el;
 }
 // ブロック決勝などは、わかりやすい名前で出す
@@ -124,7 +124,7 @@ function bkHover(wrap) {
 const bkPage = {}; let bkLastCls = ''; // クラスを変えたら最初のページ（Aブロック）に戻す
 let bkZoom = +(lsGet('bkZoom', '')) || (window.innerWidth < 600 ? 0.8 : 1);
 function classView(c, opt) {
-  const bs = blocksOf(c), multi = bs.length > 1, out = [resultBox(c)];
+  const bs = blocksOf(c), multi = bs.length > 1, out = opt && opt.preview ? [] : [resultBox(c)];
   if (bkLastCls !== c.id) { bkPage[c.id] = 0; bkLastCls = c.id; }
   const secs = [];
   const actives = clsStarted(c) && !(opt && opt.preview) ? bkActives(c) : [];

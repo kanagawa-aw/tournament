@@ -216,7 +216,7 @@ function render(force) {
     h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）

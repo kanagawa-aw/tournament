@@ -1,0 +1,239 @@
+'use strict';
+// ===== 当日の組み合わせ変更（確定済みのクラス）=====
+// 1回戦の選手をタップ → EDIT NAME／SWAP／MOVE CLASS／REMOVE、BYEは＋ADD。
+// 変更はためておき、UPDATE でまとめて保存（試合順の番号は、変えたクラスだけ決まりで振り直す）。
+// 結果が出た試合・試合中の試合と、その先につながる試合が終わっている枠は変えられない。
+// 12/20 MUSCLE GATE のチーム一覧（12/12 Reiさんのメッセージ＋その後の追加）。大会の設定にチームがないときに使う
+const DE_TEAMS_1220 = {"剛腕一族": ["高田明彦", "鈴木健太", "鈴木貴紀", "片山太郎", "村澤智樹", "江原航平", "佐藤真也"], "WARRIORS": ["稲村健一", "黄暁栄", "朱廷桓", "竹中絢音", "沢村亮汰", "三田村龍志", "木下和可子"], "モンスター道場": ["山下智理", "山本メイン", "新井宏幸"], "真青同盟": ["西山皓平", "高久政弘", "熊谷健人", "鈴木菫", "鈴木恵翔"], "シャボンディ湘南": ["稲村健一", "近藤悠太郎", "木下和可子", "清水通泰", "竹中絢音", "住田祐輔", "松田圭一", "飯島浩二", "小出勝也", "山中香樹", "芝岡美津穂", "浅野優介", "牧田聖", "園田訓弘"], "雷腕": ["請園大起", "牧田聖", "小出勝也", "浅野優介"], "S腕": ["塚尾昌大", "倉中宏昌", "古場凜太郎", "永谷秀勝", "江村剛志"], "豪傑": ["倉中宏昌", "ベラールダニエル"], "FAVELA": ["白井秀", "堀米広輝"], "じょん": ["中田摩可也", "岩佐潤一"], "USK": ["吉田慎"], "猛獣": ["羽沢龍弘"], "UAG": ["新津堅斗", "中野雲雀", "小岩皇晴", "笹尾優太", "笹尾浩行", "齋藤有途", "荒井隆男", "弘光竜星", "米來大和", "竹中絢音", "米來武尊", "小野海晴", "堤正幸", "内山貴弘", "田村政虎", "平野皓大", "マッコンネビン", "後藤祐也", "佐藤正男", "江村剛志", "山内弥生", "佐藤茉純", "木之内優佳", "沢村亮汰"]};
+let DE = null;          // ためている変更 { rev, ed: 設定のコピー, ops: [文], divs: Set(変えたクラス) }
+let deSwap = null;      // SWAP の1人目 { div, mid, i, name }
+
+function deStart() { if (!DE) DE = { rev: SETUP.rev, ed: clone(SETUP), ops: [], divs: new Set() }; return DE; }
+function deDiv(id) { return (DE ? DE.ed : SETUP).divisions.find(x => x.id === id); }
+function deMatch(d, mid) { return d.bracket.matches.find(m => m.id === mid); }
+// この1回戦の試合の枠を変えてよいか（理由を返す。空なら変えてよい）
+function deLock(divId, mid) {
+  const c = T.byId[divId], R = RS[divId];
+  if (!c || !R || !R[mid]) return '';
+  const r = R[mid];
+  if (r.status === 'done') return 'この試合は結果が出ています';
+  if (tableOf(divId, mid)) return 'この試合は試合中です';
+  if (S && S.walkins[divId + '|' + mid]) return 'この試合には、あとから追加した選手が入っています';
+  for (const m of c.matches) if (m.slots.some(s => (s[0] === 'w' || s[0] === 'l') && s[1] === mid)) {
+    const x = R[m.id];
+    if (x && (x.status === 'done' || tableOf(divId, m.id))) return 'この試合から進む ' + m.id.replace(/^[AB]-/, '') + ' がもう始まっています';
+  }
+  return '';
+}
+// 選手の名前で、結果がもう出ているか
+function deHasResult(name) {
+  for (const c of T.classes) { const R = RS[c.id]; if (R) for (const id in R) { const r = R[id]; if (r.status === 'done' && r.parts.some(p => p.k === 'n' && p.name === name)) return true; } }
+  return false;
+}
+// 1回戦の名前から、クラスの選手一覧・人数・かなをそろえる。試合順の番号（印刷の番号）は外して、決まりで振り直す
+function deSync(ed, d) {
+  const b = d.bracket, names = [];
+  b.matches.filter(m => m.br === 'W' && m.rnd === 1).forEach(m => m.slots.forEach(s => { if (s[0] === 'n' && !names.includes(s[1])) names.push(s[1]); }));
+  b.names = names; b.N = names.length;
+  b.kana = b.kana || {};
+  names.forEach(n => { const p = ed.players.find(x => x.name === n); if (p && p.kana && !b.kana[n]) b.kana[n] = p.kana; });
+  Object.keys(b.kana).forEach(n => { if (!names.includes(n)) delete b.kana[n]; });
+  d.entrants = names.map(n => { let p = ed.players.find(x => x.name === n); if (!p) { p = { id: nextId(ed.players, 'p', 4), name: n, kana: '', team: '' }; ed.players.push(p); } return p.id; });
+  b.matches.forEach(m => { delete m.no; });
+  b.edited = Date.now();
+}
+function deOp(d, msg) { DE.divs.add(d.id); DE.ops.push(msg); }
+function deTitle(d) { return d.title.replace(/(ライト|レフト)$/, '$1ハンド'); }
+
+// ---------- 操作 ----------
+function deSet(d, mid, i, slot) { deMatch(d, mid).slots[i] = slot; }
+async function deRename(d, mid, i) {
+  const old = deMatch(d, mid).slots[i][1];
+  if (deHasResult(old)) return toast('結果が出ている選手の名前は変えられません', 4000);
+  const p = DE.ed.players.find(x => x.name === old) || {};
+  const r = await modal(close => {
+    const nm = h('input', { type: 'text', value: old, style: 'width:100%' }), kn = h('input', { type: 'text', value: p.kana || (d.bracket.kana || {})[old] || '', placeholder: 'カタカナ', style: 'width:100%' });
+    setTimeout(() => nm.focus(), 50);
+    return [h('h3', { class: 'en-h' }, 'EDIT NAME'), h('div', { class: 'muted' }, '名前'), nm, h('div', { class: 'muted', style: 'margin-top:8px' }, 'よみがな'), kn,
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close({ name: nm.value.replace(/\s+/g, ''), kana: kn.value.replace(/\s+/g, '') }) }, 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))];
+  });
+  if (!r || !r.name) return;
+  if (r.name !== old && DE.ed.players.some(x => x.name === r.name)) return toast(r.name + ' はもう登録されています', 4000);
+  // 両手に出ている選手もいるので、全クラスの名前を変える
+  DE.ed.divisions.forEach(x => {
+    if (!x.bracket) return; let hit = false;
+    x.bracket.matches.forEach(m => m.slots.forEach(s => { if (s[0] === 'n' && s[1] === old) { s[1] = r.name; hit = true; } }));
+    if (hit) { if (x.bracket.kana) { delete x.bracket.kana[old]; x.bracket.kana[r.name] = r.kana; } if (x.bracket.team && x.bracket.team[old]) { x.bracket.team[r.name] = x.bracket.team[old]; delete x.bracket.team[old]; } }
+  });
+  if (p.name) { p.name = r.name; p.kana = r.kana; }
+  DE.ed.divisions.forEach(x => { if (x.bracket && x.bracket.names && x.bracket.names.includes(r.name)) { deSync(DE.ed, x); deOp(x, deTitle(x) + '：' + (old === r.name ? r.name + ' のよみがなを変更' : old + ' → ' + r.name)); } });
+}
+function deRemove(d, mid, i) {
+  const m = deMatch(d, mid), name = m.slots[i][1];
+  deSet(d, mid, i, ['b']); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す（' + mid.replace(/^[AB]-/, '') + ' はBYE）');
+  return name;
+}
+// 空いているBYEを探す（同じチームの選手と1回戦で当たらない枠を優先）
+function deOpenByes(d) {
+  return d.bracket.matches.filter(m => m.br === 'W' && m.rnd === 1 && m.slots.some(s => s[0] === 'b') && m.slots.some(s => s[0] === 'n') && !deLock(d.id, m.id));
+}
+function deTeams(name) {
+  const t = (DE ? DE.ed : SETUP).meta.teams || DE_TEAMS_1220, out = [];
+  for (const k in t) if (t[k].includes(name)) out.push(k);
+  const p = (DE ? DE.ed : SETUP).players.find(x => x.name === name); if (p && p.team && p.team !== '無所属' && !out.includes(p.team)) out.push(p.team);
+  return out;
+}
+const deSameTeam = (a, b) => { const A = deTeams(a); return deTeams(b).some(x => A.includes(x)); };
+function dePickBye(d, name) {
+  let list = deOpenByes(d); if (!list.length) return null;
+  // A・Bブロックのクラスは、人数の少ないブロックを先に（人数差が開かないように）
+  const cnt = pre => d.bracket.matches.filter(m => m.br === 'W' && m.rnd === 1 && m.id.startsWith(pre)).reduce((a, m) => a + m.slots.filter(s => s[0] === 'n').length, 0);
+  if (list.some(m => /^[AB]-/.test(m.id))) { const a = cnt('A-'), b = cnt('B-'); if (a !== b) { const pre = a < b ? 'A-' : 'B-'; const l2 = list.filter(m => m.id.startsWith(pre)); if (l2.length) list = l2; } }
+  return list.find(m => !m.slots.some(s => s[0] === 'n' && deSameTeam(s[1], name))) || list[0];
+}
+async function deAdd(d, mid, i) {
+  const others = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket && x.hand === d.hand);
+  const r = await modal(close => {
+    const nm = h('input', { type: 'text', placeholder: '名前', style: 'width:100%' }), kn = h('input', { type: 'text', placeholder: 'よみがな（カタカナ）', style: 'width:100%;margin-top:6px' }),
+      tm = h('input', { type: 'text', placeholder: 'チーム（なければ空）', style: 'width:100%;margin-top:6px' });
+    const mv = h('select', { style: 'width:100%' }, h('option', { value: '' }, '―'), others.map(x => h('optgroup', { label: deTitle(x) }, (x.bracket.names || []).map(n => h('option', { value: x.id + '|' + n }, n)))));
+    setTimeout(() => nm.focus(), 50);
+    return [h('h3', { class: 'en-h' }, 'ADD'), h('div', { class: 'muted' }, deTitle(d) + '　' + mid.replace(/^[AB]-/, '') + ' のBYEに入れます'),
+      h('div', { class: 'muted', style: 'margin-top:10px' }, '新しい選手（飛び入りなど）'), nm, kn, tm,
+      others.length ? h('div', { class: 'muted', style: 'margin-top:12px' }, 'ほかのクラスから移す（検量・クラス間違いなど）') : null, others.length ? mv : null,
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri en', onclick: () => close({ name: nm.value.replace(/\s+/g, ''), kana: kn.value.replace(/\s+/g, ''), team: tm.value.trim(), from: mv.value }) }, 'ADD'), h('button', { onclick: () => close(null) }, 'CANCEL'))];
+  });
+  if (!r) return;
+  if (r.from) {
+    const [fid, name] = r.from.split('|'), f = deDiv(fid);
+    const fm = f.bracket.matches.find(m => m.br === 'W' && m.rnd === 1 && m.slots.some(s => s[0] === 'n' && s[1] === name));
+    const lk = fm && deLock(fid, fm.id); if (lk) return toast(deTitle(f) + '：' + lk, 5000);
+    const fi = fm.slots.findIndex(s => s[0] === 'n' && s[1] === name);
+    fm.slots[fi] = ['b']; deSync(DE.ed, f); deOp(f, deTitle(f) + '：' + name + ' を ' + deTitle(d) + ' へ移す');
+    deSet(d, mid, i, ['n', name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(f) + ' から移す（' + mid.replace(/^[AB]-/, '') + '）');
+    return;
+  }
+  if (!r.name) return;
+  if ((d.bracket.names || []).includes(r.name)) return toast(r.name + ' はこのクラスにもう入っています', 4000);
+  let p = DE.ed.players.find(x => x.name === r.name);
+  if (!p) { p = { id: nextId(DE.ed.players, 'p', 4), name: r.name, kana: r.kana, team: r.team }; DE.ed.players.push(p); }
+  else { if (r.kana) p.kana = r.kana; if (r.team) p.team = r.team; }
+  d.bracket.kana = d.bracket.kana || {}; if (r.kana) d.bracket.kana[r.name] = r.kana;
+  deSet(d, mid, i, ['n', r.name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + r.name + ' を追加（' + mid.replace(/^[AB]-/, '') + '）');
+}
+async function deMove(d, mid, i) {
+  const name = deMatch(d, mid).slots[i][1];
+  const targets = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket);
+  const r = await modal(close => [h('h3', { class: 'en-h' }, 'MOVE CLASS'), h('div', { class: 'muted' }, name + ' を移すクラス'),
+    h('div', { class: 'list' }, targets.map(x => { const n = deOpenByes(x).length; return h('button', { disabled: !n, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, n ? '空き' + n : '空きなし')); })),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CANCEL'))]);
+  if (!r) return;
+  const t = deDiv(r);
+  if ((t.bracket.names || []).includes(name)) return toast(name + ' は ' + deTitle(t) + ' にもう入っています', 4000);
+  const bm = dePickBye(t, name); if (!bm) return toast(deTitle(t) + ' に空いている枠がありません（組み直しが必要です）', 6000);
+  deSet(d, mid, i, ['b']); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(t) + ' へ移す');
+  bm.slots[bm.slots.findIndex(s => s[0] === 'b')] = ['n', name]; deSync(DE.ed, t); deOp(t, deTitle(t) + '：' + name + ' を ' + deTitle(d) + ' から移す（' + bm.id.replace(/^[AB]-/, '') + '）');
+}
+function deDoSwap(d, mid, i) {
+  const a = deSwap; deSwap = null;
+  const A = deDiv(a.div), am = deMatch(A, a.mid), bm = deMatch(d, mid);
+  const sa = am.slots[a.i], sb = bm.slots[i];
+  am.slots[a.i] = sb; bm.slots[i] = sa;
+  deSync(DE.ed, d); if (A !== d) deSync(DE.ed, A);
+  const nb = sb[0] === 'n' ? sb[1] : 'BYE';
+  deOp(d, deTitle(d) + '：' + a.name + ' と ' + nb + ' を入れ替え');
+}
+
+// ---------- ルールの確認（警告だけ。止めはしない）----------
+function deWarn(d) {
+  const out = [], b = d.bracket, M = {}; b.matches.forEach(m => M[m.id] = m);
+  const r1 = b.matches.filter(m => m.br === 'W' && m.rnd === 1);
+  const nm = m => m.slots.filter(s => s[0] === 'n').map(s => s[1]);
+  r1.forEach(m => { const n = nm(m); if (n.length === 2 && deSameTeam(n[0], n[1])) out.push('同じチームが1回戦で対戦：' + n.join(' と ')); if (!n.length) out.push(m.id.replace(/^[AB]-/, '') + ' に選手がいません（BYE同士）'); });
+  // 反対の手：1回戦の相手が同じ・両方シード
+  const o = (DE ? DE.ed : SETUP).divisions.find(x => x.group === d.group && x.hand !== d.hand && x.bracket);
+  if (o) {
+    const pairs = new Set(), byes = new Set();
+    o.bracket.matches.filter(m => m.br === 'W' && m.rnd === 1).forEach(m => { const n = nm(m); if (n.length === 2) pairs.add(n.slice().sort().join('|')); if (n.length === 1) byes.add(n[0]); });
+    r1.forEach(m => { const n = nm(m); if (n.length === 2 && pairs.has(n.slice().sort().join('|'))) out.push('左右とも1回戦で対戦：' + n.join(' と ')); });
+  }
+  // 敗者復活1回戦で同じチームが当たる
+  const lb1 = b.matches.filter(m => m.br === 'L' && m.slots.every(s => s[0] === 'l'));
+  lb1.forEach(m => { const ns = m.slots.map(s => M[s[1]] ? nm(M[s[1]]) : []); if (ns[0].length === 2 && ns[1].length === 2) { ns[0].forEach(x => ns[1].forEach(y => { if (deSameTeam(x, y)) out.push('同じチームが敗者復活1回戦で当たる可能性：' + x + ' と ' + y); })); } });
+  return [...new Set(out)];
+}
+
+// ---------- UPDATE・DISCARD・UNDO ----------
+async function deUpdate() {
+  if (!DE) return;
+  if (DE.rev !== SETUP.rev) { toast('ほかの画面で設定が変わりました。変更を取り消して、もう一度やり直してください', 7000); return; }
+  const ids = [...DE.divs];
+  // 最新の結果を読み直して、変えた枠がそのあと始まっていないか確かめる
+  try { const st = await withBusy(() => fetchState(-1)); if (st) { S = st; recompute(); } } catch (e) { toast('通信できません：' + e.message, 5000); return; }
+  const bad = [];
+  ids.forEach(id => { const a = SETUP.divisions.find(x => x.id === id), b = deDiv(id); b.bracket.matches.forEach(m => { const o = a.bracket.matches.find(x => x.id === m.id); if (o && JSON.stringify(o.slots) !== JSON.stringify(m.slots)) { const lk = deLock(id, m.id); if (lk) bad.push(deTitle(b) + ' ' + m.id.replace(/^[AB]-/, '') + '：' + lk); } }); });
+  if (bad.length) { await askOk('UPDATE できません', h('ul', null, bad.map(x => h('li', null, x))), 'OK'); return; }
+  const ok = await askOk('UPDATE', h('div', null, h('ul', null, DE.ops.map(x => h('li', null, x))), h('p', { class: 'muted' }, '試合順の番号は、変えたクラスだけ振り直します。変えたクラスは印刷し直してください。')), 'UPDATE');
+  if (!ok) return;
+  const undo = { at: Date.now(), divs: {}, players: clone(SETUP.players), ops: DE.ops.slice() };
+  ids.forEach(id => { undo.divs[id] = clone(SETUP.divisions.find(x => x.id === id)); });
+  const src = DE;
+  const done = await saveSetup(ed => {
+    ed.players = clone(src.ed.players);
+    ids.forEach(id => { const k = ed.divisions.findIndex(x => x.id === id); ed.divisions[k] = clone(src.ed.divisions.find(x => x.id === id)); ed.divisions[k].reprint = true; });
+  }, '組み合わせ変更：' + src.ops.join('／'));
+  if (done) { lsSet('deUndo_' + TID, JSON.stringify(undo)); DE = null; deSwap = null; render(true); }
+}
+function deDiscard() { DE = null; deSwap = null; render(true); }
+function deUndoData() { try { return JSON.parse(lsGet('deUndo_' + TID, '') || 'null'); } catch (e) { return null; } }
+async function deUndo() {
+  const u = deUndoData(); if (!u) return;
+  const ids = Object.keys(u.divs);
+  const lk = ids.some(id => { const R = RS[id]; return R && Object.values(R).some(r => r.status === 'done' && r.parts.some(p => p.k === 'n')) && !hasResultsBefore(u, id); });
+  const ok = await askOk('UNDO', h('div', null, h('p', null, '最後の UPDATE の前に戻します。'), h('ul', null, u.ops.map(x => h('li', null, x))), lk ? h('p', { class: 'err' }, 'UPDATE のあとに入った結果があります。戻すと結果が合わなくなる場合があります。') : null), 'UNDO');
+  if (!ok) return;
+  const done = await saveSetup(ed => { ed.players = clone(u.players); ids.forEach(id => { const k = ed.divisions.findIndex(x => x.id === id); if (k >= 0) ed.divisions[k] = clone(u.divs[id]); }); }, '組み合わせ変更を元に戻す');
+  if (done) { lsSet('deUndo_' + TID, ''); render(true); }
+}
+function hasResultsBefore(u, id) { return false; }
+function deClearReprint(id) { saveSetup(ed => { const x = ed.divisions.find(y => y.id === id); if (x) delete x.reprint; }, '印刷し直し済み'); }
+
+// ---------- 画面 ----------
+function deTap(d, m) {
+  const D = deDiv(d.id), mm = deMatch(D, m.id);
+  if (!(m.br === 'W' && m.rnd === 1)) return toast('変えられるのは1回戦の枠です');
+  const lk = deLock(d.id, m.id); if (lk) return toast(lk, 4000);
+  modal(close => {
+    const act = (label, fn, cls) => h('button', { class: (cls || '') + ' en', onclick: async () => { close(); deStart(); const D2 = deDiv(d.id); await fn(D2); render(true); } }, label);
+    const rows = mm.slots.map((s, i) => {
+      if (deSwap) return h('div', { class: 'de-row' }, h('b', null, s[0] === 'n' ? s[1] : 'BYE'), act('SWAP HERE', D2 => deDoSwap(D2, m.id, i), 'pri'));
+      if (s[0] === 'n') return h('div', { class: 'de-row' }, h('b', null, s[1]),
+        h('div', { class: 'row', style: 'margin:4px 0 0' }, act('EDIT NAME', D2 => deRename(D2, m.id, i)), act('SWAP', () => { deSwap = { div: d.id, mid: m.id, i, name: s[1] }; toast('入れ替える相手の枠をタップしてください', 4000); }),
+          act('MOVE CLASS', D2 => deMove(D2, m.id, i)), act('REMOVE', D2 => deRemove(D2, m.id, i), 'danger')));
+      return h('div', { class: 'de-row' }, h('b', { class: 'muted' }, 'BYE'), h('div', { class: 'row', style: 'margin:4px 0 0' }, act('＋ADD', D2 => deAdd(D2, m.id, i), 'pri')));
+    });
+    return [h('h3', null, deTitle(D) + '　' + m.id.replace(/^[AB]-/, '')), deSwap ? h('p', { class: 'muted' }, deSwap.name + ' と入れ替えます') : null, rows,
+      h('div', { class: 'row', style: 'margin-top:12px' }, deSwap ? h('button', { onclick: () => { deSwap = null; close(); } }, 'STOP') : null, h('button', { onclick: () => close() }, 'CLOSE'))];
+  });
+}
+// 確定済みクラスの表（変更中はためている内容で表示）
+function deView(d0) {
+  const d = deDiv(d0.id) || d0;
+  const c = splitBlocks(Object.assign({}, d.bracket, { id: d.id, title: deTitle(d) + '（' + d.bracket.N + '名）', group: d.group, hand: d.hand }));
+  RS[d.id] = resolve(c, S || normState({}));
+  const warn = deWarn(d), mine = DE && DE.divs.has(d.id), u = deUndoData();
+  const others = DE ? [...DE.divs].filter(x => x !== d.id) : [];
+  const out = [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; deSwap = null; render(true); } }, '← 一覧に戻る'), h('b', null, c.title), h('span', { class: 'badge' }, '確定済み'),
+    d.reprint && !DE ? h('span', { class: 'badge warn' }, 'REPRINT') : null)];
+  if (DE) out.push(h('div', { class: 'box de-pend' }, h('b', null, '未反映の変更（' + DE.ops.length + '）'), h('ul', null, DE.ops.map(x => h('li', null, x))),
+    others.length ? h('p', { class: 'muted' }, 'ほかのクラスも変わります：' + others.map(id => deTitle(deDiv(id))).join('、')) : null,
+    h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: deUpdate }, 'UPDATE'), h('button', { class: 'en', onclick: deDiscard }, 'CANCEL'))));
+  warn.forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
+  if (deSwap) out.push(h('p', { class: 'muted' }, 'SWAP：' + deSwap.name + ' と入れ替える枠をタップ'));
+  out.push(classView(c, { onclick: (cc, m) => deTap(d, m), preview: true, tapAll: true }));
+  out.push(h('div', { class: 'row', style: 'margin-top:16px' },
+    h('a', { class: 'btn en', href: 'results.html?t=' + TID + '&view=sheets&c=' + d.id, target: '_blank', rel: 'noopener', onclick: () => { if (d.reprint && !DE) setTimeout(() => deClearReprint(d.id), 500); } }, 'PRINT'),
+    u && !DE ? h('button', { class: 'en', onclick: deUndo }, 'UNDO') : null));
+  return out;
+}
+function deDiscardQuiet() { DE = null; deSwap = null; }

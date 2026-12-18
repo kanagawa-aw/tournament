@@ -152,6 +152,7 @@ async function importOldJson(file) {
   if (!ok) return;
   await saveSetup(ed => {
     if (j.event && !ed.meta.name) { ed.meta.name = j.event.name; ed.meta.date = j.event.date; }
+    if (j.teams) ed.meta.teams = j.teams; // チーム（組み合わせ変更のときの確認に使う）
     const players = [], byName = {};
     const pid = name => { if (!byName[name]) { const p = { id: 'p' + String(players.length + 1).padStart(4, '0'), name, kana: '', team: '' }; players.push(p); byName[name] = p; } return byName[name]; };
     ed.divisions = j.classes.map(c => {
@@ -530,7 +531,8 @@ function tabBrackets() {
           h('select', { disabled: d.fixed, title: 'ブロック数', onchange: e => saveSetup(ed => { const x = ed.divisions.find(y => y.id === d.id); x.blocks = +e.target.value; x.bracket = null; }, d.title + '：ブロック数を変更') },
             h('option', { value: 1, selected: d.blocks !== 2 }, '1ブロック'), h('option', { value: 2, selected: d.blocks === 2 }, 'A・B 2ブロック')),
           !d.fixed ? h('button', { disabled: d.entrants.length < 2, onclick: () => saveSetup(ed => genOne(ed, ed.divisions.find(y => y.id === d.id)), d.title + '：作成') }, d.bracket ? '組み直す' : 'CREATE') : null,
-          d.bracket ? h('button', { onclick: () => { preview = d.id; swapSel = null; render(true); window.scrollTo(0, 0); } }, '表を見る') : null,
+          d.bracket ? h('button', { class: d.fixed ? 'en' : '', onclick: () => { preview = d.id; swapSel = null; render(true); window.scrollTo(0, 0); } }, d.fixed ? 'EDIT' : '表を見る') : null,
+          d.reprint ? h('span', { class: 'badge warn' }, 'REPRINT') : null,
           !d.fixed && d.bracket ? h('button', { class: 'pri', onclick: () => saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = true; ed.meta.entryOpen = false; }, d.title + '：確定（申し込みの受付を停止）') }, '確定') : null,
           d.fixed ? h('button', { onclick: async () => {
             const warn = hasResults(d.id);
@@ -544,6 +546,7 @@ function tabBrackets() {
 function previewView() {
   const d = SETUP.divisions.find(x => x.id === preview);
   if (!d || !d.bracket) { preview = null; return tabBrackets(); }
+  if (d.fixed) return deView(d); // 確定済み：当日の組み合わせ変更（drawedit.js）
   const c = Object.assign({}, d.bracket, { id: '__pv', title: d.title + '（' + d.bracket.N + '名）', group: d.group, hand: d.hand });
   RS.__pv = resolve(c, normState({}));
   const iss = issues(d);
