@@ -18,9 +18,13 @@
 <script src="js/common.js?v=202612182320"></script>
 <script>
 // 会場の大型モニター用。操作は不要で、自動で更新します。
+// 開始したブロック・決勝などの、これから行う試合（開始していないクラスは出さない）
 function nextMatches() {
   const out = [];
-  for (const c of T.classes) for (const m of c.matches) { const r = RS[c.id][m.id]; if (r.status === 'ready') out.push({ c, m, r }); }
+  for (const c of T.classes) for (const u of unitsOf(c)) {
+    if (!unitStarted(c, u)) continue;
+    for (const id of unitLane(c, u)) { const m = c.matches.find(x => x.id === id), r = RS[c.id][id]; if (m && r && r.status === 'ready') out.push({ c, m, r }); }
+  }
   return out;
 }
 function renderMain() {
@@ -30,8 +34,19 @@ function renderMain() {
     ...(q.length ? q.slice(0, 8).map(({ c, m, r }) => h('div', { class: 'nx' }, h('span', { class: 'ncl' }, shortTitle(c) + '　' + m.id), h('span', { class: 'nvs' }, r.parts.map(p => p.name).join('　vs　')))) : [h('div', { class: 'muted' }, '準備中')]),
     ...(fin.length ? [h('h2', { style: 'margin-top:18px' }, '最終結果'), ...fin.slice(-5).map(c => { const f = placings(c); return h('div', { class: 'nx' }, h('span', { class: 'ncl' }, shortTitle(c)), h('span', { class: 'nvs' }, '優勝 ' + (f.first || '―') + '　準優勝 ' + (f.second || '―') + '　3位 ' + (f.third || '―'))); })] : []));
 }
+// 最新の結果：いまのトーナメント表にある試合の、いま記録されている結果だけ（消した・初期化した結果は出さない）
+function recentResults() {
+  const out = [];
+  for (const c of T.classes) for (const m of c.matches) {
+    const x = S.results[c.id + '|' + m.id], r = RS[c.id] && RS[c.id][m.id];
+    if (!x || !x.w || !r || !r.parts || !r.parts.some(p => p.name === x.w)) continue;
+    const lo = r.parts.map(p => p.name).filter(n => n && n !== x.w)[0];
+    out.push({ t: x.t || 0, msg: shortTitle(c) + ' ' + m.id + '：' + x.w + ' 勝ち' + (lo ? '（vs ' + lo + '）' : '') });
+  }
+  return out.sort((a, b) => b.t - a.t).slice(0, 9);
+}
 function renderRecent() {
-  const rs = S.recent.filter(e => e.k === 'result').slice(-9).reverse();
+  const rs = recentResults();
   $('#recent').replaceChildren(h('h2', null, '最新の結果'), ...(rs.length ? rs.map(e => h('div', { class: 'r' }, h('span', { class: 'muted' }, fmtTime(e.t) + '　'), e.msg)) : [h('div', { class: 'muted' }, 'まだ結果はありません')]));
 }
 function all() { $('#ev').textContent = evTitle(); const lv = T.classes.some(c => classState(c) === 'live'); const tg = document.querySelector('header .tag'); tg.replaceChildren(lv ? liveBadge() : document.createTextNode('OFFICIAL LIVE')); renderRecent(); renderMain(); }

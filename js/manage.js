@@ -132,11 +132,13 @@ async function resetEventAll() {
     h('p', { class: 'err' }, '元に戻せません。')), 'RESET ALL')) return;
   if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, 'エントリーとトーナメントがすべて消え、元に戻せません。'), 'YES, RESET ALL')) return;
   const appsDone = APPS.filter(a => a.st === 'new').map(a => ({ id: a.id, st: 'ng' }));
+  await loadPrivate();
   const ok = await saveSetup((ed, pv) => {
-    ed.players = []; ed.divisions = []; ed.meta.categories = []; ed.meta.entryOpen = false; ed.meta.published = false; delete ed.meta.teams;
+    ed.players = []; ed.divisions = []; ed.meta.categories = []; ed.meta.entryOpen = false; ed.meta.published = false; delete ed.meta.teams; delete ed.meta.kitPlan; delete ed.meta.kitSplit;
     if (pv) pv.players = {};
   }, 'エントリー・トーナメントをすべて消去', { appsDone });
   if (!ok) return;
+  if (typeof kitReset === 'function') kitReset();
   Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_') || k === 'deUndo_' + TID) lsSet(k, ''); });
   await run(api('reset', { confirm: 'RESET', msg: 'エントリー・トーナメントをすべて消去' }), 'すべて消しました');
 }
@@ -163,11 +165,13 @@ async function importOldJson(file) {
   if (!file) return;
   let j; try { j = JSON.parse(await new Response(file).text()); } catch (e) { return toast('読み込めませんでした（JSONではありません）', 5000); }
   if (!j || !j.classes) return toast('トーナメント表のデータではありません（選んだファイル：' + file.name + '）', 6000);
-  const had = hasAnyResults() || (S && Object.keys(S.started || {}).length);
+  const had = hasAnyResults() || (S && (Object.keys(S.started || {}).length || Object.keys(S.tables || {}).length || Object.keys(S.finals || {}).length));
   const ok = await askOk('トーナメント表を取り込みます', h('div', null, h('p', null, j.classes.length + 'クラスを取り込み、確定済みの状態にします。'), h('p', { class: 'err' }, '現在のトーナメント（クラス・選手・組み合わせ）は初期化され、取り込んだ内容に置き換わります。' + (had ? '入力済みの結果・開始の記録もすべて消えます。' : '')), h('p', null, 'よろしいですか？')), '取り込む');
   if (!ok) return;
   if (had && !await askOk('本当に取り込みますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, IMPORT', true)) return;
-  const done = await saveSetup(ed => {
+  await loadPrivate(); // 選手が入れ替わるので、前の選手の個人情報（生年月日・連絡先）も消す
+  const done = await saveSetup((ed, pv) => {
+    if (pv) pv.players = {};
     if (j.event && !ed.meta.name) { ed.meta.name = j.event.name; ed.meta.date = j.event.date; }
     if (j.teams) ed.meta.teams = j.teams; // チーム（組み合わせ変更のときの確認に使う）
     const players = [], byName = {};
@@ -185,6 +189,7 @@ async function importOldJson(file) {
     applyFinalsRule(ed);
   }, 'トーナメント表を取り込み（' + j.classes.length + 'クラス）');
   // 組み合わせが変わるので、結果・開始の記録・あとから追加した選手も消す
+  if (done) { if (typeof kitReset === 'function') kitReset(); lsSet('deUndo_' + TID, ''); }
   if (done && had) {
     Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_')) lsSet(k, ''); });
     await run(api('reset', { confirm: 'RESET', msg: 'トーナメント表の取り込みに合わせて進行データを初期化' }), '結果を初期化しました');

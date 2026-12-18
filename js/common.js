@@ -85,7 +85,10 @@ window.addEventListener('popstate', e => { if (e.state && e.state.awBase && wind
 
 function normState(st) {
   st.results = obj(st.results); st.started = obj(st.started); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
-  st.recent = Array.isArray(st.recent) ? st.recent : []; st.version = st.version || 0; return st;
+  st.recent = Array.isArray(st.recent) ? st.recent : []; st.version = st.version || 0;
+  // この端末だけの「開始」の印は、Google側に届いたら消す（そのあと初期化されたとき、古い印で「開始済み」に見えないように）
+  try { const pre = 'start_' + TID + '_'; Object.keys(localStorage).forEach(k => { if (k.startsWith(pre) && localStorage.getItem(k) === '1' && st.started[k.slice(pre.length)]) localStorage.removeItem(k); }); } catch (e) { }
+  return st;
 }
 // 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
 function buildT(setup) {
@@ -352,7 +355,7 @@ function fmtTime(ts) { const d = new Date(ts * 1000); return d.getHours() + ':' 
 
 // ===== 自動更新 =====
 function startPolling(cb, ms) {
-  let busy = false;
+  let busy = false, setupFresh = false; // 開いた直後は、端末に残っている古い表を使わず必ず最新を読み直す
   const syncEl = $('#sync');
   async function tick(force) {
     if (busy || !TID) return;
@@ -360,7 +363,7 @@ function startPolling(cb, ms) {
     busy = true;
     try {
       const first = !S; // まだ何も表示していないときだけ「読み込み中」を出す
-      const get = async () => { const st = await fetchState(force || !S ? -1 : S.version); if (st && (!SETUP || st.setupRev !== SETUP.rev)) await loadSetup(); return st; };
+      const get = async () => { const st = await fetchState(force || !S ? -1 : S.version); if (st && (!SETUP || st.setupRev !== SETUP.rev || !setupFresh)) { await loadSetup(); setupFresh = true; } return st; };
       const st = first ? await withBusy(get) : await get();
       if (st) {
         S = st; recompute(); cb(true); cacheSet('state', st);
