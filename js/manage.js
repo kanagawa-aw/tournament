@@ -68,61 +68,60 @@ function newTournamentBox() {
 // ---------- タブ：大会設定 ----------
 function tabSetup() {
   const m = SETUP.meta;
-  const nm = h('input', { type: 'text', value: m.name || '', style: 'flex:1;min-width:240px' });
-  const dt = h('input', { type: 'date', value: (m.date || '').replace(/\./g, '-'), style: 'width:180px' });
-  const vn = h('input', { type: 'text', value: m.venue || '', placeholder: '会場（例：Culttz Kawasaki）', style: 'flex:1;min-width:200px' });
-  const tb = h('select', null, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: n === +m.tables }, 'テーブル' + n + '台')));
+  const nm = h('input', { type: 'text', value: m.name || '' });
+  const dt = h('input', { type: 'date', value: (m.date || '').replace(/\./g, '-'), style: 'max-width:200px' });
+  const vn = h('input', { type: 'text', value: m.venue || '' });
   const df = h('input', { type: 'checkbox', checked: m.doubleFinal !== false });
-  const base = location.href.replace(/admin\.html.*$/, '');
-  const urls = [['選手の申し込み', base + 'entry.html?t=' + TID], ['観客用（スマホ）', base + '?t=' + TID], ['会場モニター用', base + 'display.html?t=' + TID], ['進行管理（当日スタッフ用）', base + 'staff.html?t=' + TID], ['運営・管理用', base + 'admin.html?t=' + TID], ['結果・印刷', base + 'results.html?t=' + TID]];
+  const tb = h('select', { style: 'max-width:200px' }, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('option', { value: n, selected: n === ((+m.tables) || 4) }, n + '台')));
   const cats = catsOf();
-  const cIn = h('input', { type: 'text', placeholder: 'クラス（例：Cクラス・NOVICE・WOMEN）', style: 'flex:1;min-width:160px' });
-  const wIn = h('input', { type: 'text', placeholder: '階級（例：75kg以下級。なければ空）', style: 'flex:1;min-width:160px' });
+  const cIn = h('input', { type: 'text', placeholder: 'クラス（例：Cクラス）', style: 'flex:1;min-width:120px' });
+  const wIn = h('input', { type: 'text', placeholder: '階級（例：75kg以下級）', style: 'flex:1;min-width:120px' });
   const usedIn = g => SETUP.divisions.filter(d => d.group === g);
+  const catMenu = async (c, i) => {
+    const locked = usedIn(c.group).some(d => d.fixed), hasPl = usedIn(c.group).some(d => d.entrants.length || d.fixed);
+    const k = await menu(c.group, [['rename', '名前を変更', locked], ['del', '削除', hasPl, true]]);
+    if (k === 'rename') { const g = await askText('クラス・階級の名前を変更', '例：Cクラス　75kg以下級', c.group); if (g && g !== c.group) saveSetup(ed => { const ng = g.replace(/\s+/g, '　'); catsOf(ed)[i].group = ng; ed.divisions.forEach(d => { if (d.group === c.group) { d.group = ng; d.title = divTitle(d); } }); }, 'クラス名を変更：' + g); }
+    if (k === 'del' && await askOk('クラスを削除', h('p', null, c.group + ' を削除します。'), 'DELETE', true)) saveSetup(ed => { catsOf(ed).splice(i, 1); ed.divisions = ed.divisions.filter(d => d.group !== c.group); }, 'クラスを削除：' + c.group);
+  };
   return [
-    h('div', { class: 'box' }, h('h2', null, '大会の基本情報'),
-      h('div', { class: 'row' }, h('b', { class: 'lb' }, '大会名'), nm), h('div', { class: 'row' }, h('b', { class: 'lb' }, '開催日'), dt), h('div', { class: 'row' }, h('b', { class: 'lb' }, '会場'), vn),
-      h('label', { class: 'row' }, df, '決勝で1敗の選手が勝ったら、もう1試合（F2）を行う'),
-      h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => saveSetup(ed => { ed.meta.name = nm.value.trim(); ed.meta.date = dt.value ? dt.value.replace(/-/g, '.') : ''; ed.meta.venue = vn.value.trim(); ed.meta.doubleFinal = df.checked; applyFinalsRule(ed); }, '大会の基本情報を変更') }, 'SAVE'))),
-    h('div', { class: 'box' }, h('h2', null, 'クラス・階級'),
-      h('p', { class: 'muted' }, 'ここで登録したクラス・階級ごとに、レフトとライトのトーナメントができます。選手の申し込み画面にも、この一覧が出ます。上から順に並びます。'),
-      h('div', { class: 'list' }, cats.map((c, i) => h('div', { class: 'it' }, h('div', null, h('b', null, c.group), h('div', { class: 't' }, usedIn(c.group).map(d => d.hand + ' ' + d.entrants.length + '名' + (d.fixed ? '（確定）' : '')).join('　'))),
-        h('div', { class: 'row', style: 'margin:0' },
-          h('button', { disabled: i === 0, onclick: () => saveSetup(ed => { const a = catsOf(ed); [a[i - 1], a[i]] = [a[i], a[i - 1]]; }, 'クラスの並びを変更') }, '↑'),
-          h('button', { disabled: i === cats.length - 1, onclick: () => saveSetup(ed => { const a = catsOf(ed); [a[i + 1], a[i]] = [a[i], a[i + 1]]; }, 'クラスの並びを変更') }, '↓'),
-          h('button', { disabled: usedIn(c.group).some(d => d.fixed), onclick: async () => { const g = await askText('クラス・階級の名前を変更', '例：Cクラス　75kg以下級', c.group); if (g && g !== c.group) saveSetup(ed => { const ng = g.replace(/\s+/g, '　'); catsOf(ed)[i].group = ng; ed.divisions.forEach(d => { if (d.group === c.group) { d.group = ng; d.title = divTitle(d); } }); }, 'クラス名を変更：' + g); } }, '名前'),
-          h('button', { class: 'danger', disabled: usedIn(c.group).some(d => d.entrants.length || d.fixed), title: '選手がいるクラスは消せません', onclick: () => saveSetup(ed => { catsOf(ed).splice(i, 1); ed.divisions = ed.divisions.filter(d => d.group !== c.group); }, 'クラスを削除：' + c.group) }, '削除'))))),
-      h('div', { class: 'row' }, cIn, wIn, h('button', { class: 'pri', onclick: () => {
+    secH('EVENT INFO', '大会の基本情報'),
+    h('div', { class: 'box' }, h('div', { class: 'fgrid' }, h('b', null, '大会名'), nm, h('b', null, '開催日'), dt, h('b', null, '会場'), vn, h('b', null, 'テーブル'), tb),
+      h('label', { class: 'row', style: 'margin-top:12px' }, df, '決勝で1敗の選手が勝ったら F2 を行う'),
+      h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => saveSetup(ed => { ed.meta.name = nm.value.trim(); ed.meta.date = dt.value ? dt.value.replace(/-/g, '.') : ''; ed.meta.venue = vn.value.trim(); ed.meta.doubleFinal = df.checked; ed.meta.tables = +tb.value; applyFinalsRule(ed); }, '大会の基本情報を変更') }, 'SAVE'))),
+    secH('CLASSES', 'クラス・階級'),
+    h('div', { class: 'box crows' }, cats.map((c, i) => h('div', { class: 'crow' }, h('div', { class: 'nm' }, h('b', null, c.group), h('div', { class: 't' }, usedIn(c.group).map(d => (d.hand === 'レフト' ? 'LEFT ' : d.hand === 'ライト' ? 'RIGHT ' : d.hand + ' ') + d.entrants.length + '名').join('・'))),
+        h('button', { class: 'ib', disabled: i === 0, onclick: () => saveSetup(ed => { const a = catsOf(ed); [a[i - 1], a[i]] = [a[i], a[i - 1]]; }, 'クラスの並びを変更') }, '↑'),
+        h('button', { class: 'ib', disabled: i === cats.length - 1, onclick: () => saveSetup(ed => { const a = catsOf(ed); [a[i + 1], a[i]] = [a[i], a[i + 1]]; }, 'クラスの並びを変更') }, '↓'),
+        h('button', { class: 'ib more', onclick: () => catMenu(c, i) }, '⋯'))),
+      h('div', { class: 'row crow-add' }, cIn, wIn, h('button', { class: 'pri', onclick: () => {
         const g = [cIn.value.trim(), wIn.value.trim()].filter(Boolean).join('　').replace(/\s+/g, '　'); if (!g) return toast('クラスを入れてください');
         if (cats.some(c => c.group === g)) return toast('同じクラス・階級があります');
         saveSetup(ed => { catsOf(ed).push({ group: g }); }, 'クラスを追加：' + g);
       } }, 'ADD'))),
-    h('div', { class: 'box' }, h('h2', null, '選手の申し込み（エントリー）'),
-      h('p', null, '申し込みの受付：', h('b', { class: m.entryOpen ? 'ok' : 'err' }, m.entryOpen ? '受付中' : '停止中')),
-      h('div', { class: 'row' }, h('button', { class: m.entryOpen ? '' : 'pri', onclick: () => { if (!catsOf().length) return toast('先にクラス・階級を登録してください', 4000); saveSetup(ed => { ed.meta.entryOpen = !ed.meta.entryOpen; }, m.entryOpen ? '申し込みの受付を停止' : '申し込みの受付を開始'); } }, m.entryOpen ? '受付を停止する' : '受付を開始する')),
-      h('p', { class: 'muted' }, '申し込みは「エントリー一覧」に届きます。内容を確認して「承認」すると、選手として登録されます。トーナメントを確定すると、受付は自動で停止します。締め切り後の追加エントリーは、管理者が「エントリー一覧」の「選手を追加」で入れてください（確定済みのクラスは空いている枠に入ります）。')),
-    h('div', { class: 'box' }, h('h2', null, 'この大会のページ（URL）'), h('p', { class: 'muted' }, '選手には「選手の申し込み」、観客には「観客用」のURLを伝えてください。'),
-      urls.map(([l, u]) => h('div', { class: 'row' }, h('b', { style: 'width:120px' }, l), h('input', { type: 'text', value: u, readonly: true, style: 'flex:1;min-width:200px;font-size:13px', onclick: e => e.target.select() }),
-        h('button', { onclick: () => navigator.clipboard.writeText(u).then(() => toast('コピーしました'), () => toast('コピーできませんでした')) }, 'COPY')))),
-    h('div', { class: 'box' }, h('h2', null, '公開の設定'),
-      h('div', { class: 'row' }, h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: false }), '大会の一覧に表示します') }, '一覧に表示する'),
-        h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: true }), '大会の一覧から隠しました') }, '一覧から隠す')),
-      h('p', { class: 'muted' }, '隠しても、URLを知っている人は見られます。')),
-    h('div', { class: 'box' }, h('h2', null, 'エントリー・トーナメントをすべて消す'),
-      h('p', { class: 'muted' }, '大会名・開催日・会場だけを残して、クラス・階級、エントリー（選手・申し込み）、トーナメント表、結果をすべて消し、大会を作ったばかりの状態に戻します。'),
-      h('div', { class: 'row' }, h('button', { class: 'danger', onclick: resetEventAll }, 'RESET ALL'))),
-    h('div', { class: 'box' }, h('h2', null, '大会の削除'),
-      h('p', { class: 'muted' }, '大会を一覧から消して、選手・観客の画面からも見られなくします。データは残るので、管理者ホームの「削除した大会」から、いつでも元に戻せます。'),
-      h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
+    h('div', { class: 'dz' }, secH('DANGER ZONE', '初期化・削除'),
+      dzRow('結果だけ消す', '全クラスの結果・開始・飛び入りを消す。選手と表は残る', 'RESET RESULTS', async () => {
+        if (!await askOk('結果をすべて消します', h('p', null, '全クラスの結果・開始・飛び入りを消して、試合前の状態に戻します。選手とトーナメント表は残ります。'), 'RESET RESULTS')) return;
+        if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, RESET')) return;
+        Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_')) lsSet(k, ''); });
+        run(api('reset', { confirm: 'RESET', msg: '全クラスの結果を初期化' }), '結果を消しました');
+      }),
+      dzRow('大会名以外をすべて消す', 'クラス・選手・表・結果を消す', 'RESET ALL', resetEventAll),
+      dzRow('大会を削除', 'EVENTS の「削除した大会」から戻せる', 'DELETE EVENT', async () => {
         const nm = await askText('この大会を削除します', '確認のため、大会名「' + SETUP.meta.name + '」をそのまま入力してください');
         if (nm === null) return;
         if (nm !== SETUP.meta.name) return toast('大会名が一致しないため、削除しませんでした', 4000);
-        const r = await run(API.post('updateIndex', { t: TID, pass: PASS, deleted: true }), '削除しました（管理者ホームから元に戻せます）');
+        const r = await run(API.post('updateIndex', { t: TID, pass: PASS, deleted: true }), '削除しました（EVENTS から元に戻せます）');
         if (r) goHome();
-      } }, 'この大会を削除する'))),
-    h('div', { class: 'box' }, h('h2', null, '本番前の初期化'), h('div', { class: 'muted' }, 'テスト入力した結果・テーブル・飛び入りを消して、試合前の状態に戻します（選手とトーナメント表は残ります）。本番中は押さないでください。'),
-      h('div', { class: 'row' }, h('button', { onclick: async () => { const t = await askText('進行データを初期化します', '実行するなら RESET と入力してください'); if (t === 'RESET') run(api('reset', { confirm: 'RESET' }), '初期化しました'); } }, '進行データを初期化'))),
+      })),
   ];
+}
+// 見出し（英語を大きく・下に小さく日本語）
+function secH(en, ja, right) { return h('div', { class: 'sech' }, ej(en, ja), right || null); }
+function dzRow(t, sub, btn, fn) { return h('div', { class: 'dzr' }, h('div', null, h('b', null, t), h('span', null, sub)), h('button', { class: 'danger', onclick: fn }, btn)); }
+// 「⋯」のメニュー：[key, 名前, 押せない, 赤字]
+function menu(title, items) {
+  return modal(close => [h('h3', null, title), h('div', { class: 'mlist' }, items.filter(Boolean).map(([k, label, dis, red]) => h('button', { class: 'mi' + (red ? ' r' : ''), disabled: !!dis, onclick: () => close(k) }, label))),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CLOSE'))]);
 }
 // 大会情報だけ残して、ほかをすべて消す（テスト大会のやり直し用）
 async function resetEventAll() {
@@ -204,11 +203,11 @@ function tabPlayers() {
   const list = SETUP.players.filter(p => !pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch)));
   const pend = APPS.filter(a => a.st === 'new');
   return [
-    h('div', { class: 'box' }, h('h2', null, '選手の登録'),
-      h('p', { class: 'muted' }, '選手の申し込みを承認するか、エントリー一覧のファイル（Excel・CSV・PDF）やGoogleスプレッドシートを読み込むか、1人ずつ追加します。トーナメントを確定したクラスの選手は、確定を解除するまで変更できません。'),
-      h('div', { class: 'row' }, h('label', { class: 'fbtn pri' }, 'ファイルから読み込む', file), h('button', { class: 'pri', onclick: importFromUrl }, 'スプレッドシートから読み込む'), h('button', { onclick: () => editPlayer(null) }, '選手を追加（締め切り後の追加エントリーもここ）'), h('button', { onclick: () => loadPrivate(true) }, '申し込みを更新'))),
+    entryBar(),
+    h('div', { class: 'big3' }, file, h('button', { class: 'pri', onclick: () => importMenu(file) }, ej('IMPORT', 'ファイル・スプレッドシート')), h('button', { onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'))),
     appsBox(pend),
-    h('div', { class: 'row' }, q, h('span', { class: 'muted' }, SETUP.players.length + '名　エントリー' + divs.reduce((t, d) => t + d.entrants.length, 0) + '件')),
+    secH('PLAYERS', '選手 ' + SETUP.players.length + '名・エントリー ' + divs.reduce((t, d) => t + d.entrants.length, 0) + '件'),
+    h('div', { class: 'row' }, q),
     h('div', { class: 'list' }, list.slice(0, 300).map(p => { const pv = PRIV && PRIV.players[p.id] || {}; return h('div', { class: 'it click', onclick: () => editPlayer(p) },
       h('div', null, h('b', null, p.name), p.kana ? h('span', { class: 'kn' }, '　' + p.kana) : null, h('div', { class: 't' }, [p.team || '無所属', pv.birth ? pv.birth + '（' + age(pv.birth) + '）' : ''].filter(Boolean).join('　')),
         h('div', { class: 'chips' }, entriesOf(p).map(d => h('span', { class: 'chip' + (d.fixed ? ' fx' : '') }, d.title)))),
@@ -216,13 +215,26 @@ function tabPlayers() {
     list.length > 300 ? h('div', { class: 'muted' }, '検索で絞ってください（300名まで表示）') : null,
   ];
 }
+// 申し込みの受付（ENTRIESの一番上）
+function entryBar() {
+  const on = !!SETUP.meta.entryOpen;
+  return h('div', { class: 'box stat' }, h('span', { class: 'pill ' + (on ? 'on' : 'off') }, h('i'), on ? '受付中' : '停止中'), h('span', { class: 'grow muted' }, '申し込みフォーム'),
+    h('button', { class: on ? '' : 'pri', onclick: () => { if (!catsOf().length) return toast('先に SETUP でクラス・階級を登録してください', 4000); saveSetup(ed => { ed.meta.entryOpen = !ed.meta.entryOpen; }, on ? '申し込みの受付を停止' : '申し込みの受付を開始'); } }, on ? 'CLOSE ENTRY' : 'OPEN ENTRY'));
+}
+async function importMenu(file) {
+  const k = await modal(close => [h('h3', null, 'IMPORT'), h('div', { class: 'mlist' },
+    h('button', { class: 'mi', onclick: () => { close(null); file.click(); } }, 'ファイル（Excel・CSV・PDF）'),
+    h('button', { class: 'mi', onclick: () => close('url') }, 'Googleスプレッドシート（URL）')),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CLOSE'))]);
+  if (k === 'url') importFromUrl();
+}
 // 申し込みの確認
 function appsBox(pend) {
+  const head = (n, extra) => secH('REQUESTS', '確認待ち ' + n + '件', h('div', { class: 'row', style: 'margin:0 0 0 auto' }, extra || null, h('button', { class: 'ib', onclick: () => loadPrivate(true) }, 'REFRESH')));
   if (!PRIV) return h('div', { class: 'box muted' }, '申し込みを読み込み中…');
-  if (!pend.length) return h('div', { class: 'box muted' }, '確認待ちの申し込みはありません（受付：' + (SETUP.meta.entryOpen ? '受付中' : '停止中') + '）');
+  if (!pend.length) return head(0);
   const dup = a => SETUP.players.find(p => p.name.replace(/\s/g, '') === a.name.replace(/\s/g, ''));
-  return h('div', { class: 'box' }, h('h2', null, '確認待ちの申し込み ' + pend.length + '件'),
-    h('div', { class: 'row' }, h('button', { class: 'pri', onclick: async () => { if (await askOk('まとめて承認', h('p', null, pend.length + '件を承認して、選手として登録します。'), 'APPROVE')) approveApps(pend); } }, 'すべて承認')),
+  return h('div', null, head(pend.length, h('button', { class: 'pri ib', onclick: async () => { if (await askOk('まとめて承認', h('p', null, pend.length + '件を承認して、選手として登録します。'), 'APPROVE')) approveApps(pend); } }, 'APPROVE ALL')),
     h('div', { class: 'list' }, pend.map(a => h('div', { class: 'it' },
       h('div', null, h('b', null, a.name), h('span', { class: 'kn' }, '　' + a.kana), h('div', { class: 't' }, a.team + '　' + a.birth + '（' + age(a.birth) + '）　受付 ' + new Date(a.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
         h('div', { class: 'chips' }, a.entries.map(e => h('span', { class: 'chip' }, e.group + '　' + e.hand))), a.note ? h('div', { class: 't' }, '備考：' + a.note) : null,
@@ -557,53 +569,59 @@ function issues(d) {
   const t = Bracket.checkTeam(d.bracket); if (t.length) out.push('同じチームが1回戦で対戦：' + t.join('、'));
   return out;
 }
-// 作成済みのトーナメント表（tournaments.json）を取り込む欄
-function importBox() {
-  const imp2 = h('input', { type: 'file', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; toast('読み込み中…（' + f.name + '）'); try { await importOldJson(f); } catch (err) { toast('読み込めませんでした：' + err.message, 6000); } } });
-  return h('div', { class: 'box' }, h('h2', null, '作成済みのトーナメント表を取り込む'),
-    h('p', { class: 'muted' }, '以前に作ったトーナメント表のデータ（tournaments.json）を読み込んで、この大会のクラス・選手・組み合わせにします。いま登録されている内容は置き換わります。'),
-    h('label', { class: 'fbtn' }, 'tournaments.json を選ぶ', imp2));
-}
 function tabBrackets() {
   if (preview) return previewView();
   const divs = SETUP.divisions;
-  if (!divs.length) return [h('div', { class: 'box' }, '先に「選手登録」で選手とクラスを登録してください。'), importBox()];
+  if (!divs.length) return [h('div', { class: 'big3' }, jsonBtn())];
   const notMade = divs.filter(d => !d.fixed && d.entrants.length >= 2);
+  const target = divs.filter(d => d.fixed || d.entrants.length >= 2), nFix = divs.filter(d => d.fixed).length;
+  const drafts = divs.filter(d => !d.fixed && d.bracket);
   return [
-    h('div', { class: 'box' + (SETUP.meta.published ? ' pubon' : '') }, h('h2', null, 'ユーザーへの公開'),
-      h('p', null, 'トーナメント・結果：', h('b', { class: SETUP.meta.published ? 'ok' : 'err' }, SETUP.meta.published ? '公開中' : '非公開（ユーザーには見えません）')),
-      h('p', { class: 'muted' }, '公開するまで、選手・観客の画面ではトーナメント表・進行・結果が見られません（管理者・運営スタッフは見られます）。'),
-      h('button', { class: SETUP.meta.published ? '' : 'pri', onclick: async () => {
-        const on = !SETUP.meta.published;
-        if (await askOk(on ? 'トーナメントを公開します' : '非公開に戻します', h('p', null, on ? '確定済みのトーナメントと結果が、選手・観客の画面に出ます。' : '選手・観客の画面から、トーナメントと結果が見えなくなります。'), on ? '公開する' : '非公開にする'))
-          saveSetup(ed => { ed.meta.published = on; }, on ? 'トーナメントを公開' : 'トーナメントを非公開に');
-      } }, SETUP.meta.published ? '非公開に戻す' : 'トーナメントを公開する')),
-    h('div', { class: 'box' }, h('h2', null, 'トーナメントの作成'),
-      h('p', { class: 'muted' }, '「作成」で組み合わせを作り、内容を見て「確定」すると、運営画面・観客の画面に出ます。組み方：ランダム、BYEは別々の試合に分散、同じチームは1回戦で当てない、レフトの1回戦の相手・シードはライトでなるべく重ならないように配慮します。'),
-      h('div', { class: 'row' }, h('button', { class: 'pri', disabled: !notMade.length, onclick: async () => { if (await askOk('まとめて作成', h('p', null, '確定していない ' + notMade.length + ' クラスの組み合わせを作ります（作成済みのものも組み直します）。'), 'CREATE')) saveSetup(ed => genMany(ed, notMade.map(d => d.id)), 'トーナメントをまとめて作成'); } }, '確定していないクラスをまとめて作成'),
-        h('button', { disabled: !divs.some(d => !d.fixed && d.bracket), onclick: async () => { const ids = divs.filter(d => !d.fixed && d.bracket).map(d => d.id); if (await askOk('まとめて確定', h('p', null, ids.length + ' クラスを確定します。運営・観客の画面に出ます。'), '確定する')) saveSetup(ed => { ed.divisions.forEach(d => { if (ids.includes(d.id)) d.fixed = true; }); ed.meta.entryOpen = false; }, 'トーナメントをまとめて確定（申し込みの受付を停止）'); } }, '作成済みをまとめて確定'))),
-    importBox(),
-    h('div', { class: 'list' }, divs.map(d => {
-      const st = d.fixed ? '確定' : d.bracket ? '作成済み（未確定）' : d.entrants.length < 2 ? '選手が2人未満' : '未作成';
+    h('div', { class: 'box stat' }, h('b', { class: 'progn' }, nFix + ' / ' + target.length + ' FIXED'), h('div', { class: 'prog' }, h('i', { style: 'width:' + (target.length ? Math.round(nFix / target.length * 100) : 0) + '%' }))),
+    h('div', { class: 'big3' },
+      h('button', { class: 'pri', disabled: !notMade.length, onclick: async () => { if (await askOk('まとめて作成', h('p', null, '確定していない ' + notMade.length + ' クラスの組み合わせを作ります（作成済みのものも組み直します）。'), 'CREATE')) saveSetup(ed => genMany(ed, notMade.map(d => d.id)), 'トーナメントをまとめて作成'); } }, ej('CREATE ALL', '未確定をまとめて作る')),
+      h('button', { disabled: !drafts.length, onclick: async () => { const ids = drafts.map(d => d.id); if (await askOk('まとめて確定', h('p', null, ids.length + ' クラスを確定します。申し込みの受付は停止します。'), 'FIX')) saveSetup(ed => { ed.divisions.forEach(d => { if (ids.includes(d.id)) d.fixed = true; }); ed.meta.entryOpen = false; }, 'トーナメントをまとめて確定（申し込みの受付を停止）'); } }, ej('FIX ALL', '作成済みをまとめて確定')),
+      jsonBtn()),
+    secH('CLASSES', 'クラスごと'),
+    h('div', null, divs.map(d => {
+      const st = d.fixed ? ['fx', 'FIXED'] : d.bracket ? ['mk', 'DRAFT'] : d.entrants.length < 2 ? ['no', '2名未満'] : ['no', 'NOT YET'];
       const iss = issues(d);
-      return h('div', { class: 'it bk' + (d.fixed ? ' fixed' : '') },
-        h('div', { style: 'flex:1 1 220px' }, h('b', null, d.title), d.fixed ? h('span', { class: 'badge fix' }, '確定') : null, h('div', { class: 't' }, d.entrants.length + '名　' + st + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '　A・Bブロック' : '')),
+      const open = () => { preview = d.id; swapSel = null; render(true); window.scrollTo(0, 0); };
+      const main = d.fixed ? h('button', { class: 'main', onclick: open }, 'EDIT')
+        : d.bracket ? h('button', { class: 'main pri', onclick: open }, 'CHECK')
+          : h('button', { class: 'main pri', disabled: d.entrants.length < 2, onclick: () => saveSetup(ed => genOne(ed, ed.divisions.find(y => y.id === d.id)), d.title + '：作成') }, 'CREATE');
+      return h('div', { class: 'drow' + (d.fixed ? ' fx' : '') },
+        h('div', { class: 'nm' }, h('b', null, d.title), h('div', { class: 't' }, d.entrants.length + '名' + (d.bracket && d.bracket.blocks && d.bracket.blocks.length > 1 ? '・A/Bブロック' : d.blocks === 2 ? '・A/Bブロック' : ''), d.reprint ? h('span', { class: 'badge warn' }, 'REPRINT') : null),
           iss.map(x => h('div', { class: 'err' }, x))),
-        h('div', { class: 'row', style: 'margin:0;justify-content:flex-end' },
-          h('select', { disabled: d.fixed, title: 'ブロック数', onchange: e => saveSetup(ed => { const x = ed.divisions.find(y => y.id === d.id); x.blocks = +e.target.value; x.bracket = null; }, d.title + '：ブロック数を変更') },
-            h('option', { value: 1, selected: d.blocks !== 2 }, '1ブロック'), h('option', { value: 2, selected: d.blocks === 2 }, 'A・B 2ブロック')),
-          !d.fixed ? h('button', { disabled: d.entrants.length < 2, onclick: () => saveSetup(ed => genOne(ed, ed.divisions.find(y => y.id === d.id)), d.title + '：作成') }, d.bracket ? '組み直す' : 'CREATE') : null,
-          d.bracket ? h('button', { class: d.fixed ? 'en' : '', onclick: () => { preview = d.id; swapSel = null; render(true); window.scrollTo(0, 0); } }, d.fixed ? 'EDIT' : '表を見る') : null,
-          d.reprint ? h('span', { class: 'badge warn' }, 'REPRINT') : null,
-          !d.fixed && d.bracket ? h('button', { class: 'pri', onclick: () => saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = true; ed.meta.entryOpen = false; }, d.title + '：確定（申し込みの受付を停止）') }, '確定') : null,
-          d.fixed ? h('button', { onclick: async () => {
-            const warn = hasResults(d.id);
-            if (await askOk('確定を解除', h('div', null, h('p', null, d.title + ' の確定を解除します。運営・観客の画面から消えます。'), warn ? h('p', { class: 'err' }, 'このクラスには入力済みの結果があります。組み直すと結果が合わなくなります。') : null), '解除する'))
-              saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = false; }, d.title + '：確定を解除');
-          } }, '確定を解除') : null));
+        h('span', { class: 'st ' + st[0] }, st[1]), main, h('button', { class: 'more', onclick: () => drawMenu(d) }, '⋯'));
     })),
   ];
 }
+// 作成済みのトーナメント表（tournaments.json）を取り込むボタン
+function jsonBtn() {
+  const f = h('input', { type: 'file', accept: '.json,application/json', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: async e => { const x = e.target.files[0]; e.target.value = ''; if (!x) return; toast('読み込み中…（' + x.name + '）'); try { await importOldJson(x); } catch (err) { toast('読み込めませんでした：' + err.message, 6000); } } });
+  return h('label', { class: 'fbtn bigb' }, ej('LOAD JSON', '作成済みの表を読み込む'), f);
+}
+// クラスの「⋯」
+async function drawMenu(d) {
+  const k = await menu(d.title, [
+    d.bracket && !d.fixed ? ['view', '表を見る・入れ替え'] : null,
+    !d.fixed && d.bracket ? ['fix', '確定する（FIX）'] : null,
+    !d.fixed && d.bracket ? ['redraw', '組み直す（RE-DRAW）', d.entrants.length < 2] : null,
+    !d.fixed ? ['blocks', d.blocks === 2 ? '1ブロックにする' : 'A・Bの2ブロックにする'] : null,
+    d.fixed ? ['unfix', '確定を解除', false, true] : null,
+  ]);
+  if (k === 'view') { preview = d.id; swapSel = null; render(true); window.scrollTo(0, 0); }
+  if (k === 'fix') fixDiv(d);
+  if (k === 'redraw' && await askOk('組み直します', h('p', null, d.title + ' の組み合わせを、もう一度作り直します。'), 'RE-DRAW')) saveSetup(ed => genOne(ed, ed.divisions.find(y => y.id === d.id)), d.title + '：組み直し');
+  if (k === 'blocks') saveSetup(ed => { const x = ed.divisions.find(y => y.id === d.id); x.blocks = d.blocks === 2 ? 1 : 2; x.bracket = null; }, d.title + '：ブロック数を変更');
+  if (k === 'unfix') {
+    const warn = hasResults(d.id);
+    if (await askOk('確定を解除', h('div', null, h('p', null, d.title + ' の確定を解除します。運営・観客の画面から消えます。'), warn ? h('p', { class: 'err' }, 'このクラスには入力済みの結果があります。組み直すと結果が合わなくなります。') : null), 'UNFIX', true))
+      saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = false; }, d.title + '：確定を解除');
+  }
+}
+function fixDiv(d) { return saveSetup(ed => { ed.divisions.find(y => y.id === d.id).fixed = true; ed.meta.entryOpen = false; }, d.title + '：確定（申し込みの受付を停止）'); }
 // 表の確認（1回戦の選手をタップして入れ替えられる）
 function previewView() {
   const d = SETUP.divisions.find(x => x.id === preview);
@@ -616,7 +634,7 @@ function previewView() {
     if (!(m.br === 'W' && m.rnd === 1)) return toast('入れ替えは1回戦の選手だけです');
     pickSwap(d, m);
   };
-  return [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; swapSel = null; render(true); } }, '← 一覧に戻る'), h('b', null, d.title + '（' + d.bracket.N + '名）'), d.fixed ? h('span', { class: 'badge' }, '確定済み') : null),
+  return [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; swapSel = null; render(true); } }, '← 一覧に戻る'), h('b', null, d.title + '（' + d.bracket.N + '名）'), d.fixed ? h('span', { class: 'badge' }, '確定済み') : h('button', { class: 'pri', style: 'margin-left:auto', onclick: async () => { if (await fixDiv(d)) { preview = null; swapSel = null; render(true); } } }, 'FIX')),
     iss.map(x => h('div', { class: 'err' }, x)),
     d.fixed ? null : h('p', { class: 'muted' }, '1回戦のカードをタップすると、選手を入れ替えられます（1人目→2人目の順にタップ）。' + (swapSel ? '　選択中：' + swapSel.name : '')),
     classView(c, onclick ? { onclick } : null)];
@@ -634,15 +652,55 @@ async function pickSwap(d, m) {
   }, d.title + '：' + a + ' と ' + b + ' を入れ替え');
 }
 
+// ---------- タブ：公開（観客にどこまで見せるか・URL） ----------
+let pubIdx = null;
+function pubLevel() { const hid = pubIdx && pubIdx.hidden; return hid ? 'hidden' : SETUP.meta.published ? 'live' : 'listed'; }
+function tabPublish() {
+  if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
+  const lv = pubIdx ? pubLevel() : null;
+  const base = location.href.replace(/(admin|staff)\.html.*$/, '').replace(/[?#].*$/, '');
+  const urls = [['観客・選手', base + '?t=' + TID], ['会場モニター', base + 'display.html?t=' + TID], ['スタッフ入口', base + 'login/'], ['申し込みフォーム', base + 'entry.html?t=' + TID]];
+  const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
+  return [
+    secH('VISIBILITY', '観客にどこまで見せるか選ぶ'),
+    h('div', { class: 'vis' },
+      opt('hidden', 'HIDDEN', '観客には見せない', h('div', { class: 'ghost' }, '一覧に大会が出ない')),
+      opt('listed', 'LISTED', '大会名だけ見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, '開いても表は見られない')]),
+      opt('live', 'LIVE', '表と結果も見せる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
+    secH('LINKS', 'URL・QRコード'),
+    h('div', { class: 'box urls' }, urls.map(([l, u]) => h('div', { class: 'url' }, h('div', null, h('b', null, l), h('code', null, u.replace(/^https?:\/\//, ''))),
+      h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr(l, u) }, 'QR')))),
+  ];
+}
+async function setLevel(k) {
+  const nm = { hidden: 'HIDDEN（観客には見せない）', listed: 'LISTED（大会名だけ見せる）', live: 'LIVE（表と結果も見せる）' }[k];
+  if (!await askOk('公開範囲を変更', h('p', null, nm + ' にします。'), 'OK')) return;
+  const hid = k === 'hidden', pub = k === 'live';
+  if (!!pubIdx.hidden !== hid) { const r = await run(API.post('updateIndex', { t: TID, pass: PASS, hidden: hid })); if (!r) return; pubIdx.hidden = hid; }
+  if (!!SETUP.meta.published !== pub) { if (!await saveSetup(ed => { ed.meta.published = pub; }, pub ? 'トーナメントを公開' : 'トーナメントを非公開に')) return; }
+  toast('変更しました'); render(true);
+}
+function copyText(u) {
+  const ok = () => toast('コピーしました');
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(u).then(ok, () => fallback());
+  fallback();
+  function fallback() { const t = h('textarea', { style: 'position:fixed;left:-9999px' }); t.value = u; document.body.append(t); t.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('コピーできませんでした'); } t.remove(); }
+}
+function showQr(label, u) {
+  const q = qrcode(0, 'M'); q.addData(u); q.make();
+  const svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  const box = h('div', { class: 'qrbig' }); box.innerHTML = svg;
+  const save = () => { const a = h('a', { href: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), download: 'QR_' + TID + '_' + ({ '観客・選手': 'view', '会場モニター': 'monitor', 'スタッフ入口': 'login', '申し込みフォーム': 'entry' }[label] || 'link') + '.svg' }); document.body.append(a); a.click(); a.remove(); };
+  modal(close => [h('h3', null, label), box, h('div', { class: 'muted', style: 'word-break:break-all;text-align:center' }, u), h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: save }, 'SAVE'), h('button', { onclick: () => close(null) }, 'CLOSE'))]);
+}
+
 // ---------- タブ：結果・印刷 ----------
 function tabOutputs() {
-  const base = location.href.replace(/admin\.html.*$/, '') + 'results.html?t=' + TID;
-  const link = (v, title, note) => h('a', { class: 'it click', href: base + '&view=' + v, target: '_blank', rel: 'noopener', style: 'text-decoration:none;color:inherit' }, h('div', null, h('b', null, title), h('div', { class: 't' }, note)), h('span', { class: 'badge' }, '開く'));
-  return [h('div', { class: 'box' }, h('h2', null, '結果・印刷'), h('p', { class: 'muted' }, '新しいタブで開きます。印刷はブラウザの「印刷」から（PDFに保存もできます）。'),
-    h('div', { class: 'list' },
-      link('sheets', 'トーナメント表（印刷用・A3横）', '大会前に印刷する白紙の表。勝者を書き込む欄つき'),
-      link('sheets&filled=1', '結果入りトーナメント表（A3横）', '入力された勝者が入った表'),
-      link('winners', '入賞者一覧', 'クラスごとの優勝・準優勝・3位'),
-      link('sns', 'インスタ用の結果画像', 'クラスごとに画像を作って保存'))),
-  ];
+  const base = location.href.replace(/(admin|staff)\.html.*$/, '').replace(/[?#].*$/, '') + 'results.html?t=' + TID;
+  const tile = (v, ic, en, ja) => h('a', { class: 'tile', href: base + '&view=' + v, target: '_blank', rel: 'noopener' }, h('div', { class: 'ic' }, ic), ej(en, ja), h('span', { class: 'go' }, 'OPEN ›'));
+  return [h('div', { class: 'tiles' },
+    tile('sheets', '🖨', 'BLANK SHEETS', '印刷用トーナメント表（A3）'),
+    tile('sheets&filled=1', '🏆', 'RESULT SHEETS', '結果入りトーナメント表（A3）'),
+    tile('winners', '🥇', 'WINNERS', '入賞者一覧'),
+    tile('sns', '📷', 'INSTAGRAM', 'インスタ用の結果画像'))];
 }

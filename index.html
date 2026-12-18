@@ -4,7 +4,7 @@
 <title>トーナメント進行状況</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=202612180750">
+<link rel="stylesheet" href="style.css?v=202612181745">
 </head><body>
 <header class="top"><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">OFFICIAL LIVE</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>トーナメント進行状況</h1><div class="sync" id="sync">読み込み中…</div></header>
 <div class="wrap" id="main">
@@ -14,13 +14,13 @@
     <div id="view"></div>
   </div>
 </div>
-<script src="js/config.js?v=202612180750"></script>
-<script src="js/common.js?v=202612180750"></script>
-<script src="js/chbracket.js?v=202612180750"></script>
+<script src="js/config.js?v=202612181745"></script>
+<script src="js/common.js?v=202612181745"></script>
+<script src="js/chbracket.js?v=202612181745"></script>
 <script>
 let cur = ''; // 開いたときはクラスを選ぶだけ（表と結果は選んでから出す）
 function renderView() {
-  if (!T.classes.length || S.hidden) { $('#view').replaceChildren(h('div', { class: 'box muted' }, 'トーナメント表と結果は、まだ公開されていません。公開までお待ちください。')); return; }
+  if (!T.classes.length || S.hidden) { $('#view').replaceChildren(h('div', { class: 'box muted' }, ej('COMING SOON', 'トーナメント表は公開前です'))); return; }
   if (!T.byId[cur]) { $('#view').replaceChildren(); return; }
   const cc = T.byId[cur], cs = classState(cc);
   renderKeep($('#view'), () => [classView(cc)]);
@@ -47,7 +47,7 @@ function home() {
   cur = '';
   $('#live').hidden = true; $('#ev').textContent = ''; homeHead('大会一覧');
   tournamentChooser($('#pick'), () => { document.querySelector('header h1').textContent = 'トーナメント進行状況'; openT(); }, '', {
-    extra: x => x.entryOpen && tStatus(x) !== 'past' ? [h('a', { href: 'entry.html?t=' + x.id }, h('button', null, 'エントリーする'))] : [],
+    extra: x => x.entryOpen && tStatus(x) !== 'past' ? [h('a', { href: 'entry.html?t=' + x.id }, h('button', null, ej('ENTRY', 'エントリーする')))] : [],
     openLabel: ['BRACKET & RESULTS', 'トーナメント・結果'], public: true });
 }
 if (new URLSearchParams(location.search).get('t')) { pickTid(); openT(); } else home();
