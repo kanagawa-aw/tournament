@@ -259,7 +259,7 @@ function renderStand(advance) {
   const { c, s } = pages.find(p => p.c.id === rotCur);
   const n = s.rows.length, cols = n > 14 ? 2 : 1, rows = Math.max(cols === 2 ? Math.ceil(n / 2) : n, 8);
   const now = Date.now();
-  box.replaceChildren(
+  box.replaceChildren(...[ // null はそのまま渡すと「null」と表示されるので除く
     h('div', { class: 'st-h' }, handTag(c), h('div', null, h('div', { class: 'cn' }, clsEn(c)), h('div', { class: 'ja' }, jaName(c))),
       h('div', { class: 'ct' }, s.left > 0 ? [h('b', null, String(s.left)), 'REMAINING'] : [h('b', null, String(s.N)), 'FINAL STANDINGS'])),
     h('div', { class: 'st-l', style: '--rows:' + rows + ';--cols:' + cols }, ...s.rows.map(r => {
@@ -271,7 +271,7 @@ function renderStand(advance) {
         h('span', { class: 'rc' }, r.w + 'W ' + r.l + 'L'));
     })),
     h('div', { class: 'st-f' }, ...pages.map(p => h('i', { class: p.c.id === rotCur ? 'on' : '' }))),
-    pages.length > 1 ? h('div', { class: 'st-p run', style: 'animation-duration:' + ROTATE_MS + 'ms;animation-delay:' + Math.min(0, rotTm - now - ROTATE_MS) + 'ms' }) : null);
+    pages.length > 1 ? h('div', { class: 'st-p run', style: 'animation-duration:' + ROTATE_MS + 'ms;animation-delay:' + Math.min(0, rotTm - now - ROTATE_MS) + 'ms' }) : null].filter(Boolean));
 }
 function rotLoop() { rotTm = Date.now() + ROTATE_MS; if (T && S) renderStand(true); setTimeout(rotLoop, ROTATE_MS); }
 
