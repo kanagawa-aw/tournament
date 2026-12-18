@@ -69,10 +69,12 @@ function viewGate() {
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
 
-// どの大会を表示するか（URLの ?t=… か、前回選んだもの）
+// 再読み込み（⌘＋R など）で開いたか。入口やリンクから開いたときは false＝最初の画面から
+const isReload = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type === 'reload' : performance.navigation.type === 1; } catch (e) { return false; } })();
+// どの大会を表示するか（URLの ?t=… か、再読み込みのときだけ前回選んだもの）
 function pickTid() {
   const u = new URLSearchParams(location.search).get('t');
-  TID = (u || lsGet('tid', '') || '').replace(/[^a-z0-9]/g, '');
+  TID = (u || (isReload ? lsGet('tid', '') : '') || '').replace(/[^a-z0-9]/g, '');
   return TID;
 }
 function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); if (u.searchParams.get('t') === id) return; u.searchParams.set('t', id); history.pushState({ aw: 1 }, '', u.toString()); }

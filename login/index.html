@@ -15,7 +15,7 @@
 // 運営・スタッフの入口：最初に ADMIN か STAFF を選び、ポップアップでパスワードを入れる
 const DEST = { admin: '../admin.html', staff: '../staff.html' };
 // ログイン画面を履歴に残さずに移動する（ログイン後はブラウザの「戻る」でここへ戻らない）
-function leaveTo(url) { location.replace(url); }
+function leaveTo(url) { lsSet('tid', ''); try { sessionStorage.removeItem('awView'); } catch (e) { } location.replace(url); } // ログインから入ったら、いつも最初の画面（大会一覧）から
 function openAs(kind) {
   const pw = lsGet('pass', ''), rl = lsGet('role', '');
   if (pw && (rl === 'admin' || (kind === 'staff' && rl === 'staff'))) { leaveTo(DEST[kind]); return; } // この端末でログイン済み

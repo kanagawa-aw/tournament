@@ -7,7 +7,8 @@ let me = Object.assign({ n: 1 }, JSON.parse(lsGet('adminMe', '{}') || '{}'), { n
 let PASS = lsGet('pass', ''), ROLE = null;
 let tab = 'input', filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
 // 再読み込み（⌘＋option＋R など）しても、開いていたタブ・クラスに戻す。このタブの中だけ覚える（閉じたら消える）
-let viewSaved = null; try { viewSaved = JSON.parse(sessionStorage.getItem('awView') || 'null'); } catch (e) { }
+// 戻すのは再読み込みのときだけ（ログイン画面などから開いたときは最初の画面）
+let viewSaved = null; try { viewSaved = isReload ? JSON.parse(sessionStorage.getItem('awView') || 'null') : null; } catch (e) { }
 let viewScroll = null; // 再読み込みのあと、表がそろってから戻すスクロール位置
 function saveView() {
   if (viewScroll) return; // 戻す前に上書きしない
