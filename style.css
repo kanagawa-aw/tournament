@@ -415,3 +415,62 @@ a.tile:hover{border-color:#6b5a2e}
   .vis{grid-template-columns:1fr}.vo{display:flex;align-items:center;gap:12px}.vo .vh{flex:1}.vo.on .vh::before{float:none;margin-right:6px}.vp{flex:0 0 140px}.ph{margin-top:0;min-height:70px}
 }
 @media(max-width:600px){.tabs.grouped.one{flex-wrap:nowrap}.tabs.grouped.one .grp{flex:1 1 auto}}
+@media(max-width:600px){.tabs.grouped .gb{flex-wrap:wrap}.tabs.grouped .gb button{flex:1 1 30%}}
+/* ===== EVENT KIT（大会運営キット） ===== */
+.kzip{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,#2b2a24,#24272c);border:1px solid #6b5a2e;border-radius:14px;padding:14px 16px;margin:12px 0 16px}
+.kzip button.pri.big{width:auto;font-family:var(--head);font-size:22px;letter-spacing:.1em;padding:10px 22px;font-weight:400}
+.kzip .kcnt{font-family:var(--head);font-size:20px;letter-spacing:.08em;color:var(--gold)}
+.kzip .kcnt small{font-family:'Noto Sans JP',sans-serif;font-size:12px;color:#c9c9c9;margin-left:6px}
+.kzip .sp{flex:1}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.kcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.kcard.on{border-color:#8a7438}
+.kcard .kck{position:absolute;top:12px;left:12px;width:30px;height:30px;padding:0;border-radius:8px;border:2px solid #6b5a2e;background:#1b1d21;color:#1b1d21;font-weight:900;font-size:16px;z-index:2}
+.kcard .kck.on{background:var(--gold);border-color:var(--gold)}
+.kth{height:140px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.kth img{max-width:100%;max-height:100%}
+.kth.js{font-family:monospace;color:#555;font-size:13px}
+.kcard .kt,.klogo .kt{font-family:var(--head);font-size:22px;letter-spacing:.08em;color:var(--gold);line-height:1}
+.kcard .kj,.klogo .kj{font-size:13px;color:#ddd;margin-top:-3px}
+.kcard .ksz{font-family:var(--head);font-size:13px;letter-spacing:.1em;color:var(--sub)}
+.kcard select{font-size:14px;padding:7px 10px;width:100%}
+.kbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.kbt button,.kbt label.fbtn{font-family:var(--head);font-size:17px;letter-spacing:.1em;padding:7px 16px}
+.ksave{position:sticky;bottom:10px;z-index:6;display:flex;gap:8px;justify-content:center;background:rgba(27,29,33,.92);border:1px solid #6b5a2e;border-radius:14px;padding:10px;margin:16px 0}
+.ksave button{font-family:var(--head);font-size:18px;letter-spacing:.1em;padding:9px 26px}
+.kplan{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.kplan .kph{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#2c3036}
+.kplan .ktl{font-family:var(--head);font-size:18px;letter-spacing:.12em;color:var(--gold)}
+.kplan .kr{display:flex;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.kplan .kph+.kr,.kplan .kr:first-child{border-top:0}
+.kplan .kno{font-family:var(--head);color:var(--sub);font-size:16px;width:22px;text-align:right;flex:0 0 auto}
+.kplan .kcn{flex:1;min-width:0;font-weight:700;font-size:14px}
+.kplan .kcn small{font-weight:400;color:var(--sub)}
+.kchips{display:flex;gap:4px;flex:0 0 auto}
+.kchips button{min-width:34px;height:32px;padding:0 6px;border-radius:8px;font-family:var(--head);font-size:17px;color:#c9c9c9}
+.kchips button.on{background:var(--gold);border-color:var(--gold);color:#1b1d21}
+.kchips.big button{min-width:48px;height:42px;font-size:22px}
+.klogos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.klogo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.klogo .kth{height:90px}
+.kdet{margin-top:22px}
+.kdet summary{cursor:pointer;list-style:none;margin-bottom:8px}
+.kdet summary::-webkit-details-marker{display:none}
+.kdet summary::before{content:'▸ ';color:var(--gold)}
+.kdet[open] summary::before{content:'▾ '}
+.kdet .ksT{font-family:var(--head);font-size:21px;letter-spacing:.1em;color:var(--gold)}
+.kdet .ksS{font-size:12px;color:var(--sub)}
+@media(max-width:640px){
+  .kgrid,.klogos{grid-template-columns:1fr 1fr;gap:8px}
+  .kcard{padding:8px;gap:5px}
+  .kcard .kck{top:8px;left:8px;width:26px;height:26px;font-size:14px}
+  .kth{height:84px}
+  .kcard .kt,.klogo .kt{font-size:17px}.kcard .kj,.klogo .kj{font-size:11px}
+  .kbt button,.kbt label.fbtn{font-size:14px;padding:6px 10px}
+  .kcard select{font-size:12px;padding:5px}
+  .kzip button.pri.big{width:100%}
+  .kplan .kr{padding:8px 10px;gap:6px;flex-wrap:wrap}
+  .kplan .kcn{flex-basis:calc(100% - 40px);font-size:13px}
+  .kplan .kr .kchips{margin-left:32px}
+  .kchips button{min-width:30px;height:30px;font-size:15px}
+}

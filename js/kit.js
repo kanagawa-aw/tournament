@@ -438,7 +438,7 @@ async function kWinnersPdf() {
       pg.textC(L + 3 * mm, by + sh / 2, '決勝進出', { f: 'B', size: 8 }); pg.textC(mid + 3 * mm, by + sh / 2, '最終結果', { f: 'B', size: 8 });
       const row = (x, w, yy, lab, who) => {
         pg.rect(x, yy, 17 * mm, rh, { fill: '#000' }); pg.textC(x + 8.5 * mm, yy + rh / 2, lab, { f: 'K', size: 10, a: 'middle', fill: '#fff' });
-        if (who) { const k = kanaOfName(c, who); if (k) pg.text(x + 20 * mm, yy + 3.6 * mm, k, { size: 6.5, fill: '#444444', ls: 0.4 }); pg.text(x + 20 * mm, yy + 8.6 * mm, kNameSp(who), { f: 'K', size: 13.5, ls: 0.8, maxW: w - 23 * mm }); }
+        if (who) { const k = kanaOfName(c, who); if (k && k !== who) pg.text(x + 20 * mm, yy + 3.6 * mm, k, { size: 6.5, fill: '#444444', ls: 0.4 }); pg.text(x + 20 * mm, yy + 8.6 * mm, kNameSp(who), { f: 'K', size: 13.5, ls: 0.8, maxW: w - 23 * mm }); }
       };
       row(L, mid - L, by + sh, '全勝', qa); pg.line(L, by + sh + rh, mid, by + sh + rh, { sw: 0.6, stroke: '#999999' });
       row(L, mid - L, by + sh + rh, '1敗', qo);
@@ -493,6 +493,7 @@ const KIT_DOCS = [
 
 // ---------- タブ：EVENT KIT ----------
 let kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
+function kitReset() { kitSel = null; kitDraft = null; kitOpt = { cls: '', portrait: false }; kitOpen = ''; }
 function kitDraftGet() {
   if (!kitDraft || kitDraft.tid !== TID) kitDraft = { tid: TID, plan: kPlan(), split: JSON.parse(JSON.stringify((SETUP.meta || {}).kitSplit || {})), dirty: false };
   return kitDraft;
@@ -563,9 +564,9 @@ function kitPlanView() {
     h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.final, i, -1) }, '▲'), h('button', { disabled: i === P.final.length - 1, onclick: () => mv(P.final, i, 1) }, '▼'))); }));
   const desks = h('div', { class: 'kchips big' }, [1, 2, 3, 4].map(n => h('button', { class: P.desks === n ? 'on' : '', onclick: () => { P.desks = n; touch(); } }, n)));
   return [
-    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'TABLE PLAN'), h('div', { class: 'ksS' }, '予選のテーブル割り当て・順番（' + keys.length + '台）')), tbl,
-    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'FINAL ORDER'), h('div', { class: 'ksS' }, '決勝の順番')), fin,
-    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'CHECK-IN DESKS'), h('div', { class: 'ksS' }, '受付の数')), desks,
+    secH('TABLE PLAN', '予選のテーブル割り当て・順番（' + keys.length + '台）'), tbl,
+    secH('FINAL ORDER', '決勝の順番'), fin,
+    secH('CHECK-IN DESKS', '受付の数'), desks,
   ];
 }
 function kitSplitView() {
@@ -593,7 +594,7 @@ function kitLogoView() {
       h('div', { class: 'kbt' }, h('label', { class: 'fbtn pri en' }, 'UPLOAD', inp),
         PRIV.kitLogos && PRIV.kitLogos[k] ? h('button', { class: 'danger', onclick: () => saveSetup((ed, pv) => { if (pv.kitLogos) delete pv.kitLogos[k]; }, 'ネームホルダーのロゴを削除') }, 'DELETE') : null));
   };
-  return [h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'LOGOS'), h('div', { class: 'ksS' }, 'ネームホルダーのロゴ')),
+  return [secH('LOGOS', 'ネームホルダーのロゴ'),
     h('div', { class: 'klogos' }, slot('top', 'EVENT LOGO', '上：大会ロゴ'), slot('bottom', 'SPONSOR LOGO', '下：スポンサーロゴ'))];
 }
 // 画像を横800px以内のPNGにする
