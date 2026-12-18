@@ -112,6 +112,9 @@ function tabSetup() {
       h('div', { class: 'row' }, h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: false }), '大会の一覧に表示します') }, '一覧に表示する'),
         h('button', { onclick: () => run(API.post('updateIndex', { t: TID, pass: PASS, hidden: true }), '大会の一覧から隠しました') }, '一覧から隠す')),
       h('p', { class: 'muted' }, '隠しても、URLを知っている人は見られます。')),
+    h('div', { class: 'box' }, h('h2', null, 'エントリー・トーナメントをすべて消す'),
+      h('p', { class: 'muted' }, '大会名・開催日・会場だけを残して、クラス・階級、エントリー（選手・申し込み）、トーナメント表、結果をすべて消し、大会を作ったばかりの状態に戻します。'),
+      h('div', { class: 'row' }, h('button', { class: 'danger', onclick: resetEventAll }, 'RESET ALL'))),
     h('div', { class: 'box' }, h('h2', null, '大会の削除'),
       h('p', { class: 'muted' }, '大会を一覧から消して、選手・観客の画面からも見られなくします。データは残るので、管理者ホームの「削除した大会」から、いつでも元に戻せます。'),
       h('div', { class: 'row' }, h('button', { class: 'danger', onclick: async () => {
@@ -124,6 +127,22 @@ function tabSetup() {
     h('div', { class: 'box' }, h('h2', null, '本番前の初期化'), h('div', { class: 'muted' }, 'テスト入力した結果・テーブル・飛び入りを消して、試合前の状態に戻します（選手とトーナメント表は残ります）。本番中は押さないでください。'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const t = await askText('進行データを初期化します', '実行するなら RESET と入力してください'); if (t === 'RESET') run(api('reset', { confirm: 'RESET' }), '初期化しました'); } }, '進行データを初期化'))),
   ];
+}
+// 大会情報だけ残して、ほかをすべて消す（テスト大会のやり直し用）
+async function resetEventAll() {
+  const n = SETUP.players.length, k = SETUP.divisions.length;
+  if (!await askOk('すべて消します', h('div', null, h('p', null, '「' + SETUP.meta.name + '」の大会名・開催日・会場だけを残して、次のものを消します。'),
+    h('ul', null, h('li', null, 'クラス・階級（' + k + '）'), h('li', null, '選手・申し込み（' + n + '名）'), h('li', null, 'トーナメント表'), h('li', null, '入力した結果・開始の記録')),
+    h('p', { class: 'err' }, '元に戻せません。')), 'RESET ALL')) return;
+  if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, 'エントリーとトーナメントがすべて消え、元に戻せません。'), 'YES, RESET ALL')) return;
+  const appsDone = APPS.filter(a => a.st === 'new').map(a => ({ id: a.id, st: 'ng' }));
+  const ok = await saveSetup((ed, pv) => {
+    ed.players = []; ed.divisions = []; ed.meta.categories = []; ed.meta.entryOpen = false; ed.meta.published = false; delete ed.meta.teams;
+    if (pv) pv.players = {};
+  }, 'エントリー・トーナメントをすべて消去', { appsDone });
+  if (!ok) return;
+  Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_') || k === 'deUndo_' + TID) lsSet(k, ''); });
+  await run(api('reset', { confirm: 'RESET', msg: 'エントリー・トーナメントをすべて消去' }), 'すべて消しました');
 }
 // 決勝に進む2試合（全勝側・1敗側）を、表の形から決める（古い形式のデータ用）
 function guessQual(b) {
