@@ -64,11 +64,24 @@ async function api(fn, body) {
 // すぐ反映する操作は、お知らせもすぐ出す
 function runQuick(p, okMsg) { if (okMsg) toast(okMsg); return p.then(r => r, e => { toast('送れませんでした：' + e.message + '（もう一度お試しください）', 6000); }); }
 async function run(p, okMsg) { try { const r = await p; if (okMsg) toast(okMsg); return r; } catch (e) { toast('失敗：' + e.message, 5000); } }
+// 入力欄の中身（入力が変わったかを見るため）
+const formSnap = el => Array.from(el.querySelectorAll('input,select,textarea')).filter(i => i.type !== 'file').map(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value).join('\u0001');
 function modal(build) {
   return new Promise(res => {
-    const close = v => { ov.remove(); res(v); };
+    let snap = null, asking = false;
+    const done = v => { ov.remove(); res(v); };
+    // 入力した内容があるのに CANCEL（や外側タップ）で閉じるときは、確認を出す
+    const close = async v => {
+      if ((v === null || v === false) && snap !== null && formSnap(ov) !== snap) {
+        if (asking) return; asking = true;
+        const ok = await askOk('入力内容が消えます', h('p', null, '入力した内容は保存されません。閉じますか？'), 'CLOSE');
+        asking = false; if (!ok) return;
+      }
+      done(v);
+    };
     const ov = h('div', { class: 'modal', onclick: e => { if (e.target === ov) close(null); } }, h('div', { class: 'm' }, build(close)));
     document.body.append(ov);
+    if (ov.querySelector('input:not([type=file]),select,textarea')) snap = formSnap(ov);
   });
 }
 const askOk = (title, body, ok, danger) => modal(close => [h('h3', null, title), body, h('div', { class: 'row', style: 'margin-top:12px' },
