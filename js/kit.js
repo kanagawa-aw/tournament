@@ -853,6 +853,75 @@ async function kitMake(doc, mode, win) {
     files.slice(1).filter(z => /\.pdf$/.test(z.path)).forEach((z, i) => setTimeout(() => KP.download(z.data, z.path.split('/').pop()), 600 * (i + 1)));
   } catch (e) { if (win) win.close(); toast('作れませんでした：' + e.message, 6000); console.error(e); }
 }
+// プレビュー：作ったPDFを画面の中でページをめくって見る（pdf.js で絵にする）
+let kitPdfjs = null;
+async function kitPdfLib() {
+  if (!kitPdfjs) kitPdfjs = (async () => {
+    const lib = await import(new URL('js/pdfjs/pdf.min.mjs', location.href).href);
+    lib.GlobalWorkerOptions.workerSrc = new URL('js/pdfjs/pdf.worker.min.mjs', location.href).href;
+    return lib;
+  })();
+  try { return await kitPdfjs; } catch (e) { kitPdfjs = null; throw e; }
+}
+async function kitPreview(d) {
+  let files;
+  try { files = await withBusy(() => kitWithDraft(() => d.files(Object.assign({}, kitOpt, { cls: d.pick ? kitOpt.cls : '' })))); }
+  catch (e) { return toast('作れませんでした：' + e.message, 6000); }
+  files = files.filter(f => /\.pdf$/.test(f.path));
+  if (!files.length) return;
+  let lib; try { lib = await kitPdfLib(); } catch (e) { return toast('このブラウザではプレビューできません', 5000); }
+  let cur = 0, zoom = 1, doc = null, obs = null, task = 0;
+  const pagesEl = h('div', { class: 'kpv-pages' }), cnt = h('span', { class: 'kpv-cnt' });
+  const tabs = h('div', { class: 'kpv-tabs' });
+  const zl = h('span', { class: 'kpv-z' }, '100%');
+  const close = () => { if (obs) obs.disconnect(); if (doc) doc.destroy(); ov.remove(); document.removeEventListener('keydown', onKey); document.body.classList.remove('kpv-open'); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const ov = h('div', { class: 'kpv' },
+    h('div', { class: 'kpv-bar' },
+      h('div', { class: 'kpv-t' }, h('b', null, d.en), h('small', null, d.ja)),
+      h('div', { class: 'sp' }),
+      h('div', { class: 'kpv-zm' }, h('button', { onclick: () => setZoom(zoom / 1.25) }, '－'), zl, h('button', { onclick: () => setZoom(zoom * 1.25) }, '＋')),
+      h('button', { class: 'pri', onclick: () => KP.download(files[cur].data, files[cur].path.split('/').pop()) }, 'PDF'),
+      h('button', { onclick: () => KP.open(files[cur].data, files[cur].path.split('/').pop()) }, 'PRINT'),
+      h('button', { class: 'kpv-x', 'aria-label': '閉じる', onclick: close }, 'CLOSE')),
+    tabs, h('div', { class: 'kpv-info' }, cnt), pagesEl);
+  const setZoom = z => { zoom = Math.max(0.5, Math.min(4, z)); zl.textContent = Math.round(zoom * 100) + '%'; pagesEl.querySelectorAll('.kpv-pg').forEach(fitPg); pagesEl.querySelectorAll('.kpv-pg').forEach(p => { p.dataset.r = ''; }); if (obs) { obs.disconnect(); pagesEl.querySelectorAll('.kpv-pg').forEach(p => obs.observe(p)); } };
+  const fitPg = p => { const w = Math.min(pagesEl.clientWidth - 24, 1100) * zoom; p.style.width = w + 'px'; p.style.height = (w * +p.dataset.h / +p.dataset.w) + 'px'; };
+  const draw = async (p, my) => {
+    if (p.dataset.r === String(zoom)) return; p.dataset.r = String(zoom);
+    const pg = await doc.getPage(+p.dataset.n); if (my !== task) return;
+    const vp0 = pg.getViewport({ scale: 1 }), cssW = parseFloat(p.style.width), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const vp = pg.getViewport({ scale: cssW / vp0.width * dpr });
+    const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    if (my !== task) return; p.replaceChildren(cv);
+  };
+  const show = async i => {
+    cur = i; const my = ++task;
+    tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('act', k === i));
+    if (obs) obs.disconnect(); if (doc) { doc.destroy(); doc = null; }
+    pagesEl.replaceChildren(h('div', { class: 'muted', style: 'padding:30px;text-align:center' }, '読み込み中…'));
+    doc = await lib.getDocument({ data: files[i].data.slice(0), isEvalSupported: false }).promise;
+    if (my !== task) return;
+    const n = doc.numPages; cnt.textContent = n + ' ページ';
+    const first = await doc.getPage(1), v1 = first.getViewport({ scale: 1 });
+    pagesEl.replaceChildren();
+    for (let k = 1; k <= n; k++) { const p = h('div', { class: 'kpv-pg', 'data-n': k, 'data-w': v1.width, 'data-h': v1.height }, h('span', { class: 'kpv-no' }, k + ' / ' + n)); pagesEl.append(p); fitPg(p); }
+    // 寸法が違うページ（縦・横まじり）は読んだときに直す
+    obs = new IntersectionObserver(es => es.forEach(async e => {
+      if (!e.isIntersecting) return; const p = e.target;
+      const pg = await doc.getPage(+p.dataset.n); const v = pg.getViewport({ scale: 1 });
+      if (+p.dataset.w !== v.width || +p.dataset.h !== v.height) { p.dataset.w = v.width; p.dataset.h = v.height; fitPg(p); }
+      draw(p, my);
+    }), { root: pagesEl, rootMargin: '600px 0px' });
+    pagesEl.querySelectorAll('.kpv-pg').forEach(p => obs.observe(p));
+    pagesEl.scrollTop = 0;
+  };
+  const tl = { names: ['名前入り', '空欄'], tables: ['予選', '決勝'] }[d.key];
+  if (files.length > 1) files.forEach((f, i) => tabs.append(h('button', { onclick: () => show(i) }, (tl && tl[i]) || f.path.split('/').pop().replace(/\.pdf$/, ''))));
+  document.body.append(ov); document.body.classList.add('kpv-open'); document.addEventListener('keydown', onKey);
+  try { await show(0); } catch (e) { close(); toast('プレビューできませんでした：' + e.message, 6000); }
+}
 async function kitZip() {
   const docs = KIT_DOCS.filter(d => kitSel.has(d.key));
   if (!docs.length) return toast('作るものを選んでください');
@@ -868,7 +937,7 @@ async function kitZip() {
 function kitCard(d) {
   const on = kitSel.has(d.key);
   const ck = h('button', { class: 'kck' + (on ? ' on' : ''), 'aria-label': '選ぶ', onclick: () => { on ? kitSel.delete(d.key) : kitSel.add(d.key); render(true); } }, on ? '✓' : '');
-  const th = d.key === 'json' ? h('div', { class: 'kth js' }, '{ "event": … ,', h('br'), ' "classes": [ … ] }') : h('div', { class: 'kth' }, h('img', { src: 'img/kit/th_' + d.key + '.png', alt: '' }));
+  const th = d.key === 'json' ? h('div', { class: 'kth js' }, '{ "event": … ,', h('br'), ' "classes": [ … ] }') : h('div', { class: 'kth pv', title: 'PREVIEW', onclick: () => kitPreview(d) }, h('img', { src: 'img/kit/th_' + d.key + '.png', alt: '' }), h('span', { class: 'kpv-ic' }, 'PREVIEW'));
   const extra = [];
   if (d.pick) extra.push(h('select', { onchange: e => { kitOpt.cls = e.target.value; } }, h('option', { value: '' }, 'ALL CLASSES 全クラス'), T.classes.map(c => h('option', { value: c.id, selected: kitOpt.cls === c.id }, shTitle(c)))));
   if (d.orient) extra.push(h('select', { onchange: e => { kitOpt.portrait = e.target.value === 'p'; } }, h('option', { value: 'l' }, '横 LANDSCAPE'), h('option', { value: 'p', selected: kitOpt.portrait }, '縦 PORTRAIT')));
