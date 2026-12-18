@@ -1,0 +1,619 @@
+'use strict';
+// ===== EVENT KIT（大会運営キット）：大会で現地に持っていく紙を、大会データから作る =====
+// 見た目は 2026.12.20 MUSCLE GATE で使った紙（大会資料一式zip）に合わせている。
+const KMM = 72 / 25.4;
+const A3L = [1190.55, 841.89], A3P = [841.89, 1190.55], A4P = [595.28, 841.89], A4L = [841.89, 595.28];
+
+// ---------- 大会データの読み取り ----------
+function kEv() {
+  const m = (SETUP && SETUP.meta) || {};
+  const name = m.name || '', lat = (name.match(/^[\x20-\x7e]+(?=\s|　|$)/) || [''])[0].trim();
+  return { name, date: m.date || '', venue: m.venue || '', full: [m.date, name].filter(Boolean).join(' '), lat: lat || name, sub: lat ? name.slice(lat.length).trim() : '' };
+}
+const kHandJa = hd => /ライト/.test(hd) ? 'ライト' : 'レフト';
+const kHandEn = hd => /ライト/.test(hd) ? 'RIGHT' : 'LEFT';
+// 「NOVICE　70kg以下級」→ { cls: 'NOVICE', wt: '-70KG', code: 'NOVICE-70', limit: true }
+function kGroup(g) {
+  const s = String(g || '').replace(/[\s　]+/g, ' ').trim(), m = s.match(/(\d+)\s*kg\s*(以下|未満|超|以上)/i);
+  const head = s.split(' ')[0].replace(/クラス$/, '');
+  const sign = m ? (/以下|未満/.test(m[2]) ? '-' : '+') : '';
+  return { cls: head, wt: m ? sign + m[1] + 'KG' : 'OPEN', code: head + (m ? sign + m[1] : ''), limit: sign === '-', text: s };
+}
+function kDivs() { return (SETUP.divisions || []).filter(d => (d.entrants || []).length); }
+function kDivKey(d) { return kGroup(d.group).code + '|' + kHandJa(d.hand); }
+function kDivTitle(d) { return String(d.group || '').replace(/[\s　]+/g, '　') + '　' + kHandJa(d.hand) + 'ハンド'; }
+function kPlayers() { // 出場している選手と、出場クラス
+  const byId = {}; (SETUP.players || []).forEach(p => byId[p.id] = p);
+  const out = new Map();
+  kDivs().forEach(d => d.entrants.forEach(id => {
+    const p = byId[id]; if (!p) return;
+    if (!out.has(id)) out.set(id, { p, groups: [] });
+    const e = out.get(id), g = e.groups.find(x => x.group === d.group);
+    if (g) g.hands.add(kHandJa(d.hand)); else e.groups.push({ group: d.group, hands: new Set([kHandJa(d.hand)]) });
+  }));
+  const cats = ((SETUP.meta || {}).categories || []).map(c => c.group);
+  const ci = g => { const i = cats.indexOf(g); return i < 0 ? 99 : i; };
+  out.forEach(e => e.groups.sort((a, b) => ci(a.group) - ci(b.group)));
+  return [...out.values()];
+}
+// 読み（カタカナ）。無ければ名前がカナならそれを使う
+const kToKata = s => String(s || '').replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+function kKana(p) { const k = (p.kana || '').replace(/\s/g, ''); if (k) return kToKata(k); return /^[ァ-ヺー・]+$/.test(p.name) ? p.name : ''; }
+// 五十音の行
+const KROWS = [['あ', 'あいうえお'], ['か', 'かきくけこ'], ['さ', 'さしすせそ'], ['た', 'たちつてと'], ['な', 'なにぬねの'], ['は', 'はひふへほ'], ['ま', 'まみむめも'], ['や', 'やゆよ'], ['ら', 'らりるれろ'], ['わ', 'わをん']];
+function kRow(kana) {
+  let c = (kana || '')[0]; if (!c) return -1;
+  c = String.fromCharCode(c.charCodeAt(0) - (c >= 'ァ' && c <= 'ヶ' ? 0x60 : 0)).normalize('NFD')[0];
+  if (c === 'ゔ' || c === 'う') return 0;
+  const map = 'あいうえおぁぃぅぇぉ|かきくけこゕゖ|さしすせそ|たちつてとっ|なにぬねの|はひふへほ|まみむめも|やゆよゃゅょ|らりるれろ|わをんゎゐゑ'.split('|');
+  return map.findIndex(r => r.includes(c));
+}
+// 姓と名の間のスペース（自動。違うときは meta.kitSplit で直す）
+const K_ONE = '林森原東堀関辻南西北岡窪坂谷沢柳菅島泉';
+const K_THREE = ['佐々木', '長谷川', '五十嵐', '久保田', '勅使河原', '小野寺', '宇都宮', '大久保', '小笠原', '日下部', '長谷部', '小田切', '武者小路', '阿久津', '比嘉', '我那覇'];
+const K_CN = '陳張王周李劉黄呉楊趙孫胡朱高林何郭馬羅梁宋鄭謝韓唐馮于董蕭程曹袁鄧許傅沈曾彭呂蘇盧蔣蔡賈丁魏薛葉閻余潘杜戴夏鍾汪田任姜范方石姚譚廖鄒熊金陸郝孔白崔康毛邱秦江史顧侯邵孟龍萬段雷錢湯尹黎易常武喬賀賴龔文';
+function kSplitAuto(name) {
+  const n = String(name || '');
+  if (/\s/.test(n)) return n.replace(/\s+/g, ' ');
+  const m = n.match(/^([一-龥々ヶ]+)([ぁ-ゖ]+)$/); if (m) return m[1] + ' ' + m[2];
+  if (!/^[一-龥々ヶ]+$/.test(n) || n.length < 3) return n;
+  const three = K_THREE.find(s => n.startsWith(s) && n.length > s.length); if (three) return three + ' ' + n.slice(three.length);
+  if (n.length === 3 && (K_CN.includes(n[0]) || K_ONE.includes(n[0]))) return n[0] + ' ' + n.slice(1);
+  return n.slice(0, 2) + ' ' + n.slice(2);
+}
+function kNameSp(name) {
+  const fix = ((SETUP.meta || {}).kitSplit || {})[name];
+  if (fix === 0) return name;
+  if (fix) return name.slice(0, fix) + ' ' + name.slice(fix);
+  return kSplitAuto(name);
+}
+
+// ---------- テーブル割り当て・決勝の順番 ----------
+// plan = { tables: { A: ['NOVICE+70|レフト|A', ...], ... }, final: ['NOVICE-70|レフト', ...], desks: 2 }
+const K_LET = n => String.fromCharCode(65 + n);
+function kUnits() { // 予選の単位（NOVICEなどA・Bブロックはブロックごと）
+  const out = [];
+  kDivs().forEach(d => { const k = kDivKey(d), nb = d.bracket && d.bracket.blocks ? d.bracket.blocks.length : (d.blocks || 1); if (nb > 1) ['A', 'B'].forEach(b => out.push(k + '|' + b)); else out.push(k); });
+  return out;
+}
+const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールどおり
+  tables: {
+    A: ['NOVICE+70|レフト|A', 'NOVICE-70|レフト|A', 'C-75|レフト', 'NOVICE+70|ライト|A', 'NOVICE-70|ライト|A', 'A+80|ライト'],
+    B: ['NOVICE+70|レフト|B', 'NOVICE-70|レフト|B', 'B+75|レフト', 'NOVICE+70|ライト|B', 'NOVICE-70|ライト|B', 'S|ライト'],
+    C: ['C+75|レフト', 'A-80|レフト', 'A+80|レフト', 'WOMEN|レフト', 'B-75|ライト', 'C-75|ライト', 'WOMEN|ライト'],
+    D: ['B-75|レフト', 'S|レフト', 'C+75|ライト', 'B+75|ライト', 'A-80|ライト'],
+  },
+  final: ['レフト', 'ライト'].flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
+};
+function kPlan() {
+  const m = SETUP.meta || {}, n = Math.max(1, Math.min(12, +m.tables || TABLES || 4)), units = kUnits();
+  const divKeys = kDivs().map(kDivKey);
+  let src = m.kitPlan ? JSON.parse(JSON.stringify(m.kitPlan)) : null;
+  if (!src && /MUSCLE GATE/.test(m.name || '') && m.date === '2026.12.20') src = JSON.parse(JSON.stringify(K_PRESET_1220));
+  src = src || { tables: {}, final: [] };
+  const tables = {}; for (let i = 0; i < n; i++) tables[K_LET(i)] = [];
+  const used = new Set();
+  Object.keys(src.tables || {}).forEach(t => (src.tables[t] || []).forEach(u => { if (!units.includes(u) || used.has(u)) return; used.add(u); (tables[t] || tables[K_LET(n - 1)]).push(u); }));
+  // まだ割り当てていないものは、人数の少ないテーブルへ（A・Bブロックは別のテーブルへ）
+  const load = t => tables[t].reduce((a, u) => a + kUnitSize(u), 0);
+  units.filter(u => !used.has(u)).forEach(u => {
+    const keys = Object.keys(tables), blk = u.split('|')[2];
+    let cand = keys; if (blk && n > 1) { const pair = u.replace(/\|[AB]$/, '|' + (blk === 'A' ? 'B' : 'A')); cand = keys.filter(t => !tables[t].includes(pair)); }
+    const t = cand.slice().sort((a, b) => load(a) - load(b))[0]; tables[t].push(u);
+  });
+  const final = (src.final || []).filter(k => divKeys.includes(k));
+  const cats = (m.categories || []).map(c => kGroup(c.group).code);
+  divKeys.filter(k => !final.includes(k)).sort((a, b) => { const [ca, ha] = a.split('|'), [cb, hb] = b.split('|'); return (ha === hb ? 0 : ha === 'レフト' ? -1 : 1) || cats.indexOf(ca) - cats.indexOf(cb); }).forEach(k => final.push(k));
+  return { tables, final, desks: Math.max(1, Math.min(6, +(src.desks || 2))) };
+}
+function kUnitSize(u) { const [code, hd, b] = u.split('|'), d = kDivs().find(x => kDivKey(x) === code + '|' + hd); if (!d) return 0; return b ? Math.ceil(d.entrants.length / 2) : d.entrants.length; }
+function kUnitLabel(u) { const [code, hd, b] = u.split('|'), d = kDivs().find(x => kDivKey(x) === code + '|' + hd); return (d ? String(d.group).replace(/[\s　]+/g, ' ') + ' ' + hd : code + ' ' + hd) + (b ? '　' + b + 'ブロック' : ''); }
+const kDivByKey = k => kDivs().find(d => kDivKey(d) === k);
+
+// ---------- 1. エントリー一覧（A4縦） ----------
+function kEntryRows() {
+  const byId = {}; (SETUP.players || []).forEach(p => byId[p.id] = p);
+  const cats = ((SETUP.meta || {}).categories || []).map(c => c.group);
+  const divs = kDivs().slice().sort((a, b) => (cats.indexOf(a.group) - cats.indexOf(b.group)) || (kHandJa(a.hand) === 'ライト' ? -1 : 1));
+  return divs.map(d => ({ d, title: kDivTitle(d), list: d.entrants.map(id => byId[id]).filter(Boolean) }));
+}
+async function kEntryPdf() {
+  const ev = kEv(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' エントリー一覧');
+  const [W, H] = A4P, L = 28, R = W - 28, colX = [L, L + 30, L + 170, L + 300, R];
+  let pg = null, y = 0, pno = 0;
+  const newPage = () => {
+    pg = D.page(W, H); pno++; y = 36;
+    pg.text(L, y + 12, ev.full + '　エントリー一覧', { f: 'K', size: 13 });
+    pg.text(R, y + 12, kPlayers().length + '名', { f: 'B', size: 10, a: 'end' });
+    y += 26;
+  };
+  const head = () => {
+    pg.rect(L, y, R - L, 15, { fill: '#e6e6e6', stroke: '#000', sw: 0.6 });
+    ['No.', '氏名', 'フリガナ', '所属チーム'].forEach((s, i) => pg.textC(colX[i] + 4, y + 7.5, s, { f: 'B', size: 8 }));
+    y += 15;
+  };
+  newPage();
+  kEntryRows().forEach(sec => {
+    if (y + 22 + 15 + 16 * Math.min(3, sec.list.length) > H - 30) newPage();
+    pg.rect(L, y, R - L, 20, { fill: '#000' });
+    pg.textC(L + 8, y + 10, sec.title + '（' + sec.list.length + '名）', { f: 'B', size: 11, fill: '#fff' });
+    y += 20; head();
+    sec.list.forEach((p, i) => {
+      if (y + 16 > H - 30) { newPage(); pg.textC(L, y + 6, sec.title + '（つづき）', { f: 'B', size: 9 }); y += 14; head(); }
+      if (i % 2) pg.rect(L, y, R - L, 16, { fill: '#f3f3f3' });
+      pg.line(L, y + 16, R, y + 16, { sw: 0.4, stroke: '#999999' });
+      pg.textC(colX[0] + 4, y + 8, i + 1, { size: 8.5 });
+      pg.textC(colX[1] + 4, y + 8, kNameSp(p.name), { f: 'B', size: 10, maxW: colX[2] - colX[1] - 8 });
+      pg.textC(colX[2] + 4, y + 8, kKana(p), { size: 8.5, maxW: colX[3] - colX[2] - 8 });
+      pg.textC(colX[3] + 4, y + 8, p.team && p.team !== '無所属' ? p.team : '', { size: 8.5, maxW: colX[4] - colX[3] - 8 });
+      y += 16;
+    });
+    pg.rect(L, y - 16 * sec.list.length - 15, R - L, 16 * sec.list.length + 15, { stroke: '#000', sw: 0.8 });
+    y += 12;
+  });
+  return D.save();
+}
+// Excel（.xlsx）。シート1枚：クラス／No.／氏名／フリガナ／所属チーム
+function kEntryXlsx() {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = [['クラス', 'No.', '氏名', 'フリガナ', '所属チーム']];
+  kEntryRows().forEach(sec => sec.list.forEach((p, i) => rows.push([sec.title, i + 1, kNameSp(p.name), kKana(p), p.team && p.team !== '無所属' ? p.team : ''])));
+  const colL = i => String.fromCharCode(65 + i);
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="36" customWidth="1"/><col min="2" max="2" width="6" customWidth="1"/><col min="3" max="4" width="22" customWidth="1"/><col min="5" max="5" width="24" customWidth="1"/></cols><sheetData>' +
+    rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => typeof v === 'number' ? `<c r="${colL(ci)}${ri + 1}"><v>${v}</v></c>` : `<c r="${colL(ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ''}><is><t>${esc(v)}</t></is></c>`).join('') + '</row>').join('') +
+    '</sheetData></worksheet>';
+  const files = [
+    { path: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { path: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { path: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="エントリー一覧" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { path: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { path: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Yu Gothic"/></font><font><b/><sz val="11"/><name val="Yu Gothic"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>' },
+    { path: 'xl/worksheets/sheet1.xml', data: sheet },
+  ];
+  return KP.zip(files);
+}
+
+// ---------- 2. トーナメント表（A3横、印刷した表と同じ） ----------
+async function kBracketPdf(ids) {
+  const ev = kEv(), D = await KP.doc(['R', 'B'], ev.full + ' トーナメント表');
+  const keep = window.shTW;
+  window.shTW = (s, fs, wt) => D.F[(wt || 400) >= 700 ? 'B' : 'R'].widthOfTextAtSize(String(s), fs);
+  try {
+    T.classes.filter(c => !ids || ids.includes(c.id)).forEach(c => { const svg = sheetSVG2(c, { filled: false }); if (!svg) return; D.page(A3L[0], A3L[1]).svg(svg); });
+  } finally { window.shTW = keep; }
+  return D.save();
+}
+function kBracketFile(c, i) { return String(i + 1).padStart(2, '0') + '_' + KP.safeName(shTitle(c).replace(/（(\d+)名）/, '_$1名').replace(/[\s　]+/g, '_')) + '.pdf'; }
+
+// ---------- 3. 予備の空欄トーナメント表（2〜48名、元の表の右上だけ大会名に差し替え） ----------
+async function kBlankPdf() {
+  const ev = kEv(), D = await KP.load('img/kit/blank_brackets.pdf', ['B']);
+  D.pages.forEach(pg => { pg.rect(780, 18.5, 384, 25.5, { fill: '#000' }); pg.text(1160, 36.4, ev.full, { f: 'B', size: 13, a: 'end', fill: '#fff', maxW: 370 }); });
+  D.pdf.setTitle(ev.full + ' 予備 空欄トーナメント表');
+  return D.save();
+}
+
+// ---------- 4. 選手ネームホルダー（A3横に 98×63mm を16枚） ----------
+function kLogos() {
+  const pv = (typeof PRIV !== 'undefined' && PRIV && PRIV.kitLogos) || {};
+  const m = SETUP.meta || {}, mg = /MUSCLE GATE/.test(m.name || '');
+  return { top: pv.top || (mg ? 'img/kit/musclegate.png' : ''), bottom: pv.bottom || (mg ? 'img/kit/golds.png' : ''), jawa: 'img/jawa.png' };
+}
+async function kNamePdf(blankOnly) {
+  const ev = kEv(), D = await KP.doc(['R', 'K', 'CB', 'CM', 'RB'], ev.full + ' 選手ネームホルダー');
+  const lg = kLogos(), imgTop = await D.img(lg.top), imgBot = await D.img(lg.bottom), imgJ = await D.img(lg.jawa);
+  const [W, H] = A3L, CW = 98 * KMM, CH = 63 * KMM, X0 = (W - 4 * CW) / 2, Y0 = (H - 4 * CH) / 2, mm = KMM;
+  const list = blankOnly ? [] : kPlayers().map(e => ({ e, k: kKana(e.p) || e.p.name })).sort((a, b) => a.k.localeCompare(b.k, 'ja')).map(x => x.e);
+  const cards = blankOnly ? Array(16).fill(null) : list;
+  const marks = pg => {
+    for (let i = 0; i <= 4; i++) {
+      const x = X0 + i * CW, y = Y0 + i * CH;
+      pg.line(x, 14.4 * mm, x, 20.3 * mm, { sw: 0.5 }); pg.line(x, H - 20.3 * mm, x, H - 14.4 * mm, { sw: 0.5 });
+      pg.line(3.7 * mm, y, 11.9 * mm, y, { sw: 0.5 }); pg.line(W - 11.9 * mm, y, W - 3.7 * mm, y, { sw: 0.5 });
+    }
+  };
+  const card = (pg, x, y, e) => {
+    pg.rect(x, y, CW, CH, { stroke: '#8c8c8c', sw: 0.6 });
+    pg.rect(x + 0.75 * mm, y + 0.75 * mm, CW - 1.5 * mm, CH - 1.5 * mm, { stroke: '#111111', sw: 3.4 });
+    const X = v => x + v * mm, Y = v => y + v * mm;
+    // 上：大会ロゴ＋ARMWRESTLING TOURNAMENT +
+    if (imgTop) pg.fit(imgTop, X(13.9), Y(3.0), 28.4 * mm, 11 * mm);
+    const tx = imgTop ? X(45.7) : X(49), ta = imgTop ? 'start' : 'middle';
+    pg.text(tx, Y(7.6), 'ARMWRESTLING', { f: 'CB', size: 15.5, ls: 1.1, a: ta });
+    pg.text(tx, Y(13.2), 'TOURNAMENT', { f: 'CB', size: 15.5, ls: 1.1, a: ta });
+    const tw = pg.tw('TOURNAMENT', 15.5, 'CB', 1.1);
+    pg.text(tx + (ta === 'start' ? tw + 4 : tw / 2 + 4), Y(13.2), '+', { f: 'CB', size: 15.5, fill: '#777777' });
+    // 名前の枠
+    pg.rect(X(4.1), Y(15.4), 89.7 * mm, 17.3 * mm, { stroke: '#111111', sw: 1.4, r: 1.6 * mm });
+    pg.rect(X(4.1), Y(34.4), 89.7 * mm, 12.7 * mm, { stroke: '#111111', sw: 1.4, r: 1.6 * mm });
+    pg.line(X(6.8), Y(38.1), X(91.1), Y(38.1), { sw: 0.4, stroke: '#9a9a9a' });
+    const cxs = [20.8, 48.9, 76.9];
+    ['CLASS', 'WEIGHT', 'ARM'].forEach((s, i) => pg.text(X(cxs[i]), Y(37.3), s, { f: 'CM', size: 6.2, ls: 1, a: 'middle', fill: '#333333' }));
+    if (e) {
+      const k = kKana(e.p);
+      if (k && k !== e.p.name) { pg.text(X(48.95), Y(19.6), k, { f: 'R', size: 6.6, a: 'middle', ls: 0.8 }); pg.text(X(48.95), Y(29.9), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: 84 * mm }); }
+      else pg.text(X(48.95), Y(28.2), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: 84 * mm });
+      const rows = e.groups.map(g => { const G = kGroup(g.group); return [G.cls, G.wt, g.hands.size > 1 ? 'L/R' : g.hands.has('ライト') ? 'RIGHT' : 'LEFT']; });
+      const sz = rows.length > 1 ? 13.5 : 20, base = rows.length > 1 ? [42.0, 46.1] : [44.9];
+      rows.slice(0, 2).forEach((r, ri) => r.forEach((v, i) => pg.text(X(cxs[i]), Y(base[ri]), v, { f: 'CB', size: sz, a: 'middle', maxW: 26 * mm })));
+    }
+    // 下：スポンサーロゴ｜日付・会場｜JAWA
+    pg.line(X(4.1), Y(52.1), X(93.8), Y(52.1), { sw: 0.4, stroke: '#cfcfcf' });
+    if (imgBot) pg.fit(imgBot, X(11.7), Y(53.5), 24.5 * mm, 6.5 * mm);
+    pg.line(X(40.3), Y(53.4), X(40.3), Y(60.1), { sw: 0.6, stroke: '#555555' });
+    pg.text(X(51.3), Y(56.7), ev.date, { f: 'CB', size: 10, a: 'middle', ls: 0.6 });
+    pg.text(X(51.3), Y(59.5), ev.venue, { f: 'CM', size: 5.8, a: 'middle', maxW: 19 * mm });
+    pg.line(X(62.3), Y(53.4), X(62.3), Y(60.1), { sw: 0.6, stroke: '#555555' });
+    if (imgJ) pg.fit(imgJ, X(66.2), Y(53.0), 20 * mm, 8 * mm);
+  };
+  const pages = Math.max(1, Math.ceil(cards.length / 16));
+  for (let p = 0; p < pages; p++) {
+    const pg = D.page(W, H); marks(pg);
+    for (let i = 0; i < 16; i++) { const e = cards[p * 16 + i]; if (e === undefined) continue; card(pg, X0 + (i % 4) * CW, Y0 + Math.floor(i / 4) * CH, e); }
+  }
+  return D.save();
+}
+
+// ---------- 5. 受付（チェックシート A4縦・案内掲示 A4横） ----------
+function kDeskSplit() {
+  const plan = kPlan(), n = plan.desks;
+  const rows = kPlayers().map(e => { const k = kKana(e.p); return { e, k, row: kRow(k) }; });
+  const cnt = KROWS.map((_, i) => rows.filter(r => r.row === i).length);
+  const other = rows.filter(r => r.row < 0);
+  // 行の切れ目で、人数がなるべく同じになるように分ける
+  const used = KROWS.map((_, i) => i).filter(i => cnt[i]);
+  const total = rows.length, desks = [];
+  let start = 0;
+  for (let d = 0; d < n && start < used.length; d++) {
+    if (d === n - 1) { desks.push(used.slice(start)); break; }
+    const target = total * (d + 1) / n; let acc = desks.flat().reduce((a, i) => a + cnt[i], 0), best = start, bestDiff = Infinity;
+    for (let j = start; j < used.length - (n - 1 - d); j++) { acc += cnt[used[j]]; const diff = Math.abs(acc - target); if (diff < bestDiff) { bestDiff = diff; best = j; } }
+    desks.push(used.slice(start, best + 1)); start = best + 1;
+  }
+  // 行の範囲は、あ行〜わ行を切れ目なく分ける（人のいない行も含める）
+  let from = 0;
+  desks.forEach((rs, di) => { const to = di === desks.length - 1 ? 9 : rs[rs.length - 1]; desks[di] = []; for (let i = from; i <= to; i++) desks[di].push(i); from = to + 1; });
+  return desks.map((rs, di) => {
+    const list = rows.filter(r => rs.includes(r.row) || (di === desks.length - 1 && r.row < 0)).sort((a, b) => (a.k || a.e.p.name).localeCompare(b.k || b.e.p.name, 'ja'));
+    const a = KROWS[rs[0]][0], b = KROWS[rs[rs.length - 1]][0];
+    return { no: di + 1, rows: rs, label: rs.length > 1 ? a + '〜' + b + '行' : a + '行', list, other: di === desks.length - 1 ? other.length : 0 };
+  });
+}
+const K_CIRC = '①②③④⑤⑥⑦⑧⑨';
+const kClassText = g => String(g.group).replace(/[\s　]+/g, ' ') + '（' + ['ライト', 'レフト'].filter(h => g.hands.has(h)).map(h => h === 'ライト' ? '右' : '左').join('・') + '）';
+async function kCheckPdf() {
+  const ev = kEv(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 選手受付チェックシート');
+  const [W, H] = A4P, mm = KMM, cx = [9.2, 19.6, 30.3, 71.8, 107.2, 184.8, 200.9].map(v => v * mm), RH = 7.6 * mm, GH = 5.5 * mm, HH = 6.2 * mm, BOT = H - 12 * mm;
+  kDeskSplit().forEach(dk => {
+    const items = []; let lastRow = null;
+    dk.list.forEach(r => { const rr = r.row < 0 ? 'その他' : KROWS[r.row][0] + '行'; if (rr !== lastRow) { items.push({ g: rr }); lastRow = rr; } items.push({ r }); });
+    // ページ分け
+    const pages = []; let cur = [], y = 0;
+    const top = 38.1 * mm + HH;
+    items.forEach(it => { const hgt = it.g ? GH : RH; if (top + y + hgt > BOT || (it.g && top + y + GH + RH > BOT)) { pages.push(cur); cur = []; y = 0; } cur.push(it); y += hgt; });
+    if (cur.length) pages.push(cur);
+    pages.forEach((its, pi) => {
+      const pg = D.page(W, H);
+      pg.rect(cx[0], 7.9 * mm, cx[6] - cx[0], 15.2 * mm, { fill: '#000' });
+      pg.textC(13.4 * mm, 15.5 * mm, '受付' + (K_CIRC[dk.no - 1] || dk.no) + '　名字が「' + dk.label + '」の方', { f: 'K', size: 21, fill: '#fff', cap: 0.38 });
+      pg.text(cx[6] - 5 * mm, 14.2 * mm, dk.list.length + '名', { f: 'K', size: 14, a: 'end', fill: '#fff' });
+      pg.text(cx[6] - 5 * mm, 20.4 * mm, (pi + 1) + ' / ' + pages.length + ' ページ', { f: 'R', size: 8.5, a: 'end', fill: '#fff' });
+      pg.text(cx[0], 29.2 * mm, '選手受付チェックシート　' + ev.full, { size: 8.5 });
+      pg.text(cx[0], 34.6 * mm, '受付したら「受付」に✓', { f: 'B', size: 8.5 });
+      let y = 38.1 * mm;
+      pg.rect(cx[0], y, cx[6] - cx[0], HH, { fill: '#dcdcdc' });
+      ['受付', '検量', 'よみ', '氏名', '出場クラス（右＝ライト／左＝レフト）', 'メモ'].forEach((s, i) => pg.textC((cx[i] + cx[i + 1]) / 2, y + HH / 2, s, { f: 'B', size: 7.5, a: 'middle' }));
+      const yTop = y; y += HH; let zebra = 0;
+      const vlines = [];
+      its.forEach(it => {
+        if (it.g) { pg.rect(cx[0], y, cx[6] - cx[0], GH, { fill: '#333333' }); pg.textC(cx[0] + 3 * mm, y + GH / 2, it.g, { f: 'B', size: 9, fill: '#fff' }); y += GH; zebra = 0; return; }
+        const r = it.r, e = r.e, multi = e.groups.length > 1;
+        if (zebra++ % 2) pg.rect(cx[0], y, cx[6] - cx[0], RH, { fill: '#f2f2f2' });
+        vlines.push([y, y + RH]);
+        pg.rect(cx[0] + 2.6 * mm, y + 1.5 * mm, 4.6 * mm, 4.6 * mm, { stroke: '#000', sw: 1, fill: '#ffffff' });
+        if (e.groups.some(g => kGroup(g.group).limit)) { pg.rect(cx[1] + 2.4 * mm, y + 1.8 * mm, 4.4 * mm, 4.2 * mm, { stroke: '#888888', sw: 0.9, fill: '#ffffff' }); pg.textC(cx[1] + 4.6 * mm, y + RH / 2, '検', { f: 'B', size: 7.5, a: 'middle', fill: '#888888' }); }
+        pg.textC(cx[2] + 2 * mm, y + RH / 2, r.k, { f: 'B', size: 9.5, maxW: cx[3] - cx[2] - 4 * mm });
+        pg.textC(cx[3] + 2 * mm, y + RH / 2, e.p.name, { size: 9.5, maxW: cx[4] - cx[3] - 4 * mm });
+        if (multi) {
+          pg.rect(cx[4] + 0.4, y + 0.4, cx[5] - cx[4] - 0.8, RH - 0.8, { fill: '#cfcfcf', stroke: '#000', sw: 1.4 });
+          e.groups.slice(0, 2).forEach((g, gi) => pg.text(cx[4] + 2 * mm, y + (gi ? 6.2 : 3.4) * mm, kClassText(g), { f: 'B', size: 6.6, maxW: cx[5] - cx[4] - 16 * mm }));
+          pg.rect(cx[5] - 11.5 * mm, y + 1.6 * mm, 9.5 * mm, 4.4 * mm, { fill: '#000' }); pg.textC(cx[5] - 6.75 * mm, y + RH / 2, 'W', { f: 'K', size: 9, a: 'middle', fill: '#fff' });
+        } else pg.textC(cx[4] + 2 * mm, y + RH / 2, kClassText(e.groups[0]), { size: 8.5, maxW: cx[5] - cx[4] - 4 * mm });
+        pg.line(cx[0], y + RH, cx[6], y + RH, { sw: 0.5 });
+        y += RH;
+      });
+      pg.rect(cx[0], yTop, cx[6] - cx[0], y - yTop, { stroke: '#000', sw: 1 });
+      pg.line(cx[0], yTop + HH, cx[6], yTop + HH, { sw: 0.8 });
+      for (let i = 1; i < 6; i++) { pg.line(cx[i], yTop, cx[i], yTop + HH, { sw: 0.5 }); vlines.forEach(([a, b]) => pg.line(cx[i], a, cx[i], b, { sw: 0.5 })); }
+    });
+  });
+  return D.save();
+}
+async function kDeskSignPdf() {
+  const ev = kEv(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 受付案内掲示');
+  const [W, H] = A4L;
+  kDeskSplit().forEach(dk => {
+    const pg = D.page(W, H);
+    pg.rect(30, 30, W - 60, H - 60, { stroke: '#000', sw: 1.8 });
+    pg.rect(30, 30, W - 60, 106, { fill: '#000' });
+    pg.textC(W / 2, 84, '選手受付 ' + (K_CIRC[dk.no - 1] || dk.no), { f: 'K', size: 46, a: 'middle', fill: '#fff' });
+    pg.textC(W / 2, 172, 'お名前（名字）が', { f: 'K', size: 30, a: 'middle' });
+    pg.textC(W / 2, 272, '「' + dk.label + '」の方', { f: 'K', size: 84, a: 'middle', maxW: W - 110 });
+    const kana = []; for (let i = dk.rows[0]; i <= dk.rows[dk.rows.length - 1]; i++) kana.push(i === 9 ? 'わ' : KROWS[i][1]);
+    const lines = kana.length > 3 ? [kana.slice(0, Math.ceil(kana.length / 2)), kana.slice(Math.ceil(kana.length / 2))] : [kana];
+    lines.forEach((ln, li) => pg.textC(W / 2, 383 + li * 49, ln.join('　'), { f: 'K', size: 25, a: 'middle', ls: 1.5 }));
+    pg.textC(W / 2, 383 + (lines.length - 1) * 49 + 62, '外国籍の方は、カタカナ表記の最初の文字でお並びください', { f: 'B', size: 12.5, a: 'middle' });
+    pg.textC(W / 2, 544, ev.full, { size: 8.5, a: 'middle', fill: '#444444' });
+  });
+  return D.save();
+}
+
+// ---------- 6. テーブル表示（予選・決勝、横・縦 A3）／進行台・受付表示 ----------
+function kSignCls(key) { const [code, hd] = key.split('|'); return { code, en: kHandEn(hd) }; }
+function kTableBox(pg, x, y, w, h, letter, aSize) {
+  pg.rect(x, y, w, h, { stroke: '#000', sw: 10 });
+  pg.text(x + 22, y + 62, 'TABLE', { f: 'K', size: 50 });
+  pg.text(x + w / 2, y + h - 0.12 * h, letter, { f: 'K', size: aSize, a: 'middle' });
+}
+async function kTableSignPdf(kind, portrait) { // kind: 'qual' | 'final'
+  const ev = kEv(), plan = kPlan(), D = await KP.doc(['K'], ev.full + (kind === 'final' ? ' テーブル表示 決勝' : ' テーブル表示 予選'));
+  const [W, H] = portrait ? A3P : A3L;
+  if (kind === 'qual') {
+    Object.keys(plan.tables).forEach(t => {
+      const seen = new Set();
+      plan.tables[t].forEach(u => {
+        const k = u.split('|').slice(0, 2).join('|'); if (seen.has(k)) return; seen.add(k);
+        const s = kSignCls(k), pg = D.page(W, H);
+        if (!portrait) { kTableBox(pg, 43, 91, 475, 643, t, 540); pg.text(853, 345, s.code, { f: 'K', size: 175, a: 'middle', maxW: 590 }); pg.text(853, 643, s.en, { f: 'K', size: 155, a: 'middle', maxW: 590 }); }
+        else { kTableBox(pg, 54, 79, 731, 479, t, 468); pg.text(W / 2, 785, s.code, { f: 'K', size: 148, a: 'middle', maxW: 760 }); pg.text(W / 2, 1055, s.en, { f: 'K', size: 158, a: 'middle', maxW: 760 }); }
+      });
+    });
+  } else {
+    plan.final.forEach(k => {
+      const s = kSignCls(k), pg = D.page(W, H);
+      if (!portrait) { pg.rect(58, 60, 1070, 252, { stroke: '#000', sw: 7 }); pg.text(W / 2, 259, 'FINAL', { f: 'K', size: 211, a: 'middle' }); pg.text(W / 2, 545, s.code, { f: 'K', size: 210, a: 'middle', maxW: 1080 }); pg.text(W / 2, 744, s.en, { f: 'K', size: 138, a: 'middle' }); }
+      else { pg.rect(54, 173, 727, 248, { stroke: '#000', sw: 7 }); pg.text(W / 2, 371, 'FINAL', { f: 'K', size: 207, a: 'middle', maxW: 640 }); pg.text(W / 2, 785, s.code, { f: 'K', size: 148, a: 'middle', maxW: 760 }); pg.text(W / 2, 1055, s.en, { f: 'K', size: 158, a: 'middle', maxW: 760 }); }
+    });
+  }
+  return D.save();
+}
+async function kDeskPdf() { // 進行台（テーブルの数だけ）＋受付
+  const ev = kEv(), plan = kPlan(), D = await KP.doc(['K'], ev.full + ' 進行台・受付表示');
+  const [W, H] = A3L;
+  Object.keys(plan.tables).forEach(t => { const pg = D.page(W, H); kTableBox(pg, 67, 168, 475, 509, t, 410); pg.text(852, 511, '進行', { f: 'K', size: 230, a: 'middle' }); });
+  const pg = D.page(W, H); pg.text(W / 2, 596, '受付', { f: 'K', size: 410, a: 'middle' });
+  return D.save();
+}
+
+// ---------- 7. 観客用QRポスター（A3縦・白黒） ----------
+function kQrUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '').replace(/login\/$/, ''); }
+async function kQrPdf() {
+  const ev = kEv(), D = await KP.doc(['B', 'K', 'BB'], ev.full + ' 観客用QRコード');
+  const [W, H] = A3P, pg = D.page(W, H), url = kQrUrl();
+  pg.rect(36, 36, W - 72, H - 72, { stroke: '#000', sw: 3, r: 24 });
+  const lg = await D.img('img/kit/jawa_gray.png'); pg.fit(lg, W / 2 - 115, 90, 230, 87);
+  pg.text(W / 2, 247, (ev.date + ' ' + ev.lat).trim(), { f: 'BB', size: 58, a: 'middle', ls: 4.5, maxW: W - 150 });
+  if (ev.sub) pg.text(W / 2, 292, ev.sub, { f: 'B', size: 22, a: 'middle', ls: 2.5, maxW: W - 160 });
+  pg.line(W / 2 - 212, 326, W / 2 + 212, 326, { sw: 2 });
+  pg.text(W / 2, 418, 'BRACKET & RESULTS', { f: 'BB', size: 113, a: 'middle', ls: 3.5, maxW: W - 140 });
+  pg.text(W / 2, 482, 'トーナメント表・試合結果', { f: 'K', size: 26, a: 'middle', ls: 8 });
+  // ● LIVE リアルタイム更新
+  const bw = 300, bx = W / 2 - bw / 2, by = 506;
+  pg.rect(bx, by, bw, 47, { stroke: '#000', sw: 2.4, r: 23.5 });
+  pg.circle(bx + 28, by + 23.5, 6.5, { fill: '#000' });
+  pg.text(bx + 43, by + 37, 'LIVE', { f: 'BB', size: 36, ls: 2 });
+  pg.text(bx + 114, by + 33, 'リアルタイム更新', { f: 'K', size: 18, ls: 1.5 });
+  // QR
+  const qr = qrcode(0, 'Q'); qr.addData(url); qr.make();
+  const n = qr.getModuleCount(), size = 324, cell = size / n, qx = W / 2 - size / 2, qy = 626;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) pg.rect(qx + c * cell, qy + r * cell, cell + 0.3, cell + 0.3, { fill: '#000' });
+  pg.text(W / 2, 1040, url.replace(/^https?:\/\//, '').replace(/\/$/, '').toUpperCase(), { f: 'BB', size: 34, a: 'middle', ls: 3 });
+  return D.save();
+}
+
+// ---------- 8. 入賞者一覧（賞状記入・決勝読み上げ用 A4縦） ----------
+async function kWinnersPdf() {
+  const ev = kEv(), plan = kPlan(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 入賞者一覧');
+  const [W, H] = A4P, mm = KMM, L = 11 * mm, R = W - 11 * mm;
+  const cls = plan.final.map(k => { const d = kDivByKey(k); return d && T.byId[d.id]; }).filter(Boolean);
+  const per = 5, pages = Math.max(1, Math.ceil(cls.length / per));
+  const kanaOfName = (c, n) => { const p = (SETUP.players || []).find(x => x.name === n); return kKana(p || { name: n, kana: kanaOf(c, n) }); };
+  for (let pi = 0; pi < pages; pi++) {
+    const pg = D.page(W, H);
+    pg.rect(L, 11 * mm, R - L, 15 * mm, { fill: '#000' });
+    pg.textC(L + 5 * mm, 18.5 * mm, '入賞者一覧', { f: 'K', size: 19, fill: '#fff' });
+    pg.text(R - 5 * mm, 17.2 * mm, ev.date + ' ' + ev.lat, { f: 'B', size: 9, a: 'end', fill: '#fff' });
+    if (ev.sub) pg.text(R - 5 * mm, 21.6 * mm, ev.sub, { f: 'B', size: 9, a: 'end', fill: '#fff' });
+    pg.text(L, 30.6 * mm, '賞状記入・決勝読み上げ用', { size: 8.5, fill: '#333333' });
+    let y = 34.5 * mm;
+    cls.slice(pi * per, pi * per + per).forEach(c => {
+      const q = qualOf(c), R0 = RS[c.id] || {}, pl = placings(c) || {};
+      const qa = R0[q.all] && R0[q.all].winner || '', qo = R0[q.one] && R0[q.one].winner || '';
+      const hh = 9 * mm, sh = 5 * mm, rh = 10.4 * mm, bodyH = sh + rh * 3, mid = L + (R - L) * (1 / 2.25);
+      pg.rect(L, y, R - L, hh, { fill: '#000' });
+      pg.textC(L + 4 * mm, y + hh / 2, shTitle(c).replace(/（\d+名）/, '').replace(/[\s　]+/g, '　'), { f: 'K', size: 12, fill: '#fff' });
+      pg.textC(R - 4 * mm, y + hh / 2, c.N + '名', { f: 'B', size: 9, a: 'end', fill: '#fff' });
+      const by = y + hh;
+      pg.rect(L, by, R - L, sh, { fill: '#e6e6e6' });
+      pg.textC(L + 3 * mm, by + sh / 2, '決勝進出', { f: 'B', size: 8 }); pg.textC(mid + 3 * mm, by + sh / 2, '最終結果', { f: 'B', size: 8 });
+      const row = (x, w, yy, lab, who) => {
+        pg.rect(x, yy, 17 * mm, rh, { fill: '#000' }); pg.textC(x + 8.5 * mm, yy + rh / 2, lab, { f: 'K', size: 10, a: 'middle', fill: '#fff' });
+        if (who) { const k = kanaOfName(c, who); if (k) pg.text(x + 20 * mm, yy + 3.6 * mm, k, { size: 6.5, fill: '#444444', ls: 0.4 }); pg.text(x + 20 * mm, yy + 8.6 * mm, kNameSp(who), { f: 'K', size: 13.5, ls: 0.8, maxW: w - 23 * mm }); }
+      };
+      row(L, mid - L, by + sh, '全勝', qa); pg.line(L, by + sh + rh, mid, by + sh + rh, { sw: 0.6, stroke: '#999999' });
+      row(L, mid - L, by + sh + rh, '1敗', qo);
+      [['優勝', pl.first], ['準優勝', pl.second], ['3位', pl.third]].forEach(([lab, who], i) => { row(mid, R - mid, by + sh + rh * i, lab, who); if (i) pg.line(mid, by + sh + rh * i, R, by + sh + rh * i, { sw: 0.6, stroke: '#999999' }); });
+      pg.line(L, by + sh, R, by + sh, { sw: 0.6 });
+      pg.line(mid, by, mid, by + bodyH, { sw: 1.4 });
+      pg.rect(L, y, R - L, hh + bodyH, { stroke: '#000', sw: 1.4 });
+      y += hh + bodyH + 3.2 * mm;
+    });
+    pg.textC(W / 2, H - 7 * mm, (pi + 1) + ' / ' + pages, { size: 8, a: 'middle', fill: '#555555' });
+  }
+  return D.save();
+}
+
+// ---------- 9. 大会データ（JSONファイル） ----------
+function kJson() {
+  const ev = kEv();
+  const classes = T.classes.map(c => { const o = JSON.parse(JSON.stringify(c)); delete o.byId; const kana = {}; playersOf(c).forEach(n => { const k = kanaOf(c, n); if (k) kana[n] = k; }); o.kana = kana; return o; });
+  return JSON.stringify({ event: { date: ev.date, name: ev.name }, classes }, null, 1);
+}
+
+// ---------- 一覧 ----------
+// 各資料：key, en, ja, size, files(opt) → [{ path, data }]
+function kFileBase() { const ev = kEv(); return KP.safeName([ev.date, ev.name].filter(Boolean).join('_')); }
+const KIT_DOCS = [
+  { key: 'entry', en: 'ENTRY LIST', ja: 'エントリー一覧', size: 'A4 縦・EXCEL', dir: '01_エントリー一覧', btns: ['PDF', 'EXCEL'],
+    files: async () => [{ path: kFileBase() + '_エントリー一覧.pdf', data: await kEntryPdf() }, { path: kFileBase() + '_エントリー一覧.xlsx', data: new Uint8Array(await kEntryXlsx().arrayBuffer()) }] },
+  { key: 'brackets', en: 'BRACKETS', ja: 'トーナメント表', size: 'A3 横', dir: '02_トーナメント表', pick: true,
+    files: async opt => {
+      if (opt && opt.cls) { const c = T.byId[opt.cls], i = T.classes.indexOf(c); return [{ path: kBracketFile(c, i), data: await kBracketPdf([c.id]) }]; }
+      const out = [{ path: kFileBase() + '_トーナメント表_全クラス.pdf', data: await kBracketPdf() }];
+      if (opt && opt.zip) for (let i = 0; i < T.classes.length; i++) out.push({ path: '個別/' + kBracketFile(T.classes[i], i), data: await kBracketPdf([T.classes[i].id]) });
+      return out;
+    } },
+  { key: 'blank', en: 'BLANK BRACKETS', ja: '予備 空欄トーナメント表（2〜48名）', size: 'A3 横', dir: '02_トーナメント表', files: async () => [{ path: '予備_空欄トーナメント表_2〜48名.pdf', data: await kBlankPdf() }] },
+  { key: 'names', en: 'NAME TAGS', ja: '選手ネームホルダー＋空欄', size: 'A3 98×63MM', dir: '06_ネームホルダー',
+    files: async () => [{ path: '選手ネームホルダー_A3_98x63mm.pdf', data: await kNamePdf(false) }, { path: '選手ネームホルダー_空欄_A3_98x63mm.pdf', data: await kNamePdf(true) }] },
+  { key: 'check', en: 'CHECK-IN SHEET', ja: '選手受付チェックシート', size: 'A4 縦', dir: '04_受付', files: async () => [{ path: '選手受付チェックシート.pdf', data: await kCheckPdf() }] },
+  { key: 'desksign', en: 'CHECK-IN SIGNS', ja: '受付案内掲示', size: 'A4 横', dir: '04_受付', files: async () => [{ path: '受付案内掲示.pdf', data: await kDeskSignPdf() }] },
+  { key: 'tables', en: 'TABLE SIGNS', ja: 'テーブル表示（予選・決勝）', size: 'A3 横・縦', dir: '05_会場掲示物', orient: true,
+    files: async opt => {
+      const both = opt && opt.zip, out = [];
+      const ors = both ? [false, true] : [!!(opt && opt.portrait)];
+      for (const p of ors) { const sfx = p ? '' : '_横', d = both ? (p ? 'テーブル表示_縦型/' : 'テーブル表示_横型/') : ''; out.push({ path: d + 'テーブル表示_予選' + sfx + '.pdf', data: await kTableSignPdf('qual', p) }, { path: d + 'テーブル表示_決勝' + sfx + '.pdf', data: await kTableSignPdf('final', p) }); }
+      return out;
+    } },
+  { key: 'desk', en: 'DESK SIGNS', ja: '進行台・受付表示', size: 'A3 横', dir: '05_会場掲示物', files: async () => [{ path: '進行台・受付表示.pdf', data: await kDeskPdf() }] },
+  { key: 'qr', en: 'QR POSTER', ja: '観客用QRポスター', size: 'A3 縦', dir: '05_会場掲示物', files: async () => [{ path: '観客用QRコード_A3.pdf', data: await kQrPdf() }] },
+  { key: 'winners', en: 'WINNERS LIST', ja: '入賞者一覧（賞状・決勝読み上げ用）', size: 'A4 縦', dir: '08_入賞者一覧', files: async () => [{ path: '入賞者一覧.pdf', data: await kWinnersPdf() }] },
+  { key: 'json', en: 'EVENT DATA', ja: '大会データ（JSONファイル）', size: 'JSON FILE', dir: '07_大会データ', btns: ['SAVE'], off: true, files: async () => [{ path: 'tournaments.json', data: kJson() }] },
+];
+
+// ---------- タブ：EVENT KIT ----------
+let kitSel = null, kitDraft = null, kitOpt = { cls: '', portrait: false }, kitOpen = '';
+function kitDraftGet() {
+  if (!kitDraft || kitDraft.tid !== TID) kitDraft = { tid: TID, plan: kPlan(), split: JSON.parse(JSON.stringify((SETUP.meta || {}).kitSplit || {})), dirty: false };
+  return kitDraft;
+}
+// 作るときは、まだ保存していない並び替えも使う
+function kitWithDraft(fn) {
+  const m = SETUP.meta, keepP = m.kitPlan, keepS = m.kitSplit, d = kitDraftGet();
+  m.kitPlan = d.plan; m.kitSplit = d.split;
+  const done = () => { m.kitPlan = keepP; m.kitSplit = keepS; if (keepP === undefined) delete m.kitPlan; if (keepS === undefined) delete m.kitSplit; };
+  return Promise.resolve().then(fn).finally(done);
+}
+async function kitMake(doc, mode, win) {
+  try {
+    const files = await withBusy(() => kitWithDraft(() => doc.files(Object.assign({}, kitOpt, { cls: doc.pick ? kitOpt.cls : '' }))));
+    const f = files[0], name = f.path.split('/').pop();
+    if (mode === 'print') {
+      const url = URL.createObjectURL(new Blob([f.data], { type: 'application/pdf' }));
+      if (win && !win.closed) win.location.href = url; else KP.open(f.data, name);
+      setTimeout(() => URL.revokeObjectURL(url), 600000);
+      return;
+    }
+    if (mode === 'excel') { const x = files.find(z => /\.xlsx$/.test(z.path)); return KP.download(new Blob([x.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.path); }
+    if (/\.json$/.test(name)) return KP.download(new Blob([f.data], { type: 'application/json' }), name);
+    KP.download(f.data, name);
+    // 2つ目のPDF（空欄ネームホルダー・決勝のテーブル表示など）も続けて保存
+    files.slice(1).filter(z => /\.pdf$/.test(z.path)).forEach((z, i) => setTimeout(() => KP.download(z.data, z.path.split('/').pop()), 600 * (i + 1)));
+  } catch (e) { if (win) win.close(); toast('作れませんでした：' + e.message, 6000); console.error(e); }
+}
+async function kitZip() {
+  const docs = KIT_DOCS.filter(d => kitSel.has(d.key));
+  if (!docs.length) return toast('作るものを選んでください');
+  try {
+    const blob = await withBusy(() => kitWithDraft(async () => {
+      const all = [];
+      for (const d of docs) (await d.files({ zip: true })).forEach(f => all.push({ path: d.dir + '/' + f.path, data: f.data }));
+      return KP.zip(all);
+    }));
+    KP.download(blob, kFileBase() + '_大会運営キット.zip', 'application/zip');
+  } catch (e) { toast('作れませんでした：' + e.message, 6000); console.error(e); }
+}
+function kitCard(d) {
+  const on = kitSel.has(d.key);
+  const ck = h('button', { class: 'kck' + (on ? ' on' : ''), 'aria-label': '選ぶ', onclick: () => { on ? kitSel.delete(d.key) : kitSel.add(d.key); render(true); } }, on ? '✓' : '');
+  const th = d.key === 'json' ? h('div', { class: 'kth js' }, '{ "event": … ,', h('br'), ' "classes": [ … ] }') : h('div', { class: 'kth' }, h('img', { src: 'img/kit/th_' + d.key + '.png', alt: '' }));
+  const extra = [];
+  if (d.pick) extra.push(h('select', { onchange: e => { kitOpt.cls = e.target.value; } }, h('option', { value: '' }, 'ALL CLASSES 全クラス'), T.classes.map(c => h('option', { value: c.id, selected: kitOpt.cls === c.id }, shTitle(c)))));
+  if (d.orient) extra.push(h('select', { onchange: e => { kitOpt.portrait = e.target.value === 'p'; } }, h('option', { value: 'l' }, '横 LANDSCAPE'), h('option', { value: 'p', selected: kitOpt.portrait }, '縦 PORTRAIT')));
+  const b = d.btns || ['PDF', 'PRINT'];
+  const btn = b.map((x, i) => h('button', { class: i === 0 ? 'pri' : '', onclick: () => {
+    if (x === 'PRINT') { const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">作成中…</p>'); return kitMake(d, 'print', w); }
+    return kitMake(d, x === 'EXCEL' ? 'excel' : 'pdf');
+  } }, x));
+  return h('div', { class: 'kcard' + (on ? ' on' : '') }, ck, th, h('div', { class: 'kt' }, d.en), h('div', { class: 'kj' }, d.ja), h('div', { class: 'ksz' }, d.size), extra, h('div', { class: 'kbt' }, btn));
+}
+function kitPlanView() {
+  const dr = kitDraftGet(), P = dr.plan, keys = Object.keys(P.tables);
+  const touch = () => { dr.dirty = true; render(true); };
+  const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); };
+  const toT = (u, from, to) => { P.tables[from] = P.tables[from].filter(x => x !== u); P.tables[to].push(u); touch(); };
+  const tbl = keys.map(t => h('div', { class: 'kplan' },
+    h('div', { class: 'kph' }, h('span', { class: 'ktl' }, 'TABLE ' + t), h('span', { class: 'muted' }, P.tables[t].length ? '' : '—')),
+    P.tables[t].map((u, i) => h('div', { class: 'kr' },
+      h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, kUnitLabel(u)),
+      keys.length > 1 ? h('div', { class: 'kchips' }, keys.map(x => h('button', { class: x === t ? 'on' : '', onclick: () => x !== t && toT(u, t, x) }, x))) : null,
+      h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.tables[t], i, -1) }, '▲'), h('button', { disabled: i === P.tables[t].length - 1, onclick: () => mv(P.tables[t], i, 1) }, '▼'))))));
+  const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
+    h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
+    h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mv(P.final, i, -1) }, '▲'), h('button', { disabled: i === P.final.length - 1, onclick: () => mv(P.final, i, 1) }, '▼'))); }));
+  const desks = h('div', { class: 'kchips big' }, [1, 2, 3, 4].map(n => h('button', { class: P.desks === n ? 'on' : '', onclick: () => { P.desks = n; touch(); } }, n)));
+  return [
+    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'TABLE PLAN'), h('div', { class: 'ksS' }, '予選のテーブル割り当て・順番（' + keys.length + '台）')), tbl,
+    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'FINAL ORDER'), h('div', { class: 'ksS' }, '決勝の順番')), fin,
+    h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'CHECK-IN DESKS'), h('div', { class: 'ksS' }, '受付の数')), desks,
+  ];
+}
+function kitSplitView() {
+  const dr = kitDraftGet(), list = kPlayers().map(e => e.p).sort((a, b) => (kKana(a) || a.name).localeCompare(kKana(b) || b.name, 'ja'));
+  const cur = n => { const f = dr.split[n]; if (f === 0) return 0; if (f) return f; const a = kSplitAuto(n); return a.includes(' ') ? a.indexOf(' ') : 0; };
+  const set = (n, v) => { dr.split[n] = v; dr.dirty = true; render(true); };
+  return h('details', { class: 'kdet', open: kitOpen === 'split', ontoggle: e => { kitOpen = e.target.open ? 'split' : ''; } }, h('summary', null, h('span', { class: 'ksT' }, 'NAME SPACING'), h('span', { class: 'ksS' }, '　姓と名の区切り')),
+    h('div', { class: 'kplan' }, list.map(p => { const c = cur(p.name), L = [...p.name].length; return h('div', { class: 'kr' },
+      h('div', { class: 'kcn' }, c ? p.name.slice(0, c) + '　' + p.name.slice(c) : p.name, h('small', null, '　' + (kKana(p) || ''))),
+      h('div', { class: 'kchips' }, h('button', { disabled: c <= 0, onclick: () => set(p.name, c - 1) }, '◀'), h('button', { disabled: c >= L - 1, onclick: () => set(p.name, c + 1) }, '▶'))); })));
+}
+function kitLogoView() {
+  if (!PRIV) { loadPrivate(); return h('div', { class: 'muted' }, '読み込み中…'); }
+  const lg = kLogos();
+  const slot = (k, en, ja) => {
+    const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg', style: 'display:none', onchange: async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const url = await kitShrink(f);
+        await saveSetup((ed, pv) => { pv.kitLogos = Object.assign({}, pv.kitLogos, { [k]: url }); }, 'ネームホルダーのロゴを登録');
+      } catch (er) { toast('画像を読み込めませんでした', 4000); }
+    } });
+    return h('div', { class: 'klogo' }, h('div', { class: 'kt' }, en), h('div', { class: 'kj' }, ja),
+      h('div', { class: 'kth' }, lg[k] ? h('img', { src: lg[k], alt: '' }) : h('span', { class: 'muted' }, '—')),
+      h('div', { class: 'kbt' }, h('label', { class: 'fbtn pri en' }, 'UPLOAD', inp),
+        PRIV.kitLogos && PRIV.kitLogos[k] ? h('button', { class: 'danger', onclick: () => saveSetup((ed, pv) => { if (pv.kitLogos) delete pv.kitLogos[k]; }, 'ネームホルダーのロゴを削除') }, 'DELETE') : null));
+  };
+  return [h('div', { class: 'ksec' }, h('div', { class: 'ksT' }, 'LOGOS'), h('div', { class: 'ksS' }, 'ネームホルダーのロゴ')),
+    h('div', { class: 'klogos' }, slot('top', 'EVENT LOGO', '上：大会ロゴ'), slot('bottom', 'SPONSOR LOGO', '下：スポンサーロゴ'))];
+}
+// 画像を横800px以内のPNGにする
+function kitShrink(file) {
+  return new Promise((ok, ng) => {
+    const im = new Image(); im.onload = () => {
+      const s = Math.min(1, 800 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); ok(c.toDataURL('image/png'));
+    }; im.onerror = ng; im.src = URL.createObjectURL(file);
+  });
+}
+function tabKit() {
+  if (!T || !T.classes.length) return h('div', { class: 'box muted' }, '確定したトーナメントがまだありません。');
+  if (!kitSel) kitSel = new Set(KIT_DOCS.filter(d => !d.off).map(d => d.key));
+  const dr = kitDraftGet(), all = kitSel.size === KIT_DOCS.length;
+  return h('div', { class: 'kit' },
+    h('div', { class: 'kzip' }, h('button', { class: 'pri big', onclick: kitZip }, '⬇ DOWNLOAD ZIP'), h('div', { class: 'kcnt' }, kitSel.size + ' / ' + KIT_DOCS.length, h('small', null, 'まとめてダウンロード')), h('div', { class: 'sp' }),
+      h('button', { onclick: () => { kitSel = all ? new Set() : new Set(KIT_DOCS.map(d => d.key)); render(true); } }, all ? 'CLEAR' : 'SELECT ALL')),
+    h('div', { class: 'kgrid' }, KIT_DOCS.map(kitCard)),
+    dr.dirty ? h('div', { class: 'ksave' }, h('button', { class: 'pri', onclick: async () => { const ok = await saveSetup(ed => { ed.meta.kitPlan = dr.plan; ed.meta.kitSplit = dr.split; }, '大会運営キットの設定を保存'); if (ok) kitDraft = null; render(true); } }, 'SAVE'), h('button', { onclick: () => { kitDraft = null; render(true); } }, 'CANCEL')) : null,
+    kitPlanView(), kitLogoView(), kitSplitView(),
+    dr.dirty ? h('div', { class: 'ksave' }, h('button', { class: 'pri', onclick: async () => { const ok = await saveSetup(ed => { ed.meta.kitPlan = dr.plan; ed.meta.kitSplit = dr.split; }, '大会運営キットの設定を保存'); if (ok) kitDraft = null; render(true); } }, 'SAVE'), h('button', { onclick: () => { kitDraft = null; render(true); } }, 'CANCEL')) : null);
+}
