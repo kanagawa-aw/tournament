@@ -166,6 +166,7 @@ function resolve(c, st) {
       const src = R[s[1]];
       const v = s[0] === 'w' ? src.winner : src.loser;
       if (v != null) return { k: 'n', name: v };
+      if (s[0] === 'l' && src.noLoser) return { k: 'e' }; // 不戦勝になると決まっている試合には敗者が出ない
       return src.settled ? { k: 'e' } : { k: 'p', src: s[1], t: s[0] };
     });
     const [a, b] = parts; const r = { id: m.id, parts, winner: null, loser: null, settled: false, status: 'wait', invalid: false };
@@ -180,6 +181,7 @@ function resolve(c, st) {
     } else if ((a.k === 'n' && b.k === 'e') || (a.k === 'e' && b.k === 'n')) {
       r.winner = (a.k === 'n' ? a : b).name; r.settled = true; r.status = 'bye';
     } else if (a.k === 'e' && b.k === 'e') { r.settled = true; r.status = 'void'; }
+    else if (r.status === 'wait' && (a.k === 'e' || b.k === 'e')) r.noLoser = true; // 片方が空き＝相手が来ても不戦勝
     R[m.id] = r;
   }
   return R;

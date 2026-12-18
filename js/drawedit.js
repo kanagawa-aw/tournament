@@ -73,26 +73,18 @@ function deRemove(d, mid, i) {
   deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す（' + mid.replace(/^[AB]-/, '') + ' はBYE）'); if (f) deOp(d, f);
   return name;
 }
-// シードの選手が抜けて1回戦が「BYE 対 BYE」になったら、次で当たる隣の試合から1人を詰める
-// （隣の試合の2人が1回戦BYE・2回戦で対戦になり、2回戦を丸ごと飛ばす選手が出ないように）。詰めたときは操作の説明を返す
+// 1回戦で相手がいなくなった選手（相手BYE）の隣の試合がシード（相手BYE）なら、そのシードを空いた枠へ移す
+// （2人とも1回戦をBYEで上がって2回戦で当たると、負けた方が敗者復活を1試合少なく進めてしまうため）。
+// シードが抜けて「BYE 対 BYE」になったときは何もしない（隣の試合はそのまま行い、勝者は2回戦が不戦勝）。移したときは操作の説明を返す
 function deFill(d, mid) {
   const b = d.bracket, m = deMatch(d, mid);
-  if (!m || m.slots.some(x => x[0] !== 'b')) return '';
+  if (!m || !(m.br === 'W' && m.rnd === 1) || m.slots.filter(x => x[0] === 'n').length !== 1) return '';
   const nx = b.matches.find(x => x.br === 'W' && x.slots.some(y => y[0] === 'w' && y[1] === mid)); if (!nx) return '';
   const sw = nx.slots.find(y => y[0] === 'w' && y[1] !== mid); const sm = sw && deMatch(d, sw[1]);
-  if (!sm || !(sm.br === 'W' && sm.rnd === 1) || sm.slots.filter(x => x[0] === 'n').length !== 2 || deLock(d.id, sm.id)) return '';
-  // どちらを詰めるか：ルールの注意（同じチーム・敗者復活1回戦など）が少ないほう
-  let best = null;
-  [0, 1].forEach(k => {
-    const keep = clone(b.matches); const mm = deMatch(d, mid), ss = deMatch(d, sm.id);
-    mm.slots[0] = ss.slots[k]; mm.slots[1] = ['b']; ss.slots[k] = ['b'];
-    const w = deWarn(d).length; const who = mm.slots[0][1];
-    b.matches = keep;
-    if (!best || w < best.w) best = { k, w, who };
-  });
-  const mm = deMatch(d, mid), ss = deMatch(d, sm.id);
-  mm.slots[0] = ss.slots[best.k]; mm.slots[1] = ['b']; ss.slots[best.k] = ['b'];
-  return deTitle(d) + '：' + best.who + ' を ' + sm.id.replace(/^[AB]-/, '') + ' から ' + mid.replace(/^[AB]-/, '') + ' へ詰める（BYE同士の試合をなくす）';
+  if (!sm || !(sm.br === 'W' && sm.rnd === 1) || sm.slots.filter(x => x[0] === 'n').length !== 1 || deLock(d.id, sm.id)) return '';
+  const k = sm.slots.findIndex(x => x[0] === 'n'), who = sm.slots[k][1], vi = m.slots.findIndex(x => x[0] === 'b');
+  m.slots[vi] = sm.slots[k]; sm.slots[k] = ['b'];
+  return deTitle(d) + '：' + who + ' を ' + sm.id.replace(/^[AB]-/, '') + ' から ' + mid.replace(/^[AB]-/, '') + ' へ移す（空いた枠に入れる）';
 }
 // 空いているBYEを探す（同じチームの選手と1回戦で当たらない枠を優先）
 function deOpenByes(d) {
