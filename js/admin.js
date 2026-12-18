@@ -47,8 +47,10 @@ async function api(fn, body) {
   }
   PENDING++; const sk = fn === 'result' && body ? body.c + '|' + body.id : '';
   if (quick) { if (sk) SAVING.add(sk); savingShow(); if (sk) render(true); }
-  const send = () => API.post(fn, Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body), { quiet: quick });
-  const done = () => { PENDING--; if (sk) SAVING.delete(sk); if (quick) savingShow(); };
+  const full = Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body);
+  const ub = quick ? { fn, body: full } : null; if (ub) UNSENT.add(ub); // 画面を閉じたときに送り切るため、まだ終わっていない保存を覚えておく
+  const send = () => API.post(fn, full, { quiet: quick });
+  const done = () => { PENDING--; if (ub) UNSENT.delete(ub); if (sk) SAVING.delete(sk); if (quick) savingShow(); };
   try {
     let j;
     if (quick) { const p = saveQ.then(send); saveQ = p.catch(() => { }); j = await p; } else j = await send();
@@ -63,6 +65,18 @@ async function api(fn, body) {
     throw e;
   }
 }
+// 「保存中…」のまま画面を閉じたとき
+// ・PC・Android：閉じる前に「このページを離れますか？」の確認を出す（iPhoneのSafariには、この確認の仕組みがない）
+// ・どの端末も：まだ終わっていない保存（順番待ちを含む）を、閉じる瞬間にまとめて送り切る（sendBeacon。同じ結果が2回届いても同じ内容で上書きされるだけ）
+const UNSENT = new Set();
+window.addEventListener('beforeunload', e => { if (PENDING > 0) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('pagehide', () => {
+  if (!UNSENT.size || !navigator.sendBeacon) return;
+  // 同じ試合（同じ開始ボタン）を続けて押していたときは、最後の内容だけを送る（順番が入れ替わって古い内容が残らないように）
+  const last = new Map(); UNSENT.forEach(u => { const k = u.fn + '|' + u.body.c + '|' + (u.body.id || u.body.u || ''); last.delete(k); last.set(k, u); });
+  try { const url = API.url(); last.forEach(u => { try { navigator.sendBeacon(url, JSON.stringify(Object.assign({ fn: u.fn }, viewPass(), u.body))); } catch (er) { } }); } catch (er) { }
+  UNSENT.clear();
+});
 // すぐ反映する操作は、お知らせもすぐ出す
 function runQuick(p, okMsg) { if (okMsg) toast(okMsg); return p.then(r => r, e => { toast('送れませんでした：' + e.message + '（もう一度お試しください）', 6000); }); }
 async function run(p, okMsg) { try { const r = await p; if (okMsg) toast(okMsg); return r; } catch (e) { toast('失敗：' + e.message, 5000); } }
