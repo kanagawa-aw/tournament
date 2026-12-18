@@ -182,10 +182,11 @@ async function deUpdate() {
     ed.players = clone(src.ed.players);
     ids.forEach(id => { const k = ed.divisions.findIndex(x => x.id === id); ed.divisions[k] = clone(src.ed.divisions.find(x => x.id === id)); ed.divisions[k].reprint = true; });
   }, '組み合わせ変更：' + src.ops.join('／'));
-  if (done) { lsSet('deUndo_' + TID, JSON.stringify(undo)); DE = null; deSwap = null; render(true); }
+  if (done) { undo.rev = SETUP.rev; lsSet('deUndo_' + TID, JSON.stringify(undo)); DE = null; deSwap = null; render(true); }
 }
 function deDiscard() { DE = null; deSwap = null; render(true); }
-function deUndoData() { try { return JSON.parse(lsGet('deUndo_' + TID, '') || 'null'); } catch (e) { return null; } }
+// UNDO は、その UPDATE のあと組み合わせが変わっていないときだけ（取り込み・RESET ALL・ほかの端末の変更のあとは出さない）
+function deUndoData() { try { const u = JSON.parse(lsGet('deUndo_' + TID, '') || 'null'); return u && u.rev && SETUP && u.rev === SETUP.rev ? u : null; } catch (e) { return null; } }
 async function deUndo() {
   const u = deUndoData(); if (!u) return;
   const ids = Object.keys(u.divs);
