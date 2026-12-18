@@ -128,7 +128,7 @@ async function deAdd(d, mid, i) {
 }
 async function deMove(d, mid, i) {
   const name = deMatch(d, mid).slots[i][1];
-  const targets = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket);
+  const targets = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket && x.hand === d.hand); // 同じ腕（レフト→レフト、ライト→ライト）のクラスだけ
   const r = await modal(close => [h('h3', { class: 'en-h' }, 'MOVE CLASS'), h('div', { class: 'muted' }, name + ' を移すクラス'),
     h('div', { class: 'list' }, targets.map(x => { const n = deOpenByes(x).length; return h('button', { disabled: !n, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, n ? '空き' + n : '空きなし')); })),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CANCEL'))]);
