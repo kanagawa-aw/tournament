@@ -151,8 +151,8 @@ function enDate(d) {
 }
 function snsCanvas(c) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'), F = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif", B = (window.SNS_FONT || "'Bebas Neue'") + ',' + F;
-  const BW = window.SNS_BW || 400, FS = window.SNS_FS || 1; // 英字の書体・太さ・大きさの倍率
+  const g = cv.getContext('2d'), F = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif", B = "'Saira Semi Condensed'," + F;
+  const BW = 800, FS = .78; // 英字の書体（横に広め）・太さ・大きさの倍率
   const GOLD = '#e3c06b', INK = '#0d0e11', X = 72;
   const p = placings(c), cl = clsEnParts(c);
   const team = nm => { const t = nm && ((c.team && c.team[nm]) || teamMap[nm]); return t && t !== '無所属' ? t : ''; };
@@ -175,7 +175,7 @@ function snsCanvas(c) {
   g.textBaseline = 'alphabetic';
   const lt = (cl.name.match(/^CLASS ([A-Z])$/) || [])[1], WHITE = '#f4f4f2', SUB = '#c9cbd0';
   // A〜S は英字を大きく、CLASS を少し小さく（下の線をそろえる）
-  const nm = lt || cl.name, small = lt ? 'CLASS' : '', ks = window.SNS_K || .6;
+  const nm = lt || cl.name, small = lt ? 'CLASS' : '', ks = .6;
   const widthAt = z => { g.font = `${BW} ${z}px ${B}`; let w = g.measureText(nm).width + (cl.wt ? 24 + g.measureText(cl.wt).width : 0); if (small) { g.font = `${BW} ${z * ks}px ${B}`; w += 14 + g.measureText(small).width; } return w; };
   let z = 150; while (z > 60 && widthAt(z) > W - X * 2) z -= 4;
   g.textAlign = 'left'; g.fillStyle = WHITE; g.font = `${BW} ${z}px ${B}`; g.fillText(nm, X - 4, 394);
@@ -274,7 +274,7 @@ function printNow() { document.title = pdfName(); window.print(); }
     recompute();
   } catch (e) { $('#root').replaceChildren(h('div', { class: 'wrap box err' }, '読み込めませんでした：' + e.message)); return; }
   $('#ev').textContent = evTitle();
-  try { await Promise.all([document.fonts.load('40px "Bebas Neue"'), document.fonts.load('900 40px "Noto Sans JP"'), document.fonts.load('700 20px "Noto Sans JP"'), document.fonts.load('400 20px "Noto Sans JP"'), LOGO.decode()]); } catch (e) { }
+  try { await Promise.all([document.fonts.load('40px "Bebas Neue"'), document.fonts.load('800 40px "Saira Semi Condensed"'), document.fonts.load('900 40px "Noto Sans JP"'), document.fonts.load('700 20px "Noto Sans JP"'), document.fonts.load('400 20px "Noto Sans JP"'), LOGO.decode()]); } catch (e) { }
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   draw();
 })();
