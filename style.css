@@ -335,3 +335,83 @@ button.role-btn .ej{text-align:center}button.role-btn .ej .en{font-size:30px;let
 a.btn{display:inline-block;font-size:15px;padding:10px 14px;border:1px solid #55585e;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;cursor:pointer}
 a.btn.en{font-family:var(--head);letter-spacing:.1em}
 .badge.fix{background:var(--gold);color:#1b1d21;border-color:var(--gold);font-weight:700;margin-left:8px;vertical-align:2px}
+/* ===== 運営画面の整理（12/18） ===== */
+.tabs.grouped{align-items:stretch}
+.tabs .sep{flex:0 0 1px;background:#4b4430;margin:4px 2px}
+.tabs .grp{display:flex;flex-direction:column;gap:3px}
+.tabs .gl{font-family:var(--head);font-size:11px;letter-spacing:.18em;color:var(--sub);padding-left:6px;white-space:nowrap}
+.tabs .gb{display:flex;gap:6px}
+.tabs button .n{font-size:12px;opacity:.7;margin-right:4px}
+.tabs button .ck{margin-left:4px;font-size:12px}
+.sech{display:flex;align-items:flex-end;gap:10px;margin:22px 0 8px}
+.sech .ej .en{font-size:21px;color:var(--gold)}.sech .ej small{color:var(--sub)}
+.fgrid{display:grid;grid-template-columns:72px 1fr;gap:8px 10px;align-items:center}
+.fgrid b{font-size:13px;color:var(--sub);font-weight:500}
+.fgrid input{width:100%;box-sizing:border-box}
+.box.crows{padding:4px 0}
+.crow{display:flex;align-items:center;gap:8px;padding:9px 10px;border-top:1px solid var(--line)}
+.crow:first-child{border-top:0}
+.crow .nm{flex:1;min-width:0}.crow .t{font-size:11px;color:var(--sub)}
+.crow-add{padding:4px 10px 6px;margin:0}
+button.ib{padding:7px 11px;font-size:14px}
+button.more{width:42px;padding:8px 0;text-align:center}
+.dz{border:1px solid #5a2f2f;border-radius:12px;margin-top:48px;padding:0 12px 6px;background:rgba(255,107,107,.04)}
+.dz .sech{margin-top:14px}.dz .sech .ej .en{color:var(--red)}
+.dzr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #3a2a2a}
+.dzr>div{flex:1}.dzr b{display:block}.dzr span{font-size:11px;color:var(--sub)}
+.dzr button{min-width:150px;font-family:var(--head);letter-spacing:.1em;font-size:16px}
+.mlist{display:flex;flex-direction:column;gap:6px}
+.mlist .mi{text-align:left;padding:13px 14px}.mlist .mi.r{color:var(--red);border-color:#7a3b3b}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:5px 12px;border-radius:999px}
+.pill.on{background:var(--gold);color:#1b1d21}.pill.off{background:#33363c;color:#bbb}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.box.stat{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stat .grow{flex:1}
+.progn{font-family:var(--head);letter-spacing:.1em;font-size:18px;color:var(--gold);font-weight:400}
+.prog{height:8px;border-radius:99px;background:#33363c;overflow:hidden;flex:1;min-width:120px}.prog i{display:block;height:100%;background:var(--gold)}
+.big3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.big3 button,.big3 label.bigb{padding:14px 12px;text-align:left;margin:0}
+.big3 .ej .en{font-size:18px}
+label.fbtn.bigb{position:relative;display:block}
+.drow{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:6px 0}
+.drow.fx{border-color:#6b5a2e}
+.drow .nm{flex:1;min-width:0}.drow .nm>b{display:block}.drow .t{font-size:11px;color:var(--sub)}
+.drow .t .badge{margin-left:6px}
+.st{font-family:var(--head);letter-spacing:.1em;font-size:13px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.st.fx{background:var(--goldbg);color:var(--gold);border:1px solid #6b5a2e}
+.st.mk{background:#33363c;color:#ddd}.st.no{color:var(--sub);border:1px dashed #55585e}
+.drow button.main{min-width:96px;font-family:var(--head);letter-spacing:.1em;font-size:16px}
+.vis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.vo{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.vo.wait{opacity:.5;cursor:default}
+.vo.on{border-color:var(--gold);background:linear-gradient(135deg,#2b2a24,#24272c);cursor:default}
+.vo .vh .ej .en{font-size:20px}.vo .vh .ej small{font-size:13px;opacity:.9}.vo.on .vh .ej .en{color:var(--gold)}
+.vo.on .vh::before{content:"●";color:var(--gold);float:right}
+.ph{margin-top:10px;border:1px solid #44474d;border-radius:10px;padding:8px;background:#1b1d21;min-height:96px;box-sizing:border-box}
+.phh{font-family:var(--head);letter-spacing:.12em;font-size:11px;color:var(--sub);margin-bottom:6px}
+.evc{font-family:var(--head);letter-spacing:.08em;font-size:13px;color:var(--ink);background:#2c3036;border-radius:6px;padding:5px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghost{font-size:11px;color:var(--sub);margin-top:8px;text-align:center}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}.mini i{height:12px;border-radius:3px;background:rgba(227,192,107,.35)}
+.box.urls{padding:4px 14px}
+.url{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.url:first-child{border-top:0}
+.url>div{flex:1;min-width:0}.url b{display:block}.url code{font-size:12px;color:var(--sub);word-break:break-all}
+.qrbig{background:#fff;border-radius:10px;padding:10px;max-width:280px;margin:0 auto 10px}.qrbig svg{display:block;width:100%;height:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px}
+a.tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:var(--ink)}
+a.tile:hover{border-color:#6b5a2e}
+.tile .ic{font-size:28px}.tile .ej .en{font-size:22px;color:var(--gold)}.tile .ej small{color:var(--sub)}
+.tile .go{display:block;margin-top:12px;font-family:var(--head);letter-spacing:.12em;color:var(--gold)}
+@media(max-width:600px){
+  .tabs.grouped{flex-wrap:wrap;overflow:visible;position:static}
+  .tabs.grouped .sep{display:none}
+  .tabs.grouped>button:first-child{padding:6px 12px}
+  .tabs.grouped .grp{flex:1 1 100%}
+  .tabs.grouped .gb button{flex:1;padding:8px 4px}
+  .tabs.grouped .gb button .en{font-size:14px;letter-spacing:.08em}
+  .tabs.grouped button .n{display:none}
+  .drow{flex-wrap:wrap}.drow .nm{flex:1 1 100%}.drow .st{margin-right:auto}
+  .dzr{flex-wrap:wrap}.dzr>div{flex:1 1 100%}.dzr button{margin-left:auto}
+  .vis{grid-template-columns:1fr}.vo{display:flex;align-items:center;gap:12px}.vo .vh{flex:1}.vo.on .vh::before{float:none;margin-right:6px}.vp{flex:0 0 140px}.ph{margin-top:0;min-height:70px}
+}
+@media(max-width:600px){.tabs.grouped.one{flex-wrap:nowrap}.tabs.grouped.one .grp{flex:1 1 auto}}

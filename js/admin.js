@@ -227,7 +227,17 @@ function tabLog() {
 
 // ---------- 描画 ----------
 const STAFF_TABS = [['input', 'MATCHES', '試合進行']];
-const ADMIN_TABS = [['setup', 'EVENT SETUP', '大会設定'], ['players', 'ENTRIES', 'エントリー一覧'], ['brackets', 'DRAW', 'トーナメント作成'], ['outputs', 'RESULTS', '結果・印刷']];
+const ADMIN_TABS = [['setup', 'SETUP', '大会設定'], ['players', 'ENTRIES', 'エントリー'], ['brackets', 'DRAW', '組み合わせ'], ['publish', 'PUBLISH', '公開']];
+const DAY_TABS = [['input', 'MATCHES', '試合進行'], ['outputs', 'RESULTS', '結果・印刷']];
+// 準備の各手順が終わっているか（タブに ✓）
+function stepDone(k) {
+  if (!SETUP) return false;
+  if (k === 'setup') return !!(SETUP.meta.name && catsOf().length);
+  if (k === 'players') return SETUP.players.length > 0;
+  if (k === 'brackets') { const t = SETUP.divisions.filter(d => d.fixed || d.entrants.length >= 2); return t.length > 0 && t.every(d => d.fixed); }
+  if (k === 'publish') return !!SETUP.meta.published && !(typeof pubIdx !== 'undefined' && pubIdx && pubIdx.hidden);
+  return false;
+}
 // タブ：英語を大きく、下に小さく日本語
 const tabLab = (en, ja) => [h('span', { class: 'en' }, en), h('small', null, ja)];
 function render(force) {
@@ -240,14 +250,22 @@ function render(force) {
   if (!force && ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT') && root.contains(ae)) return;
   if (typeof manageBusy === 'function' && manageBusy() && !force) return;
   if (cselOpen && !force) return;
-  const tabs = STAFF ? STAFF_TABS : isAdm() ? STAFF_TABS.concat(ADMIN_TABS) : STAFF_TABS;
+  const adm = !STAFF && isAdm();
+  const tabs = adm ? ADMIN_TABS.concat(DAY_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
-  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), outputs: () => tabOutputs() };
+  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), publish: () => tabPublish(), outputs: () => tabOutputs() };
+  const tb = ([k, en, ja], n) => h('button', { class: (k === tab ? 'act' : '') + (n ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } },
+    h('span', { class: 'en' }, n ? h('span', { class: 'n' }, n) : null, en, n && stepDone(k) ? h('span', { class: 'ck' }, '✓') : null), h('small', null, ja));
+  const back = h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧'));
+  const bar = adm ? h('div', { class: 'tabs grouped' }, back, h('div', { class: 'sep' }),
+    h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'PREPARE　準備'), h('div', { class: 'gb' }, ADMIN_TABS.map((t, i) => tb(t, i + 1)))), h('div', { class: 'sep' }),
+    h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))))
+    : h('div', { class: 'tabs grouped one' }, back, h('div', { class: 'sep' }), h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, tabs.map(t => tb(t, 0)))));
   renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営') + (!STAFF && me.name ? '：' + me.name : ''))),
-    h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧')), tabs.map(([k, en, ja]) => h('button', { class: (k === tab ? 'act' : '') + (ADMIN_TABS.some(a => a[0] === k) ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } }, tabLab(en, ja)))), fns[tab]()]);
+    bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = 'input'; filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）
