@@ -440,11 +440,11 @@ async function tournamentChooser(root, onPick, pass, opt) {
   root.replaceChildren(h('div', { class: 'muted' }, '大会の一覧を読み込み中…'));
   try {
     const all = await withBusy(() => fetchTours(pass)), list = all.filter(x => !x.deleted), gone = all.filter(x => x.deleted);
-    const sec = (title, arr, cls) => arr.length ? [h('h2', { class: cls || '' }, title), h('div', { class: 'list' }, arr.map(x => { const ok = !(opt.public && !x.published); return h('div', { class: 'it bk' + (ok ? ' tour' : ''), onclick: ok ? () => { setTid(x.id); onPick(x.id); } : null },
+    const sec = (title, arr, cls) => arr.length ? [h('h2', { class: cls || '' }, title), h('div', { class: 'list' }, arr.map(x => { const ok = !(opt.public && !x.published && !x.test); return h('div', { class: 'it bk' + (ok ? ' tour' : ''), onclick: ok ? () => { setTid(x.id); onPick(x.id); } : null },
       h('div', { class: 'tname', style: 'flex:1 1 220px' }, h('b', null, x.name),
-        h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.hidden ? '　（非公開）' : '')),
-        x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
-      h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published ? h('button', { disabled: true }, ej('COMING SOON', 'トーナメント公開前')) : h('button', { class: 'pri go' }, Array.isArray(opt.openLabel) ? [ej(opt.openLabel[0], opt.openLabel[1]), '　›'] : (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る')) + '　›'))); }))] : [];
+        h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.test ? '' : x.hidden ? '　（非公開）' : '')),
+        x.test ? h('span', { class: 'chip test en' }, 'TEST') : null, x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
+      h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published && !x.test ? h('button', { disabled: true }, ej('COMING SOON', 'トーナメント公開前')) : h('button', { class: 'pri go' }, Array.isArray(opt.openLabel) ? [ej(opt.openLabel[0], opt.openLabel[1]), '　›'] : (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る')) + '　›'))); }))] : [];
     const live = list.filter(x => tStatus(x) === 'today'), up = list.filter(x => tStatus(x) === 'up'), past = list.filter(x => tStatus(x) === 'past');
     root.replaceChildren(...[...(opt.head || []), ...sec(ej('NOW ON', '開催中の大会'), live), ...sec(ej('UPCOMING', '開催予定の大会'), up.slice().reverse()), ...sec(ej('FINISHED', '終了した大会'), past),
       !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,

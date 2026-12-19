@@ -356,7 +356,7 @@ function homeView() { viewSaved = null;
         run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
     root.replaceChildren(listBox, logoutRow);
-    tournamentChooser(listBox, () => { resetView(); start(); }, '', { public: true, openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
+    tournamentChooser(listBox, () => { resetView(); start(); }, PASS, { public: true, openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
 }
 // バックアップ：大会のデータを1つのファイルにして端末に保存する
@@ -405,7 +405,7 @@ async function start() {
   try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await withBusy(loadSetup); }
   catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '大会を開けませんでした：' + e.message), h('button', { onclick: goHome }, '大会の一覧へ')); return; }
   $('#ev').textContent = evTitle();
-  if (!isAdm()) { STAFF_HIDDEN = false; fetchTours('').then(l => { const x = l.find(y => y.id === TID); STAFF_HIDDEN = !x || !!x.hidden || !!x.deleted; if (STAFF_HIDDEN) render(true); }).catch(() => { }); }
+  if (!isAdm()) { STAFF_HIDDEN = false; fetchTours(PASS).then(l => { const x = l.find(y => y.id === TID); STAFF_HIDDEN = !x || !!x.hidden || !!x.deleted; if (STAFF_HIDDEN) render(true); }).catch(() => { }); }
   if (isAdm() && !T.classes.length && tab === 'input' && !viewScroll) tab = SETUP.players.length ? 'brackets' : 'setup';
   S = null; render(true);
   if (isAdm() && typeof deAutoTeams === 'function') deAutoTeams();
