@@ -79,7 +79,14 @@ function kUnits() { // 予選の単位
   kDivs().forEach(d => { const k = kDivKey(d); if (kNBlocks(d) > 1) ['A', 'B', 'M'].forEach(b => out.push(k + '|' + b)); else out.push(k); });
   return out;
 }
-function kNBlocks(d) { return d.bracket && d.bracket.blocks ? d.bracket.blocks.length : (+d.blocks || 1); }
+function kNBlocks(d) {
+  const b = d.bracket;
+  if (b && b.blocks && b.blocks.length > 1) return b.blocks.length;
+  // 古い形式（blocksなし、A-/B-のIDが1つの表に混在）もA・Bブロックとして扱う
+  const ids = ((b && b.matches) || []).map(m => m.id);
+  if (ids.some(x => /^A-/.test(x)) && ids.some(x => /^B-/.test(x))) return 2;
+  return b && b.blocks ? b.blocks.length : (+d.blocks || 1);
+}
 const K_TIME0 = { start: '11:00', right: '13:00', min: 2, final: '16:00' };
 const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールどおり
   tables: {
@@ -90,6 +97,8 @@ const K_PRESET_1220 = { // 12/20 MUSCLE GATE のタイムスケジュールど�
   },
   final: K_HANDS.flatMap(hd => ['NOVICE-70', 'NOVICE+70', 'C-75', 'C+75', 'B-75', 'B+75', 'A-80', 'A+80', 'WOMEN', 'S'].map(c => c + '|' + hd)),
   time: { start: '11:00', right: '13:00', min: 2, final: '16:00' },
+  // 紙の確定版どおりにする：A・Bブロックは開始をそろえない／NOVICEレフト70kg以下級Aブロックは11:40から
+  sync: false, pins: { 'NOVICE-70|レフト|A': '11:40' },
   staff: { A: { ref: ['関谷', '小椎尾', '平野'], run: ['関谷'] }, B: { ref: ['加藤', '神野', '田中'], run: ['星野', '三郎'] }, C: { ref: ['花井', '河合', '政虎'], run: ['佐藤', '加藤'] }, D: { ref: ['佐藤', '金丸', '芝岡'], run: ['古屋'] } },
 };
 function kPlan() {
@@ -123,7 +132,10 @@ function kPlan() {
   const final = ((src && src.final) || []).filter(k => divKeys.includes(k));
   const cats = (m.categories || []).map(c => kGroup(c.group).code);
   divKeys.filter(k => !final.includes(k)).sort((a, b) => { const [ca, ha] = a.split('|'), [cb, hb] = b.split('|'); return (ha === hb ? 0 : ha === 'レフト' ? -1 : 1) || cats.indexOf(ca) - cats.indexOf(cb); }).forEach(k => final.push(k));
-  return { tables, final, desks: Math.max(1, Math.min(6, +((src && src.desks) || 2))), time, staff };
+  const out = { tables, final, desks: Math.max(1, Math.min(6, +((src && src.desks) || 2))), time, staff };
+  if (src && src.sync === false) out.sync = false;
+  if (src && src.pins) out.pins = src.pins;
+  return out;
 }
 // 担当（1テーブル各4人まで）
 const K_STAFF_N = 4;
@@ -182,7 +194,8 @@ function kSchedule(plan, onlyHand, leftEnd) {
         const u = q[t][idx[t]]; if (!u) return;
         const inf = kUnitInfo(u), dur = inf.games * min;
         let est = free[t], with2 = null; const why = { base: free[t] };
-        if (inf.blk === 'A' || inf.blk === 'B') {
+        if (plan.pins && plan.pins[u]) { const pm = kT2m(plan.pins[u]); if (pm != null) { est = Math.max(est, pm); why.pin = pm; } }
+        if ((inf.blk === 'A' || inf.blk === 'B') && plan.sync !== false) {
           const pu = u.slice(0, -1) + (inf.blk === 'A' ? 'B' : 'A'), pt = keys.find(x => x !== t && q[x].includes(pu));
           if (pt && !at[pu]) { if (q[pt][idx[pt]] !== pu) return; with2 = [pt, pu]; est = Math.max(est, free[pt]); why.pair = est; }
         } else if (inf.blk === 'M') {
@@ -1119,10 +1132,11 @@ function kitPlanView() {
   P.time = Object.assign({}, K_TIME0, P.time);
   const sc = kSchedule(P), chk = kCheck(P, sc);
   const touch = () => { dr.dirty = true; render(true); };
+  const unpin = () => { delete P.pins; }; // 並びや時間を手で変えたら、紙の時刻の固定は外す
   const hdOf = u => u.split('|')[1];
-  const mvIn = (t, hd, i, d) => { const sub = P.tables[t].filter(u => hdOf(u) === hd), j = i + d; if (j < 0 || j >= sub.length) return; [sub[i], sub[j]] = [sub[j], sub[i]]; P.tables[t] = K_HANDS.flatMap(x => x === hd ? sub : P.tables[t].filter(u => hdOf(u) === x)); touch(); };
+  const mvIn = (t, hd, i, d) => { const sub = P.tables[t].filter(u => hdOf(u) === hd), j = i + d; if (j < 0 || j >= sub.length) return; [sub[i], sub[j]] = [sub[j], sub[i]]; P.tables[t] = K_HANDS.flatMap(x => x === hd ? sub : P.tables[t].filter(u => hdOf(u) === x)); unpin(); touch(); };
   const mv = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); };
-  const toT = (u, from, to) => { P.tables[from] = P.tables[from].filter(x => x !== u); kPutUnit(P.tables[to], u); touch(); };
+  const toT = (u, from, to) => { P.tables[from] = P.tables[from].filter(x => x !== u); kPutUnit(P.tables[to], u); unpin(); touch(); };
   const bad = new Set(chk.filter(c => c.lv === 2 && c.t).map(c => c.t));
   const tbl = keys.map(t => h('div', { class: 'kplan' + (bad.has(t) ? ' bad' : '') },
     h('div', { class: 'kph' }, h('span', { class: 'ktl' }, 'TABLE ' + t), h('span', { class: 'kend' }, K_HANDS.map(hd => P.tables[t].some(u => hdOf(u) === hd) ? (hd === 'レフト' ? 'L ' : 'R ') + kM2t(sc.end[hd][t]) + ' 終' : null).filter(Boolean).join('　') || '—')),
@@ -1134,19 +1148,19 @@ function kitPlanView() {
           keys.length > 1 ? h('div', { class: 'kchips' }, keys.map(x => h('button', { class: x === t ? 'on' : '', onclick: () => x !== t && toT(u, t, x) }, x))) : null,
           h('div', { class: 'kchips' }, h('button', { disabled: i === 0, onclick: () => mvIn(t, hd, i, -1) }, '▲'), h('button', { disabled: i === sub.length - 1, onclick: () => mvIn(t, hd, i, 1) }, '▼'))); })];
     })));
-  const tin = (k, en) => h('label', { class: 'kti' }, h('span', null, en), h('input', { type: 'text', inputmode: 'numeric', placeholder: '11:00', value: P.time[k], onchange: e => { const v = kT2m(e.target.value.replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); if (v != null && v < 24 * 60) { P.time[k] = kM2t(v); touch(); } else e.target.value = P.time[k]; } }));
+  const tin = (k, en) => h('label', { class: 'kti' }, h('span', null, en), h('input', { type: 'text', inputmode: 'numeric', placeholder: '11:00', value: P.time[k], onchange: e => { const v = kT2m(e.target.value.replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))); if (v != null && v < 24 * 60) { P.time[k] = kM2t(v); if (k !== 'final') unpin(); touch(); } else e.target.value = P.time[k]; } }));
   const timeRow = h('div', { class: 'ktime' },
     tin('start', 'START'), tin('right', 'RIGHT START'),
-    h('label', { class: 'kti' }, h('span', null, 'MIN / MATCH'), h('input', { type: 'text', inputmode: 'decimal', value: P.time.min, onchange: e => { const v = +e.target.value.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (v > 0 && v <= 30) { P.time.min = v; touch(); } else e.target.value = P.time.min; } })),
+    h('label', { class: 'kti' }, h('span', null, 'MIN / MATCH'), h('input', { type: 'text', inputmode: 'decimal', value: P.time.min, onchange: e => { const v = +e.target.value.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); if (v > 0 && v <= 30) { P.time.min = v; unpin(); touch(); } else e.target.value = P.time.min; } })),
     tin('final', 'FINAL START'),
     h('div', { class: 'sp' }),
-    h('button', { class: 'pri', onclick: () => { busyOn(); setTimeout(() => { try { P.tables = kAutoPlan(keys.length, P.time).tables; } finally { busyOff(); } touch(); }, 60); } }, 'AUTO PLAN'));
+    h('button', { class: 'pri', onclick: () => { busyOn(); setTimeout(() => { try { P.tables = kAutoPlan(keys.length, P.time).tables; unpin(); } finally { busyOff(); } touch(); }, 60); } }, 'AUTO PLAN'));
   const nw = chk.filter(c => c.lv > 0).length;
   const check = h('div', { class: 'kcheck' + (chk.some(c => c.lv === 2) ? ' ng' : nw ? ' warn' : ' ok') },
     h('div', { class: 'kch' }, h('span', { class: 'ktl' }, 'CHECK'), h('span', null, nw ? (chk.some(c => c.lv === 2) ? '✕ ' : '⚠ ') + nw + '件' : '✓ OK')),
     chk.map(c => h('div', { class: 'kci l' + c.lv }, c.msg)));
   const tt = h('div', { class: 'ktt' }), tl = kTimelineSVG(P, sc, { bad: new Set(chk.filter(c => c.lv > 0).flatMap(c => c.us || [])) });
-  tt.innerHTML = tl.svg; kitTTDrag(tt, tl.geo, P, sc, touch); kitTTTips(tt, chk);
+  tt.innerHTML = tl.svg; kitTTDrag(tt, tl.geo, P, sc, () => { unpin(); touch(); }); kitTTTips(tt, chk);
   tt.addEventListener('scroll', () => { kitTTX = tt.scrollLeft; }); requestAnimationFrame(() => { tt.scrollLeft = kitTTX; });
   const fin = h('div', { class: 'kplan' }, P.final.map((k, i) => { const d = kDivByKey(k); return h('div', { class: 'kr' },
     h('span', { class: 'kno' }, i + 1), h('div', { class: 'kcn' }, d ? kDivTitle(d) : k),
