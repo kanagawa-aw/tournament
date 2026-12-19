@@ -402,11 +402,11 @@ function kLogos() {
   const m = SETUP.meta || {}, mg = /MUSCLE GATE/.test(m.name || '');
   return { top: pv.top || (mg ? 'img/kit/musclegate.png' : ''), bottom: pv.bottom || (mg ? 'img/kit/golds.png' : ''), jawa: 'img/jawa.png' };
 }
-async function kNamePdf(blankOnly) {
+async function kNamePdf(blankOnly, ids) {
   const ev = kEv(), D = await KP.doc(['R', 'K', 'CB', 'CM', 'RB'], ev.full + ' 選手ネームホルダー');
   const lg = kLogos(), imgTop = await D.img(lg.top), imgBot = await D.img(lg.bottom), imgJ = await D.img(lg.jawa);
   const [W, H] = A3L, CW = 98 * KMM, CH = 63 * KMM, X0 = (W - 4 * CW) / 2, Y0 = (H - 4 * CH) / 2, mm = KMM;
-  const list = blankOnly ? [] : kPlayers().map(e => ({ e, k: kKana(e.p) || e.p.name })).sort((a, b) => a.k.localeCompare(b.k, 'ja')).map(x => x.e);
+  const list = blankOnly ? [] : kPlayers().filter(e => !ids || ids.includes(e.p.id)).map(e => ({ e, k: kKana(e.p) || e.p.name })).sort((a, b) => a.k.localeCompare(b.k, 'ja')).map(x => x.e);
   const cards = blankOnly ? Array(16).fill(null) : list;
   const marks = pg => {
     for (let i = 0; i <= 4; i++) {
@@ -841,7 +841,11 @@ const KIT_DOCS = [
     } },
   { key: 'blank', en: 'BLANK BRACKETS', ja: '予備 空欄トーナメント表（2〜48名）', size: 'A3 横', dir: '02_トーナメント表', files: async () => [{ path: '予備_空欄トーナメント表_2〜48名.pdf', data: await kBlankPdf() }] },
   { key: 'names', en: 'NAME TAGS', ja: '選手ネームホルダー＋空欄', size: 'A3 98×63MM', dir: '06_ネームホルダー',
-    files: async () => [{ path: '選手ネームホルダー_A3_98x63mm.pdf', data: await kNamePdf(false) }, { path: '選手ネームホルダー_空欄_A3_98x63mm.pdf', data: await kNamePdf(true) }] },
+    files: async opt => {
+      const ids = opt && !opt.zip ? kNameSel() : null;
+      if (ids) return [{ path: '選手ネームホルダー_' + ids.length + '名_A3_98x63mm.pdf', data: await kNamePdf(false, ids) }];
+      return [{ path: '選手ネームホルダー_A3_98x63mm.pdf', data: await kNamePdf(false) }, { path: '選手ネームホルダー_空欄_A3_98x63mm.pdf', data: await kNamePdf(true) }];
+    } },
   { key: 'timetable', en: 'TIME SCHEDULE', ja: 'タイムスケジュール（スタッフ用）', size: 'A4 横', dir: '03_タイムスケジュール', files: async () => [{ path: kFileBase() + '_タイムスケジュール.pdf', data: await kTimetablePdf() }] },
   { key: 'timetable_post', en: 'TIME SCHEDULE', ja: 'タイムスケジュール（掲示用）', size: 'A3 横', dir: '03_タイムスケジュール', files: async () => [{ path: 'タイムスケジュール_掲示用_A3.pdf', data: await kTimetablePdf(true) }] },
   { key: 'check', en: 'CHECK-IN SHEET', ja: '選手受付チェックシート', size: 'A4 縦', dir: '04_受付', files: async () => [{ path: '選手受付チェックシート.pdf', data: await kCheckPdf() }] },
@@ -972,12 +976,31 @@ async function kitZip() {
     KP.download(blob, kFileBase() + '_大会運営キット.zip', 'application/zip');
   } catch (e) { toast('作れませんでした：' + e.message, 6000); console.error(e); }
 }
+// ネームホルダー：選んだ選手だけ（飛び入りなど）。選んでいないときは全員
+function kNameSel() { const have = new Set(kPlayers().map(e => e.p.id)), a = (kitOpt.names || []).filter(id => have.has(id)); return a.length ? a : null; }
+async function kitPickNames() {
+  const list = kPlayers().map(e => e.p).sort((a, b) => b.id.localeCompare(a.id)); // 新しく追加した選手が上
+  const sel = new Set(kNameSel() || []);
+  const cls = id => kPlayers().find(e => e.p.id === id).groups.map(g => kGroup(g.group).text + ' ' + [...g.hands].join('/')).join('、');
+  const ok = await modal(close => {
+    const q = h('input', { type: 'search', placeholder: '名前・フリガナで探す', class: 'knq' });
+    const cnt = h('b', null, sel.size);
+    const rows = list.map(p => { const cb = h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: e => { e.target.checked ? sel.add(p.id) : sel.delete(p.id); cnt.textContent = sel.size; } });
+      const r = h('label', { class: 'knr' }, cb, h('span', { class: 'knn' }, p.name, h('small', null, kKana(p) || '')), h('span', { class: 'knc' }, cls(p.id))); r._k = (p.name + (kKana(p) || '') + (p.kana || '')).replace(/\s/g, ''); return r; });
+    q.addEventListener('input', () => { const v = q.value.replace(/\s/g, ''); rows.forEach(r => { r.style.display = !v || r._k.includes(v) ? '' : 'none'; }); });
+    return [h('h3', null, 'SELECT PLAYERS'), q, h('div', { class: 'knl' }, rows),
+      h('div', { class: 'row', style: 'margin-top:12px;align-items:center' }, h('button', { class: 'pri', onclick: () => close(true) }, 'OK'), h('button', { onclick: () => close(false) }, 'CANCEL'), h('span', { class: 'muted', style: 'margin-left:auto' }, cnt, ' 名'))];
+  });
+  if (!ok) return;
+  kitOpt.names = [...sel]; render(true);
+}
 function kitCard(d) {
   const on = kitSel.has(d.key);
   const ck = h('button', { class: 'kck' + (on ? ' on' : ''), 'aria-label': '選ぶ', onclick: () => { on ? kitSel.delete(d.key) : kitSel.add(d.key); render(true); } }, on ? '✓' : '');
   const th = d.key === 'json' ? h('div', { class: 'kth js' }, '{ "event": … ,', h('br'), ' "classes": [ … ] }') : h('div', { class: 'kth pv', title: 'PREVIEW', onclick: () => kitPreview(d) }, h('img', { src: 'img/kit/th_' + d.key + '.png', alt: '' }), h('span', { class: 'kpv-ic' }, 'PREVIEW'));
   const extra = [];
   if (d.pick) extra.push(h('select', { onchange: e => { kitOpt.cls = e.target.value; } }, h('option', { value: '' }, 'ALL CLASSES 全クラス'), T.classes.map(c => h('option', { value: c.id, selected: kitOpt.cls === c.id }, shTitle(c)))));
+  if (d.key === 'names') { const n = kNameSel(); extra.push(h('div', { class: 'knsel' }, h('button', { class: n ? 'on' : '', onclick: kitPickNames }, n ? n.length + '名を選択中' : 'ALL 全員'), n ? h('button', { class: 'x', 'aria-label': '全員に戻す', onclick: () => { kitOpt.names = []; render(true); } }, '×') : h('button', { onclick: kitPickNames }, 'SELECT'))); }
   if (d.orient) extra.push(h('select', { onchange: e => { kitOpt.portrait = e.target.value === 'p'; } }, h('option', { value: 'l' }, '横 LANDSCAPE'), h('option', { value: 'p', selected: kitOpt.portrait }, '縦 PORTRAIT')));
   const b = d.btns || ['PDF', 'PRINT'];
   const btn = b.map((x, i) => h('button', { class: i === 0 ? 'pri' : '', onclick: () => {
