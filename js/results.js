@@ -233,7 +233,7 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 
 // ---------- 画面 ----------
 function bar() {
-  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), T.classes.map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
+  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
   const views = [['sheets', 'トーナメント表'], ['winners', '入賞者一覧'], ['sns', 'インスタ用画像']];
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,

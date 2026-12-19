@@ -339,11 +339,13 @@ function clsLive(c) { return unitsOf(c).some(u => unitLive(c, u)); }
 function liveBadge(txt) { return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), txt || 'LIVE'); }
 // クラスの選択：システムの色に合わせた、独自のドロップダウン（どのブラウザでも同じ見た目）
 let cselOpen = false;
+// 選ぶときの並び：同じクラスの中はレフトを先に（試合はいつもレフトから）。表・番号・印刷の順は変えない
+function leftFirst(list) { const g0 = {}, lf = c => /レフト/.test((c.hand || '') + (c.title || '')) ? 0 : 1; list.forEach((c, i) => { if (!(c.group in g0)) g0[c.group] = i; }); return list.map((c, i) => [c, i]).sort((a, b) => g0[a[0].group] - g0[b[0].group] || lf(a[0]) - lf(b[0]) || a[1] - b[1]).map(x => x[0]); }
 function classSelect(onchange, withAll) {
   if (withAll) return classSelectNative(onchange, withAll);
   let cur = '';
   const groups = {};
-  T.classes.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
+  leftFirst(T.classes).forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
   const label = c => shortTitle(c) + '（' + c.N + '名）';
   const lab = h('span', { class: 'csel-lab' });
   const btn = h('button', { type: 'button', class: 'csel-btn', 'aria-haspopup': 'listbox' }, lab, h('i', { class: 'csel-ar', 'aria-hidden': 'true' }));
@@ -380,7 +382,7 @@ function classSelectNative(onchange, withAll) {
   const sel = h('select', { onchange: () => onchange(sel.value) });
   if (withAll) sel.append(h('option', { value: '' }, '全クラス'));
   const groups = {};
-  T.classes.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
+  leftFirst(T.classes).forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
   for (const g in groups) { const og = h('optgroup', { label: g }); groups[g].forEach(c => {
       const cs = classState(c);
       og.append(h('option', { value: c.id }, (cs === 'live' ? '● LIVE　' : '') + shortTitle(c) + '（' + c.N + '名）' + (cs === 'done' ? '　終了' : '') + (withAll && c.blocks ? '　A・B両方' : '')));
