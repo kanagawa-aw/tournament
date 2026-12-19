@@ -55,7 +55,9 @@ async function api(fn, body) {
   if (quick) { if (sk) SAVING.add(sk); savingShow(); if (sk) render(true); }
   const full = Object.assign({ t: TID, pass: PASS, by: me.name || '運営' }, body);
   const ub = quick ? { fn, body: full } : null; if (ub) UNSENT.add(ub); // 画面を閉じたときに送り切るため、まだ終わっていない保存を覚えておく
-  const send = () => API.post(fn, full, { quiet: quick });
+  // Googleが混み合って一時的に受け付けなかったときは、少し待って自動でもう一度送る（同じ内容で上書きされるだけなので2回届いても問題ない）
+  const busyErr = e => e && (e.name === 'SyntaxError' || e.name === 'TypeError' || /混み合っています|too many|simultaneous|invoked too many/i.test(e.message || ''));
+  const send = async () => { for (let i = 0; ; i++) { try { return await API.post(fn, full, { quiet: quick }); } catch (e) { if (i >= 3 || !busyErr(e)) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1) + Math.random() * 1000)); } } };
   const done = () => { PENDING--; if (ub) UNSENT.delete(ub); if (sk) SAVING.delete(sk); if (quick) savingShow(); };
   try {
     let j;
