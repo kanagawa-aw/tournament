@@ -138,7 +138,7 @@ function dePickBye(d, name) {
   return list.find(m => !m.slots.some(s => s[0] === 'n' && deSameTeam(s[1], name))) || list[0];
 }
 async function deAdd(d, mid, i) {
-  const others = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket && x.hand === d.hand && !deNoChange(x.id));
+  const others = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket && !deNoChange(x.id)).sort((a, b) => (a.hand !== d.hand) - (b.hand !== d.hand)); // 同じ腕のクラスを先に（反対の腕からも移せる）
   const r = await modal(close => {
     const nm = h('input', { type: 'text', placeholder: '名前', style: 'width:100%' }), kn = h('input', { type: 'text', placeholder: 'よみがな（カタカナ）', style: 'width:100%;margin-top:6px' }),
       tm = h('input', { type: 'text', placeholder: 'チーム（なければ空）', style: 'width:100%;margin-top:6px' });
@@ -171,10 +171,13 @@ async function deAdd(d, mid, i) {
 }
 async function deMove(d, mid, i) {
   const name = deMatch(d, mid).slots[i][1];
-  const targets = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket && x.hand === d.hand); // 同じ腕（レフト→レフト、ライト→ライト）のクラスだけ
-  const r = await modal(close => [h('h3', { class: 'en-h' }, 'MOVE CLASS'), h('div', { class: 'muted' }, name + ' を移すクラス'),
-    h('div', { class: 'list' }, targets.map(x => { const n = deOpenByes(x).length; return h('button', { disabled: !n, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, n ? '空き' + n : '空きなし')); })),
-    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CANCEL'))]);
+  // 移し先：同じ腕のクラスを先に、反対の腕のクラスはその下（申し込みの左右間違いにも対応）
+  const all = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket), same = all.filter(x => x.hand === d.hand), opp = all.filter(x => x.hand !== d.hand);
+  const btn = x => { const n = deOpenByes(x).length; return h('button', { disabled: !n, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close0(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, n ? '空き' + n : '空きなし')); };
+  let close0 = null;
+  const r = await modal(close => { close0 = close; return [h('h3', { class: 'en-h' }, 'MOVE CLASS'), h('div', { class: 'muted' }, name + ' を移すクラス'),
+    h('div', { class: 'list' }, same.map(btn), opp.length ? h('div', { class: 'muted', style: 'margin:12px 0 2px' }, (d.hand === 'ライト' ? 'レフト' : 'ライト') + 'ハンドのクラス') : null, opp.map(btn)),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close(null) }, 'CANCEL'))]; });
   if (!r) return;
   const t = deDiv(r);
   if ((t.bracket.names || []).includes(name)) return toast(name + ' は ' + deTitle(t) + ' にもう入っています', 4000);
