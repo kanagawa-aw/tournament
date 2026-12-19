@@ -270,16 +270,23 @@ function pickBye(divId, team) {
   const holderTeam = m => { const n = m.slots.find(x => x[0] === 'n'); return n ? tm((c.team && c.team[n[1]]) || (SETUP.players.find(pl => pl.name === n[1]) || {}).team) : ''; };
   return (list.find(m => !tm(team) || !sameTeam(holderTeam(m), team)) || list[0]).id;
 }
+// 確定済みのクラスへの追加は、DRAW の EDIT と同じ形にする：組み合わせの BYE 枠に入れて UPDATE（START後は入れない・CHANGED/REPRINT/記録/色分け）
+function drawFree(divId) { const d = SETUP.divisions.find(x => x.id === divId); return d && d.bracket && typeof deOpenByes === 'function' && !deNoAdd(divId) ? deOpenByes(d).length : 0; }
 async function placeWalkins(items) {
-  const done = [];
-  for (const it of items) {
-    const c = T.byId[it.divId], id = pickBye(it.divId, it.team);
-    if (!c) continue;
-    if (!id) { toast(shortTitle(c) + '：空いている枠がないため、' + it.name + ' を入れられませんでした', 7000); continue; }
-    try { await api('walkin', { c: it.divId, id, name: it.name, msg: shortTitle(c) + ' ' + id + '：' + it.name + ' を追加' }); done.push(shortTitle(c) + ' ' + id); }
-    catch (e) { toast('トーナメントに入れられませんでした：' + e.message, 6000); }
-  }
-  if (done.length) toast('トーナメントに追加しました：' + done.join('、'), 6000);
+  if (typeof deStart !== 'function') return;
+  DE = null; deSwap = null; deStart(); const skip = [];
+  items.forEach(it => {
+    const d = deDiv(it.divId); if (!d || !d.bracket || (d.bracket.names || []).includes(it.name)) return;
+    const list = deNoAdd(d.id) ? [] : deOpenByes(d); if (!list.length) { skip.push(deTitle(d)); return; }
+    const holder = m => (m.slots.find(x => x[0] === 'n') || [])[1];
+    const m = list.find(x => !teamList(it.team).length || !sameTeam(deTeams(holder(x)).join('・'), it.team)) || list[0]; // 同じチームの選手とは1回戦で当てない
+    const i = m.slots.findIndex(x => x[0] === 'b'), q = DE.ed.players.find(x => x.name === it.name);
+    if (q && q.kana) { d.bracket.kana = d.bracket.kana || {}; d.bracket.kana[it.name] = q.kana; }
+    deSet(d, m.id, i, ['n', it.name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + it.name + ' を追加（' + deMid(m.id) + '）');
+  });
+  if (skip.length) toast('空いている枠がない（または試合が始まっている）ため入れられなかったクラス：' + skip.join('、'), 8000);
+  if (DE.ops.length) await deUpdate();
+  if (DE) { DE = null; deSwap = null; render(true); } // UPDATE しなかったときは、選手の登録だけ残る
 }
 async function removeWalkins(items) {
   for (const it of items) { const c = T.byId[it.divId]; await run(api('walkin', { c: it.divId, id: it.id, name: '', msg: shortTitle(c) + ' ' + it.id + '：' + it.name + ' を取り消し' })); }
@@ -293,7 +300,7 @@ function addEntry(ed, q, group, hand, pend) {
     if (!d || d.entrants.includes(q.id)) return;
     if (!d.fixed) { d.entrants.push(q.id); d.bracket = null; return; }
     // 確定済み：空き枠があれば、あとから追加
-    if (pend && openByes(d.id).length > pend.filter(x => x.divId === d.id).length) { d.entrants.push(q.id); pend.push({ divId: d.id, name: q.name, team: q.team }); }
+    if (pend && drawFree(d.id) > pend.filter(x => x.divId === d.id).length) pend.push({ divId: d.id, name: q.name, team: q.team });
     else if (pend) pend.full.push(d.title);
   });
 }
@@ -328,9 +335,9 @@ async function editPlayer(p) {
     const tm = h('input', { type: 'text', value: p.team === '無所属' ? '' : p.team, placeholder: '所属チーム（複数は「・」で区切る。なければ空欄）', style: 'width:100%' });
     const cats = catsOf();
     const boxes = [];
-    const rows = cats.map(c => h('div', { class: 'row' }, h('span', { style: 'min-width:150px' }, c.group), HANDS.map(hd => { const d = divs.find(x => x.group === c.group && x.hand === hd); if (!d) return null; const has = cur.has(d.id), free = d.fixed && !has ? openByes(d.id).length : 0;
+    const rows = cats.map(c => h('div', { class: 'row' }, h('span', { style: 'min-width:150px' }, c.group), HANDS.map(hd => { const d = divs.find(x => x.group === c.group && x.hand === hd); if (!d) return null; const has = cur.has(d.id), free = d.fixed && !has ? drawFree(d.id) : 0;
       const dis = d.fixed && (has ? (!wk(d) || wkPlayed(d)) : free === 0);
-      const note = !d.fixed ? '' : has ? (wk(d) ? '（追加・' + wk(d) + '）' : '（確定）') : (free ? '（確定・空き' + free + '）' : '（確定・空きなし）');
+      const note = !d.fixed ? '' : has ? (wk(d) ? '（追加・' + wk(d) + '）' : '（確定）') : (free ? '（確定・空き' + free + '）' : typeof deNoAdd === 'function' && deNoAdd(d.id) ? '（開始済み）' : '（確定・空きなし）');
       const cb = h('input', { type: 'checkbox', checked: has, disabled: dis, 'data-id': d.id }); boxes.push(cb); return h('label', { class: 'ck' }, cb, hd + note); })));
     return [h('h3', null, isNew ? '選手を追加' : '選手を編集'), h('div', { class: 'muted' }, '氏名'), nm, inUse.length ? h('div', { class: 'muted' }, '確定済みのクラスに出ているため、氏名は変えられません。') : null,
       h('div', { class: 'muted' }, 'フリガナ'), kn, h('div', { class: 'muted' }, '生年月日（管理者だけが見られます）'), bd, h('div', { class: 'muted' }, '所属チーム（同じチームは1回戦で当てません）'), tm,
@@ -361,7 +368,6 @@ async function editPlayer(p) {
     if (pv) pv.players[q.id] = Object.assign(pv.players[q.id] || {}, { birth: res.birth });
     ed.divisions.forEach(d => {
       if (d.fixed) {
-        if (addFixed.some(x => x.id === d.id) && !d.entrants.includes(q.id)) d.entrants.push(q.id);
         if (remFixed.some(x => x.id === d.id)) d.entrants = d.entrants.filter(x => x !== q.id);
         return;
       }
