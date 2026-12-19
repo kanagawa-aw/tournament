@@ -600,3 +600,7 @@ header.top .tag.rt-login{color:#d8d8d8}
 .vo.vt.on .vh .ej .en,.vo.vt.on .vh::before{color:#4a9eff}
 @media (max-width:600px){.vis{grid-template-columns:1fr}.vis.two{grid-template-columns:1fr 1fr}.vo.vt{margin:10px 0 0}}
 .chip.test{border:1px dashed #4a9eff;color:#8cc3ff;background:transparent;letter-spacing:.1em}
+/* クラスの状態：決勝待ち（FINAL）・AB決待ち（PLAYOFF）、LIVEの段階（· FINAL など） */
+.badge.nextu{border-color:var(--gold);white-space:nowrap}
+.live .lsub{font-size:.8em;margin-left:2px;letter-spacing:.1em}
+.csel-done{white-space:nowrap}

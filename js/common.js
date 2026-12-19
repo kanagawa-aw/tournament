@@ -303,7 +303,25 @@ function tableCard(it) {
 function classState(c) {
   if (!RS[c.id]) return '';
   if (placings(c).first) return 'done';
-  return clsLive(c) ? 'live' : ''; // 本戦・敗者復活が終わったら、次（AB決・決勝）のSTARTまでLIVEを消す
+  if (clsLive(c)) return 'live';
+  return clsNext(c); // 予選（本戦・敗者復活）が終わって、次（AB決・決勝）のSTART待ち：'nextM'／'nextF'
+}
+// 予選などが全部終わり、次の単位（AB決 M／決勝 F）がまだ始まっていないとき、その単位を返す
+function clsNext(c) {
+  if (!clsStarted(c)) return '';
+  const us = unitsOf(c), R = RS[c.id] || {}, k = us.findIndex(u => !unitStarted(c, u));
+  if (k < 1 || !['M', 'F'].includes(us[k])) return '';
+  const left = us.slice(0, k).some(u => unitLane(c, u).some(id => R[id] && ['ready', 'wait'].includes(R[id].status)));
+  return left ? '' : 'next' + us[k];
+}
+// いま競技中の段階（表示用）：AB決なら PLAYOFF、決勝なら FINAL、予選中は空
+function liveSub(c) { return unitLive(c, 'F') ? 'FINAL' : unitLive(c, 'M') ? 'PLAYOFF' : ''; }
+// クラスの状態の札（LIVE・決勝待ち・終了）。開始前は空（selected=true の時だけ STANDBY）
+function stateBadge(c, cs, selected) {
+  if (cs === 'live') { const sb = liveSub(c); return h('span', { class: 'live' }, h('i', { 'aria-hidden': 'true' }), 'LIVE', sb ? h('span', { class: 'lsub' }, '· ' + sb) : null); }
+  if (cs === 'nextF' || cs === 'nextM') return h('span', { class: 'badge en nextu' }, cs === 'nextF' ? 'FINAL' : 'PLAYOFF');
+  if (cs === 'done') return h('span', { class: selected ? 'badge en' : 'csel-done en' }, 'FINISHED');
+  return selected ? h('span', { class: 'badge en' }, 'STANDBY') : null;
 }
 // クラスの試合が始まっているか（結果が1つでもある／進行スタッフが「開始」を押した）
 // 進行の単位（それぞれの担当者が「開始」を押して始める）
@@ -353,7 +371,7 @@ function classSelect(onchange, withAll) {
   const el = h('div', { class: 'csel' }, btn, pop);
   const paint = () => {
     const c = T.byId[cur]; const cs = c ? classState(c) : '';
-    lab.replaceChildren(...(c ? [cs === 'live' ? liveBadge() : null, h('span', { class: 'csel-t' }, label(c)), typeof chgDiv === 'function' && chgDiv(c.id) ? h('span', { class: 'badge chg' }, 'CHANGED') : null, cs === 'done' ? h('span', { class: 'badge en' }, 'FINISHED') : cs === 'live' ? null : h('span', { class: 'badge en' }, 'STANDBY')].filter(Boolean) : [ej('SELECT CLASS', 'クラスを選ぶ')]));
+    lab.replaceChildren(...(c ? [cs === 'live' ? stateBadge(c, cs, true) : null, h('span', { class: 'csel-t' }, label(c)), typeof chgDiv === 'function' && chgDiv(c.id) ? h('span', { class: 'badge chg' }, 'CHANGED') : null, cs === 'live' ? null : stateBadge(c, cs, true)].filter(Boolean) : [ej('SELECT CLASS', 'クラスを選ぶ')]));
     pop.querySelectorAll('.csel-o').forEach(o => o.classList.toggle('cur', o.dataset.v === cur));
   };
   const close = () => { pop.hidden = true; el.classList.remove('open'); cselOpen = false; document.removeEventListener('click', outside, true); };
@@ -365,7 +383,7 @@ function classSelect(onchange, withAll) {
       pop.append(h('div', { class: 'csel-o', role: 'option', 'data-v': c.id, onclick: () => { close(); if (cur !== c.id) { cur = c.id; paint(); onchange(c.id); } } },
         h('span', { class: 'csel-ck' }, '✓'), h('span', { class: 'csel-t' }, (c.hand || '').replace('ハンド', '') ? c.hand + '（' + c.N + '名）' : label(c)),
         typeof chgDiv === 'function' && chgDiv(c.id) ? h('span', { class: 'badge chg' }, 'CHANGED') : null, // 運営・スタッフ画面だけ
-        cs === 'live' ? liveBadge() : cs === 'done' ? h('span', { class: 'csel-done en' }, 'FINISHED') : null));
+        stateBadge(c, cs, false)));
     });
   }
   btn.addEventListener('click', () => {
@@ -385,7 +403,7 @@ function classSelectNative(onchange, withAll) {
   leftFirst(T.classes).forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
   for (const g in groups) { const og = h('optgroup', { label: g }); groups[g].forEach(c => {
       const cs = classState(c);
-      og.append(h('option', { value: c.id }, (cs === 'live' ? '● LIVE　' : '') + shortTitle(c) + '（' + c.N + '名）' + (cs === 'done' ? '　終了' : '') + (withAll && c.blocks ? '　A・B両方' : '')));
+      og.append(h('option', { value: c.id }, (cs === 'live' ? '● LIVE' + (liveSub(c) ? ' · ' + liveSub(c) : '') + '　' : '') + shortTitle(c) + '（' + c.N + '名）' + (cs === 'done' ? '　終了' : cs === 'nextF' ? '　FINAL' : cs === 'nextM' ? '　PLAYOFF' : '') + (withAll && c.blocks ? '　A・B両方' : '')));
       if (withAll && c.blocks) c.blocks.forEach((b, i) => og.append(h('option', { value: c.id + '|' + 'AB'[i] + '-' }, shortTitle(c) + '　' + b.name + '（M1〜M3を含む）')));
     }); sel.append(og); }
   return sel;
