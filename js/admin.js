@@ -2,6 +2,12 @@
 // スタッフ用（staff.html）：結果入力だけ
 const STAFF = !!window.STAFF_ONLY;
 function isAdm() { return ROLE === 'admin' && !STAFF; }
+// 左上の札（ADMIN=白／STAFF=青）と上端の線。管理画面にスタッフのパスワードで入ったときは STAFF にする
+function roleMark(r) {
+  const t = document.querySelector('header.top .tag'); if (!t) return;
+  t.textContent = r === 'admin' ? 'ADMIN' : 'STAFF'; t.className = 'tag rt-' + r;
+  document.body.classList.remove('role-admin', 'role-staff'); document.body.classList.add('role-' + r);
+}
 // ===== 運営・管理画面 =====
 let me = Object.assign({ n: 1 }, JSON.parse(lsGet('adminMe', '{}') || '{}'), { name: '' }); // 名前の入力はなし（記録は「運営」「管理」）
 let PASS = lsGet('pass', ''), ROLE = null;
@@ -302,8 +308,8 @@ function render(force) {
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'PREPARE　準備'), h('div', { class: 'gb' }, ADMIN_TABS.map((t, i) => tb(t, i + 1)))), h('div', { class: 'sep' }),
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))))
     : h('div', { class: 'tabs grouped one' }, back, h('div', { class: 'sep' }), h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, tabs.map(t => tb(t, 0)))));
-  renderKeep(root, () => [h('div', { class: 'row' }, h('span', { class: 'badge' }, (STAFF ? '進行スタッフ' : isAdm() ? '管理' : '運営'))),
-    bar, fns[tab]()]);
+  roleMark(isAdm() ? 'admin' : 'staff');
+  renderKeep(root, () => [bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
 function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
