@@ -285,8 +285,10 @@ async function placeWalkins(items) {
     deSet(d, m.id, i, ['n', it.name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + it.name + ' を追加（' + deMid(m.id) + '）');
   });
   if (skip.length) toast('空いている枠がない（または試合が始まっている）ため入れられなかったクラス：' + skip.join('、'), 8000);
-  if (DE.ops.length) await deUpdate();
-  if (DE) { DE = null; deSwap = null; render(true); } // UPDATE しなかったときは、選手の登録だけ残る
+  let done = false;
+  if (DE.ops.length) { await deUpdate(); done = !DE; }
+  if (DE) { DE = null; deSwap = null; render(true); }
+  return done; // UPDATE したか
 }
 async function removeWalkins(items) {
   for (const it of items) { const c = T.byId[it.divId]; await run(api('walkin', { c: it.divId, id: it.id, name: '', msg: shortTitle(c) + ' ' + it.id + '：' + it.name + ' を取り消し' })); }
@@ -379,7 +381,10 @@ async function editPlayer(p) {
   }, (isNew ? '選手を追加：' : '選手を編集：') + res.name);
   if (!ok) return;
   if (remFixed.length) await removeWalkins(remFixed.map(d => ({ divId: d.id, id: wk(d), name: p.name })));
-  if (addFixed.length) await placeWalkins(addFixed.map(d => ({ divId: d.id, name: nameNow, team: res.team })));
+  if (addFixed.length && !await placeWalkins(addFixed.map(d => ({ divId: d.id, name: nameNow, team: res.team }))) && isNew && res.divs.every(id => addFixed.some(d => d.id === id))) {
+    // 新しく登録した選手を、確定済みのクラスに入れなかった（UPDATE を CANCEL など）ときは、登録も取り消して何も残さない
+    await saveSetup((ed, pv) => { const q = ed.players.find(x => x.name === nameNow && !ed.divisions.some(d => d.entrants.includes(x.id))); if (!q) return; ed.players = ed.players.filter(x => x !== q); if (pv) delete pv.players[q.id]; }, '選手の追加を取り消し：' + nameNow);
+  }
 }
 // ---------- ファイルの読み込み ----------
 function normHand(v) {
