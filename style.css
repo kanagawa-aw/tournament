@@ -592,3 +592,4 @@ header.top .tag.rt-staff{background:#4a9eff;color:#fff}
 body.role-admin header.top{border-top:4px solid #fff;background:radial-gradient(120% 120% at 90% 0%,#3a3d44 0%,#1b1d21 62%)}
 body.role-staff header.top{border-top:4px solid #4a9eff;background:radial-gradient(120% 120% at 90% 0%,#1f3550 0%,#1b1d21 62%);border-bottom-color:#2a4466}
 header.top .tag.rt-login{color:#d8d8d8}
+.vis{grid-template-columns:repeat(4,1fr)}@media (max-width:600px){.vis{grid-template-columns:1fr}}.vis.two{grid-template-columns:repeat(2,1fr)}

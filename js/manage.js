@@ -678,19 +678,20 @@ async function pickSwap(d, m) {
 
 // ---------- タブ：公開（観客にどこまで見せるか・URL） ----------
 let pubIdx = null;
-function pubLevel() { const hid = pubIdx && pubIdx.hidden; return hid ? 'hidden' : SETUP.meta.published ? 'live' : 'listed'; }
+function pubLevel() { const hid = pubIdx && pubIdx.hidden; return hid ? (SETUP.meta.test ? 'test' : 'hidden') : SETUP.meta.published ? 'live' : 'listed'; }
 function tabPublish() {
   if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
   const lv = pubIdx ? pubLevel() : null;
   const base = siteBase();
-  const urls = [['一般ユーザー用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/'], ['会場モニター画面', base + 'display.html?t=' + TID]];
+  const urls = [['一般ユーザー用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/' + (lv === 'test' ? '?t=' + TID : '')], ['会場モニター画面', base + 'display.html?t=' + TID]];
   const eon = !!SETUP.meta.entryOpen;
   const eopt = (v, en, ja) => h('div', { class: 'vo' + (eon === v ? ' on' : ''), onclick: () => eon !== v && setEntry(v) }, h('div', { class: 'vh' }, ej(en, ja)));
   const opt = (k, en, ja, prev) => h('div', { class: 'vo' + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
   return [
-    secH('VISIBILITY', '一般ユーザーにどこまで見せるか選ぶ'),
+    secH('VISIBILITY', '一般ユーザー・スタッフにどこまで見せるか選ぶ'),
     h('div', { class: 'vis' },
       opt('hidden', 'HIDDEN', '大会一覧に出さない', h('div', { class: 'ghost' }, '表示なし')),
+      opt('test', 'TEST', 'スタッフだけ入れる（テスト用）', h('div', { class: 'ghost' }, '表示なし')),
       opt('listed', 'LISTED', '大会名だけ一覧に出す', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, 'トーナメント表は見られない')]),
       opt('live', 'LIVE', 'トーナメント表と結果も見られる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))])),
     secH('ENTRY FORM', '選手の申し込みフォーム'),
@@ -711,11 +712,11 @@ async function setEntry(v) {
   await saveSetup(ed => { ed.meta.entryOpen = v; }, v ? '申し込みの受付を開始' : '申し込みの受付を停止');
 }
 async function setLevel(k) {
-  const nm = { hidden: 'HIDDEN（大会一覧に出さない）', listed: 'LISTED（大会名だけ一覧に出す）', live: 'LIVE（トーナメント表と結果も見られる）' }[k];
+  const nm = { hidden: 'HIDDEN（大会一覧に出さない）', test: 'TEST（スタッフだけ入れる）', listed: 'LISTED（大会名だけ一覧に出す）', live: 'LIVE（トーナメント表と結果も見られる）' }[k];
   if (!await askOk('公開範囲を変更', h('p', null, nm + ' にします。'), 'OK')) return;
-  const hid = k === 'hidden', pub = k === 'live';
+  const hid = k === 'hidden' || k === 'test', pub = k === 'live', tst = k === 'test';
   if (!!pubIdx.hidden !== hid) { const r = await run(API.post('updateIndex', { t: TID, pass: PASS, hidden: hid })); if (!r) return; pubIdx.hidden = hid; }
-  if (!!SETUP.meta.published !== pub) { if (!await saveSetup(ed => { ed.meta.published = pub; }, pub ? 'トーナメントを公開' : 'トーナメントを非公開に')) return; }
+  if (!!SETUP.meta.published !== pub || !!SETUP.meta.test !== tst) { if (!await saveSetup(ed => { ed.meta.published = pub; ed.meta.test = tst; }, pub ? 'トーナメントを公開' : tst ? 'テスト用（スタッフだけ）に変更' : 'トーナメントを非公開に')) return; }
   toast('変更しました'); render(true);
 }
 function copyText(u) {

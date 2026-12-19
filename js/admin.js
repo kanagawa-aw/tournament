@@ -286,12 +286,16 @@ function stepDone(k) {
   return false;
 }
 // タブ：英語を大きく、下に小さく日本語
+// スタッフは一般ユーザーと同じ公開設定に従う：LIVE の大会だけ開ける（HIDDEN は一覧に出ない、LISTED は COMING SOON）。TEST は一般ユーザーに出さず、スタッフだけ入れる
+let STAFF_HIDDEN = false;
+function staffOpen() { const m = SETUP && SETUP.meta || {}; return !!m.test || (!!m.published && !STAFF_HIDDEN); } // TEST はスタッフ用URL（login/?t=）から入れる
 const tabLab = (en, ja) => [h('span', { class: 'en' }, en), h('small', null, ja)];
 function render(force) {
   const root = $('#root');
   if (!ROLE) { root.replaceChildren(viewLogin()); return; }
   if (!TID) return;
   if (!T || !S) { root.replaceChildren(h('div', { class: 'muted' }, '読み込み中…')); return; }
+  if (!isAdm() && !staffOpen()) { roleMark('staff'); root.replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧'))), h('div', { class: 'box muted' }, ej('COMING SOON', 'トーナメント公開前'))); return; }
   if (viewScroll) restoreScroll(); else saveView();
   const ae = document.activeElement;
   if (!force && ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT') && root.contains(ae)) return;
@@ -352,7 +356,7 @@ function homeView() { viewSaved = null;
         run(API.post('purge', { t: x.id, pass: PASS }), '完全に削除しました').then(r => { if (r) homeView(); }); } });
   } else {
     root.replaceChildren(listBox, logoutRow);
-    tournamentChooser(listBox, () => { resetView(); start(); }, '', { openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
+    tournamentChooser(listBox, () => { resetView(); start(); }, '', { public: true, openLabel: STAFF ? ['ENTER RESULTS', ''] : '運営画面を開く' });
   }
 }
 // バックアップ：大会のデータを1つのファイルにして端末に保存する
@@ -401,6 +405,7 @@ async function start() {
   try { if (cs) { buildT(cs); loadSetup().then(() => { if (S) { recompute(); render(true); } }).catch(() => { }); } else await withBusy(loadSetup); }
   catch (e) { root.replaceChildren(h('div', { class: 'box err' }, '大会を開けませんでした：' + e.message), h('button', { onclick: goHome }, '大会の一覧へ')); return; }
   $('#ev').textContent = evTitle();
+  if (!isAdm()) { STAFF_HIDDEN = false; fetchTours('').then(l => { const x = l.find(y => y.id === TID); STAFF_HIDDEN = !x || !!x.hidden || !!x.deleted; if (STAFF_HIDDEN) render(true); }).catch(() => { }); }
   if (isAdm() && !T.classes.length && tab === 'input' && !viewScroll) tab = SETUP.players.length ? 'brackets' : 'setup';
   S = null; render(true);
   if (isAdm() && typeof deAutoTeams === 'function') deAutoTeams();
