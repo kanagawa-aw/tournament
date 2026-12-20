@@ -150,47 +150,55 @@ function offDate(d) {
   return `${+m[1]}年${+m[2]}月${+m[3]}日（${w}）`;
 }
 function offData() {
-  const ttl = (document.querySelector('.offi h1') || {}).textContent;
-  const sub = (document.querySelector('.offi .sub') || {}).textContent;
+  const ttl = ((document.querySelector('.offi h1') || {}).textContent || '').trim();
+  const sub = ((document.querySelector('.offi .sub') || {}).textContent || '').trim();
   const secs = [['レフトハンド', /レフト/], ['ライトハンド', /ライト/]].map(([hd, re]) => ({ hand: hd, rows: T.classes.filter(c => re.test(c.hand || c.title)).map(c => { const p = placings(c); return [offCls(c), offName(p.first), offName(p.second), offName(p.third)]; }) })).filter(s => s.rows.length);
   return {
-    title: ttl || (T.event.name || '') + '　成績表',
+    title: ttl || (T.event.name || ''),
     sub: sub || [offDate(T.event.date), T.event.venue ? '会場：' + T.event.venue : ''].filter(Boolean).join('　'),
     secs,
   };
 }
+// タイトルの長さ（全角=1、半角=0.6）→ 1行に収まる文字の大きさを決める
+const offLen = t => [...String(t || '')].reduce((a, c) => a + (c.charCodeAt(0) < 0x2000 ? 0.6 : 1), 0);
+// レフトハンド・ライトハンドを1ページずつ（どちらのページにもタイトル・日付）
 function officialView() {
-  const d = offData(), n = d.secs.reduce((a, s) => a + s.rows.length + 2, 0);
-  const rh = Math.min(13, Math.max(7, 250 / Math.max(1, n))).toFixed(1); // 1枚に収まる行の高さ（mm）
-  return h('div', { class: 'offi', style: '--rh:' + rh + 'mm' },
-    h('h1', { contenteditable: 'true', spellcheck: 'false' }, d.title),
-    h('div', { class: 'sub', contenteditable: 'true', spellcheck: 'false' }, d.sub),
+  const d = offData(), n = Math.max(1, ...d.secs.map(s => s.rows.length + 2));
+  const rh = Math.min(19, Math.max(8, 222 / n)).toFixed(1); // 1ページの行の高さ（mm）
+  const sync = (cls, e) => { const v = e.target.textContent; document.querySelectorAll('.offi ' + cls).forEach(x => { if (x !== e.target) x.textContent = v; }); if (cls === 'h1') document.querySelectorAll('.offi .opage').forEach(x => x.style.setProperty('--tl', Math.max(1, offLen(v)).toFixed(1))); };
+  return h('div', { class: 'offi' }, d.secs.map(s => h('div', { class: 'opage', style: `--rh:${rh}mm;--tl:${Math.max(1, offLen(d.title)).toFixed(1)}` },
+    h('h1', { contenteditable: 'true', spellcheck: 'false', oninput: e => sync('h1', e) }, d.title),
+    h('div', { class: 'tt2' }, '成績表'),
+    h('div', { class: 'sub', contenteditable: 'true', spellcheck: 'false', oninput: e => sync('.sub', e) }, d.sub),
     h('table', null, h('colgroup', null, h('col', { style: 'width:23%' }), h('col'), h('col'), h('col')),
-      d.secs.map(s => h('tbody', null,
+      h('tbody', null,
         h('tr', { class: 'hd' }, h('th', { colspan: 4 }, s.hand)),
         h('tr', { class: 'ch' }, h('th', null, 'クラス'), h('th', null, '優　勝'), h('th', null, '準 優 勝'), h('th', null, '3　位')),
-        s.rows.map(r => h('tr', null, r.map((v, i) => i ? h('td', { class: 'nm' }, v) : h('td', { class: 'cl' }, ...v.split('　').map((t, k) => h('span', null, (k ? '　' : '') + t))))))))));
+        s.rows.map(r => h('tr', null, r.map((v, i) => h('td', { class: i ? 'nm' : 'cl', style: '--nl:' + Math.max(1, offLen(v)).toFixed(1) }, v)))))))));
 }
-// Excel（.xlsx）：紙と同じ形（A4縦・1ページに収める）
+// Excel（.xlsx）：紙と同じ形（A4縦、レフト・ライトで1ページずつ）
 function officialXlsx() {
   const d = offData(), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const L = 'ABCD', rows = [], merges = [];
   let r = 0;
   const row = (cells, ht) => { r++; rows.push(`<row r="${r}" ht="${ht}" customHeight="1">` + cells.map((c, i) => c ? `<c r="${L[i]}${r}" t="inlineStr" s="${c[1]}"><is><t>${esc(c[0])}</t></is></c>` : `<c r="${L[i]}${r}" s="${i === 0 ? 0 : 0}"/>`).join('') + '</row>'); return r; };
-  merges.push(`A${row([[d.title, 1], ['', 1], ['', 1], ['', 1]], 34)}:D${r}`);
-  merges.push(`A${row([[d.sub, 2], ['', 2], ['', 2], ['', 2]], 22)}:D${r}`);
-  d.secs.forEach(s => {
+  const breaks = [];
+  d.secs.forEach((s, si) => {
+    if (si) breaks.push(r);
+    merges.push(`A${row([[d.title, 1], ['', 1], ['', 1], ['', 1]], 36)}:D${r}`);
+    merges.push(`A${row([['成績表', 1], ['', 1], ['', 1], ['', 1]], 36)}:D${r}`);
+    merges.push(`A${row([[d.sub, 2], ['', 2], ['', 2], ['', 2]], 24)}:D${r}`);
     merges.push(`A${row([[s.hand, 3], ['', 3], ['', 3], ['', 3]], 24)}:D${r}`);
     row([['クラス', 3], ['優　勝', 3], ['準 優 勝', 3], ['3　位', 3]], 26);
-    s.rows.forEach(x => row(x.map(v => [v, 4]), 34));
+    s.rows.forEach(x => row(x.map(v => [v, 4]), 52));
   });
   const bd = '<left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/>';
   const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="4"><font><sz val="11"/><name val="Yu Gothic"/></font><font><b/><u/><sz val="18"/><name val="Yu Gothic"/></font><font><sz val="11"/><name val="Yu Gothic"/></font><font><sz val="13"/><name val="Yu Gothic"/></font></fonts>' +
+    '<fonts count="4"><font><sz val="11"/><name val="Yu Gothic"/></font><font><b/><u/><sz val="' + Math.min(18, Math.floor(520 / Math.max(1, offLen(d.title)))) + '"/><name val="Yu Gothic"/></font><font><sz val="11"/><name val="Yu Gothic"/></font><font><sz val="13"/><name val="Yu Gothic"/></font></fonts>' +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${bd}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>` +
     '<cellXfs count="5"><xf/>' +
-    '<xf fontId="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf fontId="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" shrinkToFit="1"/></xf>' +
     '<xf fontId="2" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
     '<xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" shrinkToFit="1"/></xf>' +
@@ -198,7 +206,7 @@ function officialXlsx() {
   const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>' +
     '<cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="4" width="22" customWidth="1"/></cols><sheetData>' + rows.join('') + '</sheetData>' +
     `<mergeCells count="${merges.length}">` + merges.map(m => `<mergeCell ref="${m}"/>`).join('') + '</mergeCells>' +
-    '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>';
+    '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>' + (breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">` + breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('') + '</rowBreaks>' : '') + '</worksheet>';
   const files = [
     { path: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
     { path: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
