@@ -135,6 +135,81 @@ function winnersView() {
 }
 let teamMap = {};
 
+// ---------- 成績表（本部提出用、A4縦：レフトハンド／ライトハンドに分けて 優勝・準優勝・3位） ----------
+// クラス名は「NOVICE　70kg以下級」→「NOVICE　−70kg級」、体重なしは「無差別級」を付ける
+function offCls(c) {
+  const g = String(c.group || shortTitle(c)).replace(/[（(].*$/, '').replace(/\s*(ライト|レフト)(ハンド)?\s*$/, '').replace(/[\s　]+/g, '　').trim();
+  const m = g.match(/^(.*?)　?(\d+)\s*kg\s*(以下|未満|超|以上)級?$/i);
+  if (m) return m[1] + '　' + (/以下|未満/.test(m[3]) ? '−' : '＋') + m[2] + 'kg級';
+  return /級$/.test(g) ? g : g + '　無差別級';
+}
+const offName = n => n ? (typeof kNameSp === 'function' ? kNameSp(n) : n).replace(/ /g, '　') : '';
+function offDate(d) {
+  const m = String(d || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); if (!m) return String(d || '');
+  const w = '日月火水木金土'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
+  return `${+m[1]}年${+m[2]}月${+m[3]}日（${w}）`;
+}
+function offData() {
+  const ttl = (document.querySelector('.offi h1') || {}).textContent;
+  const sub = (document.querySelector('.offi .sub') || {}).textContent;
+  const secs = [['レフトハンド', /レフト/], ['ライトハンド', /ライト/]].map(([hd, re]) => ({ hand: hd, rows: T.classes.filter(c => re.test(c.hand || c.title)).map(c => { const p = placings(c); return [offCls(c), offName(p.first), offName(p.second), offName(p.third)]; }) })).filter(s => s.rows.length);
+  return {
+    title: ttl || (T.event.name || '') + '　成績表',
+    sub: sub || [offDate(T.event.date), T.event.venue ? '会場：' + T.event.venue : ''].filter(Boolean).join('　'),
+    secs,
+  };
+}
+function officialView() {
+  const d = offData(), n = d.secs.reduce((a, s) => a + s.rows.length + 2, 0);
+  const rh = Math.min(13, Math.max(7, 250 / Math.max(1, n))).toFixed(1); // 1枚に収まる行の高さ（mm）
+  return h('div', { class: 'offi', style: '--rh:' + rh + 'mm' },
+    h('h1', { contenteditable: 'true', spellcheck: 'false' }, d.title),
+    h('div', { class: 'sub', contenteditable: 'true', spellcheck: 'false' }, d.sub),
+    h('table', null, h('colgroup', null, h('col', { style: 'width:23%' }), h('col'), h('col'), h('col')),
+      d.secs.map(s => h('tbody', null,
+        h('tr', { class: 'hd' }, h('th', { colspan: 4 }, s.hand)),
+        h('tr', { class: 'ch' }, h('th', null, 'クラス'), h('th', null, '優　勝'), h('th', null, '準 優 勝'), h('th', null, '3　位')),
+        s.rows.map(r => h('tr', null, r.map((v, i) => i ? h('td', { class: 'nm' }, v) : h('td', { class: 'cl' }, ...v.split('　').map((t, k) => h('span', null, (k ? '　' : '') + t))))))))));
+}
+// Excel（.xlsx）：紙と同じ形（A4縦・1ページに収める）
+function officialXlsx() {
+  const d = offData(), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = 'ABCD', rows = [], merges = [];
+  let r = 0;
+  const row = (cells, ht) => { r++; rows.push(`<row r="${r}" ht="${ht}" customHeight="1">` + cells.map((c, i) => c ? `<c r="${L[i]}${r}" t="inlineStr" s="${c[1]}"><is><t>${esc(c[0])}</t></is></c>` : `<c r="${L[i]}${r}" s="${i === 0 ? 0 : 0}"/>`).join('') + '</row>'); return r; };
+  merges.push(`A${row([[d.title, 1], ['', 1], ['', 1], ['', 1]], 34)}:D${r}`);
+  merges.push(`A${row([[d.sub, 2], ['', 2], ['', 2], ['', 2]], 22)}:D${r}`);
+  d.secs.forEach(s => {
+    merges.push(`A${row([[s.hand, 3], ['', 3], ['', 3], ['', 3]], 24)}:D${r}`);
+    row([['クラス', 3], ['優　勝', 3], ['準 優 勝', 3], ['3　位', 3]], 26);
+    s.rows.forEach(x => row(x.map(v => [v, 4]), 34));
+  });
+  const bd = '<left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="4"><font><sz val="11"/><name val="Yu Gothic"/></font><font><b/><u/><sz val="18"/><name val="Yu Gothic"/></font><font><sz val="11"/><name val="Yu Gothic"/></font><font><sz val="13"/><name val="Yu Gothic"/></font></fonts>' +
+    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+    `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${bd}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>` +
+    '<cellXfs count="5"><xf/>' +
+    '<xf fontId="1" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf fontId="2" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
+    '<xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf fontId="3" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" shrinkToFit="1"/></xf>' +
+    '</cellXfs></styleSheet>';
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>' +
+    '<cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="4" width="22" customWidth="1"/></cols><sheetData>' + rows.join('') + '</sheetData>' +
+    `<mergeCells count="${merges.length}">` + merges.map(m => `<mergeCell ref="${m}"/>`).join('') + '</mergeCells>' +
+    '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>';
+  const files = [
+    { path: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { path: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { path: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="成績表" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">成績表!$A$1:$D$' + r + '</definedName></definedNames></workbook>' },
+    { path: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { path: 'xl/styles.xml', data: styles },
+    { path: 'xl/worksheets/sheet1.xml', data: sheet },
+  ];
+  KP.download(new Blob([KP.zip(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), pdfName() + '.xlsx');
+}
+
 // ---------- インスタ用画像（英語表記・黒×金） ----------
 const LOGO = new Image(); LOGO.src = 'img/jawa_dark.png';
 function clsEnParts(c) {
@@ -234,12 +309,13 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 // ---------- 画面 ----------
 function bar() {
   const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
-  const views = [['sheets', 'トーナメント表'], ['winners', '入賞者一覧'], ['sns', 'インスタ用画像']];
+  const views = [['sheets', 'トーナメント表'], ['winners', '入賞者一覧'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
-    VIEW !== 'winners' ? sel : null,
+    VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
     VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const c of list()) { download(snsCanvas(c), shortTitle(c)); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
-    h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
+    VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
+    h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
 }
 // 運営画面から別タブで開いたときはタブを閉じる。閉じられないとき（直接開いたなど）は前の画面へ
@@ -248,11 +324,13 @@ const list = () => T.classes.filter(c => !ONLY || c.id === ONLY);
 function draw() {
   $('#bar').replaceChildren(...bar().filter(Boolean));
   let pg = document.getElementById('pagesz'); if (!pg) { pg = document.createElement('style'); pg.id = 'pagesz'; document.head.append(pg); }
-  pg.textContent = VIEW === 'winners' ? '@media print{@page{size:A4 portrait;margin:12mm}}' : '@media print{@page{size:A3 landscape;margin:0}}';
-  document.body.classList.toggle('a4', VIEW === 'winners');
+  const a4 = VIEW === 'winners' || VIEW === 'official';
+  pg.textContent = a4 ? '@media print{@page{size:A4 portrait;margin:' + (VIEW === 'official' ? '16mm 14mm' : '12mm') + '}}' : '@media print{@page{size:A3 landscape;margin:0}}';
+  document.body.classList.toggle('a4', a4);
   const root = $('#root');
   if (!T.classes.length) { root.replaceChildren(h('div', { class: 'wrap box' }, '確定したトーナメントがありません。')); return; }
   if (VIEW === 'winners') root.replaceChildren(winnersView());
+  else if (VIEW === 'official') root.replaceChildren(officialView());
   else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, list().map(c => { const cv = snsCanvas(c); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, shortTitle(c)) }, '画像を保存'))); })));
   else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
   document.title = 'AWTM RESULTS';
@@ -260,6 +338,7 @@ function draw() {
 // PDFに保存するときのファイル名（印刷画面の「PDFとして保存」で、この名前が最初から入る）
 function pdfName() {
   if (VIEW === 'winners') return '入賞者一覧';
+  if (VIEW === 'official') return KP.safeName(((T.event.date || '').replace(/\D+/g, '.') + '_' + (T.event.name || '')).replace(/^_|_$/g, '')) + '_成績表';
   if (VIEW !== 'sheets') return '結果・印刷';
   if (!ONLY) return 'トーナメント表_全クラス' + (FILLED ? '_結果入り' : '');
   const c = T.byId[ONLY], i = T.classes.indexOf(c) + 1;

@@ -752,5 +752,6 @@ function tabOutputs() {
     tile('sheets', '🖨', 'BLANK SHEETS', '印刷用トーナメント表（A3）'),
     tile('sheets&filled=1', '🏆', 'RESULT SHEETS', '結果入りトーナメント表（A3）'),
     tile('winners', '🥇', 'WINNERS', '入賞者一覧'),
+    tile('official', '📋', 'OFFICIAL RESULTS', '成績表（本部提出用）'),
     tile('sns', '📷', 'INSTAGRAM', 'インスタ用の結果画像'))];
 }
