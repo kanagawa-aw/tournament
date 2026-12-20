@@ -152,7 +152,7 @@ function offDate(d) {
 function offData() {
   const ttl = ((document.querySelector('.offi h1') || {}).textContent || '').trim();
   const sub = ((document.querySelector('.offi .sub') || {}).textContent || '').trim();
-  const secs = [['レフトハンド', /レフト/], ['ライトハンド', /ライト/]].map(([hd, re]) => ({ hand: hd, rows: T.classes.filter(c => re.test(c.hand || c.title)).map(c => { const p = placings(c); return [offCls(c), offName(p.first), offName(p.second), offName(p.third)]; }) })).filter(s => s.rows.length);
+  const secs = [['レフトハンド', /レフト/], ['ライトハンド', /ライト/]].map(([hd, re]) => ({ hand: hd, rows: T.classes.filter(c => re.test(c.hand || c.title)).map(c => { const p = placings(c), raw = [p.first, p.second, p.third]; const r = [offCls(c), ...raw.map(offName)]; r.raw = [''].concat(raw); return r; }) })).filter(s => s.rows.length);
   return {
     title: ttl || (T.event.name || ''),
     sub: sub || [offDate(T.event.date), T.event.venue ? '会場：' + T.event.venue : ''].filter(Boolean).join('　'),
@@ -174,7 +174,30 @@ function officialView() {
       d.secs.map(s => h('tbody', null,
         h('tr', { class: 'hd' }, h('th', { colspan: 4 }, s.hand)),
         h('tr', { class: 'ch' }, h('th', null, 'クラス'), h('th', null, '優　勝'), h('th', null, '準 優 勝'), h('th', null, '3　位')),
-        s.rows.map(r => h('tr', null, r.map((v, i) => h('td', { class: i ? 'nm' : 'cl', style: '--nl:' + Math.max(1, offLen(v)).toFixed(1) }, v)))))))));
+        s.rows.map(r => h('tr', null, r.map((v, i) => h('td', { class: i ? 'nm' + (r.raw[i] ? ' ed' : '') : 'cl', style: '--nl:' + Math.max(1, offLen(v)).toFixed(1), onclick: i && r.raw[i] ? () => offEditName(r.raw[i]) : null }, v)))))))));
+}
+// 名前をタップ：姓と名の間のスペースを直す（大会の設定 meta.kitSplit に保存＝EVENT KIT の NAME SPACING と同じ）
+function offEditName(name) {
+  const inp = h('input', { type: 'text', value: offName(name), style: 'width:100%;font-size:20px;text-align:center' });
+  const err = h('div', { class: 'err', style: 'min-height:1.4em;margin-top:6px' });
+  const close = () => ov.remove();
+  const save = async () => {
+    const parts = inp.value.trim().split(/[\s　]+/).filter(Boolean), flat = s => String(s).replace(/[\s　]+/g, '');
+    if (parts.join('') !== flat(name)) { err.textContent = '文字は変えずに、スペースだけ直してください'; return; }
+    if (/[\s　]/.test(name)) { close(); return; } // もともとスペース入りの名前はそのまま
+    const cuts = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('').length), fix = cuts.length > 1 ? cuts : (cuts[0] || 0);
+    const ed = JSON.parse(JSON.stringify(SETUP)); ed.meta.kitSplit = Object.assign({}, ed.meta.kitSplit, { [name]: fix });
+    try {
+      const j = await (API.post('saveSetup', { t: TID, pass: myPass(), by: '管理', msg: '姓と名の区切りを変更：' + name, baseRev: SETUP.rev, setup: { meta: ed.meta, players: ed.players, divisions: ed.divisions } }));
+      SETUP.meta = ed.meta; SETUP.rev = j.rev; T.event = SETUP.meta; cacheSet('setup', SETUP);
+      close(); draw(); toast('保存しました');
+    } catch (e) { err.textContent = '保存できませんでした：' + e.message; }
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  const ov = h('div', { class: 'modal', onclick: e => { if (e.target === ov) close(); } }, h('div', { class: 'm' },
+    h('h3', null, 'EDIT NAME'), inp, err,
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'pri', onclick: save }, 'SAVE'), h('button', { onclick: close }, 'CANCEL'))));
+  document.body.append(ov); inp.focus();
 }
 // Excel（.xlsx）：紙と同じ形（A4縦・1ページに収める）
 function officialXlsx() {

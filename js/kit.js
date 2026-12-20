@@ -64,6 +64,7 @@ function kSplitAuto(name) {
 function kNameSp(name) {
   const fix = ((SETUP.meta || {}).kitSplit || {})[name];
   if (fix === 0) return name;
+  if (Array.isArray(fix)) return [0, ...fix].map((a, i, A) => name.slice(a, A[i + 1])).join(' '); // 区切りが2か所以上（成績表の EDIT NAME で入れたとき）
   if (fix) return name.slice(0, fix) + ' ' + name.slice(fix);
   return kSplitAuto(name);
 }
@@ -1180,7 +1181,7 @@ function kitPlanView() {
 }
 function kitSplitView() {
   const dr = kitDraftGet(), list = kPlayers().map(e => e.p).sort((a, b) => (kKana(a) || a.name).localeCompare(kKana(b) || b.name, 'ja'));
-  const cur = n => { const f = dr.split[n]; if (f === 0) return 0; if (f) return f; const a = kSplitAuto(n); return a.includes(' ') ? a.indexOf(' ') : 0; };
+  const cur = n => { const f = dr.split[n]; if (f === 0) return 0; if (Array.isArray(f)) return f[0]; if (f) return f; const a = kSplitAuto(n); return a.includes(' ') ? a.indexOf(' ') : 0; };
   const set = (n, v) => { dr.split[n] = v; dr.dirty = true; render(true); };
   return h('details', { class: 'kdet', open: kitOpen === 'split', ontoggle: e => { kitOpen = e.target.open ? 'split' : (kitOpen === 'split' ? '' : kitOpen); } }, h('summary', null, h('span', { class: 'ksT' }, 'NAME SPACING'), h('span', { class: 'ksS' }, '　姓と名の区切り')),
     h('div', { class: 'kplan' }, list.map(p => { const c = cur(p.name), L = [...p.name].length; return h('div', { class: 'kr' },
