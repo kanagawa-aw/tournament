@@ -374,24 +374,80 @@ function snsCrown(g, cx, cy, s, col) {
   g.fillRect(-50, 38, 100, 12); [[-56, -32], [0, -47], [56, -32]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); });
   g.restore();
 }
-// 画像の保存：スマホは共有シート（「画像を保存」で写真アプリへ・全部まとめて1回）、PCはZIP1つ（1枚ずつだと「保存しますか？」が毎回出るため）
+// 画像の保存：スマホは共有シート（「画像を保存」で写真アプリへ・全部まとめて1回）、PCは1枚ならPNG・2枚以上はZIP1つ（1枚ずつだと「保存しますか？」が毎回出るため）
 // 共有シートは押した直後に開く必要があるので、画像ファイルは表示したときに先に作っておく
-let SNS_FILES = [], SNS_BYTES = [];
+let IMG_FILES = [], IMG_BYTES = [];
 const snsMobile = () => !!(navigator.canShare && window.matchMedia && matchMedia('(pointer:coarse)').matches);
-const snsFileName = (i, name) => String(i + 1).padStart(2, '0') + '_' + KP.safeName(String(name).replace(/[&#'　]+/g, '_')) + '.png';
-function snsPrepare(cards) {
-  const files = SNS_FILES = cards.map(() => null), bytes = SNS_BYTES = cards.map(() => null);
-  cards.forEach((x, i) => x.cv.toBlob(b => b.arrayBuffer().then(buf => { bytes[i] = new Uint8Array(buf); files[i] = new File([b], snsFileName(i, x.name), { type: 'image/png' }); }), 'image/png'));
+const imgFileName = (i, n, name) => (n > 1 ? String(i + 1).padStart(2, '0') + '_' : '') + KP.safeName(String(name).replace(/[&#'　]+/g, '_')) + '.png';
+const toBlobP = cv => new Promise((ok, ng) => cv.toBlob(b => b ? ok(b) : ng(new Error('画像を作れませんでした')), 'image/png'));
+function imgPrepare(items) { // items: [{ name, make: () => canvas か Promise<canvas> }]
+  const files = IMG_FILES = items.map(() => null), bytes = IMG_BYTES = items.map(() => null);
+  (async () => {
+    for (let i = 0; i < items.length; i++) {
+      if (files !== IMG_FILES) return; // 表示が変わったら作り直し
+      try { const b = await toBlobP(await items[i].make()); bytes[i] = new Uint8Array(await b.arrayBuffer()); files[i] = new File([b], imgFileName(i, items.length, items[i].name), { type: 'image/png' }); }
+      catch (e) { console.error(e); files[i] = false; }
+    }
+  })();
 }
-function snsShare(files) {
+function imgShare(files) {
   if (!snsMobile() || !navigator.canShare({ files })) return false;
   navigator.share({ files }).catch(e => { if (e.name !== 'AbortError') toast('保存できませんでした：' + e.message, 6000); });
   return true;
 }
-function snsSaveAll() {
-  if (SNS_FILES.some(f => !f)) return toast('画像を準備しています。少し待ってからもう一度押してください');
-  if (snsShare(SNS_FILES)) return;
-  KP.download(KP.zip(SNS_FILES.map((f, i) => ({ path: f.name, data: SNS_BYTES[i] }))), (T.event.name || 'RESULTS') + '_インスタ用画像.zip', 'application/zip');
+function imgSaveFiles(files, bytes, zipName) {
+  if (files.some(f => f === null)) return toast('画像を準備しています。少し待ってからもう一度押してください');
+  if (files.some(f => f === false)) return toast('画像を作れませんでした', 6000);
+  if (imgShare(files)) return;
+  if (files.length === 1) return KP.download(files[0], files[0].name, 'image/png');
+  KP.download(KP.zip(files.map((f, i) => ({ path: f.name, data: bytes[i] }))), (T.event.name || 'RESULTS') + '_' + zipName + '.zip', 'application/zip');
+}
+const imgSaveAll = zipName => imgSaveFiles(IMG_FILES, IMG_BYTES, zipName);
+// トーナメント表（SVG）→ 画像（A3横・横2400px、白地）
+function sheetCanvas(svg) {
+  return new Promise((ok, ng) => {
+    const vb = (svg.match(/viewBox="([\d.\s-]+)"/) || [])[1], [, , vw, vh] = vb ? vb.trim().split(/\s+/).map(Number) : [0, 0, 1190, 842];
+    const W = 2400, H = Math.round(W * vh / vw), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const img = new Image();
+    img.onload = () => { const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); ok(cv); };
+    img.onerror = () => ng(new Error('画像を作れませんでした'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/<svg([^>]*)>/, (m, a) => `<svg${a.replace(/\s(width|height)="[^"]*"/g, '')} width="${W}" height="${H}">`));
+  });
+}
+// 成績表（A4縦・200dpi）：画面の表と同じ形をそのまま描く（大会名・日付は画面で直した文字を使う）
+function officialCanvas() {
+  const d = offData(), mm = 200 / 25.4, W = Math.round(210 * mm), H = Math.round(297 * mm), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif", pt = 200 / 72;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#111'; g.strokeStyle = '#111'; g.textBaseline = 'middle';
+  const L = 14 * mm, R = W - 14 * mm, TW = R - L;
+  const fitC = (t, x, y, mw, z, wt) => { do { g.font = `${wt} ${z}px ${F}`; z -= 1; } while (g.measureText(t).width > mw && z > 8); g.fillText(t, x, y); return g.measureText(t).width; };
+  const uline = (x, y, w) => { g.lineWidth = 2; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke(); };
+  let y = 16 * mm + 10 * pt; g.textAlign = 'center';
+  let tw = fitC(d.title, W / 2, y, TW, 20 * pt, '900'); uline(W / 2, y + 12 * pt, tw);
+  y += 13 * pt + 1.5 * mm + 9 * pt; g.font = `900 ${18 * pt}px ${F}`; const t2 = '成　績　表'; tw = g.measureText(t2).width; g.fillText(t2, W / 2, y); uline(W / 2, y + 11 * pt, tw);
+  y += 11 * pt + 2 * mm + 6 * pt; g.textAlign = 'right'; g.font = `400 ${11 * pt}px ${F}`; g.fillText(d.sub, R, y);
+  y += 6 * pt + 2 * mm;
+  const n = Math.max(1, d.secs.reduce((a, s) => a + s.rows.length + 2, 0)), rh = Math.min(13, Math.max(7, 226 / n)) * mm, hh = rh * .7;
+  const cw = [TW * .23, TW * .77 / 3, TW * .77 / 3, TW * .77 / 3], cx = [L]; for (let i = 1; i < 4; i++) cx[i] = cx[i - 1] + cw[i - 1];
+  const line = (x0, y0, x1, y1, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const top = y; g.textAlign = 'center';
+  d.secs.forEach(s => {
+    g.font = `400 ${13 * pt}px ${F}`; g.fillText(s.hand, W / 2, y + hh / 2); line(L, y, R, y, 4); y += hh; line(L, y, R, y, 3);
+    ['クラス', '優　勝', '準 優 勝', '3　位'].forEach((t, i) => g.fillText(t, cx[i] + cw[i] / 2, y + hh / 2));
+    [1, 2, 3].forEach(i => line(cx[i], y, cx[i], y + hh, i === 1 ? 3 : 2)); y += hh; line(L, y, R, y, 3);
+    s.rows.forEach(r => {
+      r.forEach((v, i) => fitC(v || '', cx[i] + cw[i] / 2, y + rh / 2, cw[i] - 3 * mm, (i ? 13 : 11.5) * pt, '400'));
+      [1, 2, 3].forEach(i => line(cx[i], y, cx[i], y + rh, i === 1 ? 3 : 2)); y += rh; line(L, y, R, y, 2);
+    });
+  });
+  g.lineWidth = 4; g.strokeRect(L, top, TW, y - top);
+  return cv;
+}
+// 成績表は1枚だけ・画面で直した文字を入れるので、押したときに作る（toDataURLは待たずに作れる＝共有シートが開ける）
+function officialSave() {
+  const u = officialCanvas().toDataURL('image/png'), bin = atob(u.split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  imgSaveFiles([new File([bytes], '成績表.png', { type: 'image/png' })], [bytes], '成績表');
 }
 // インスタ用画像の一覧：全クラスのときは先頭にまとめ2枚（LEFT→RIGHT）、そのあと1クラスずつ
 function snsItems() {
@@ -412,7 +468,9 @@ function bar() {
   return [h('select', { onchange: e => { VIEW = e.target.value; if (String(ONLY).startsWith('sum:')) ONLY = ''; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: snsSaveAll }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: () => imgSaveAll('インスタ用画像') }, '表示中の画像をすべて保存'),
+    VIEW === 'sheets' ? h('button', { class: 'en', onclick: () => imgSaveAll(FILLED ? 'トーナメント表_結果入り' : 'トーナメント表') }, 'SAVE IMAGE') : null,
+    VIEW === 'official' ? h('button', { class: 'en', onclick: officialSave }, 'SAVE IMAGE') : null,
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
@@ -431,10 +489,14 @@ function draw() {
   if (VIEW === 'winners') root.replaceChildren(winnersView());
   else if (VIEW === 'official') root.replaceChildren(officialView());
   else if (VIEW === 'sns') {
-    const cards = snsItems().map(it => ({ cv: it.make(), name: it.name })); snsPrepare(cards);
-    root.replaceChildren(h('div', { class: 'snsgrid' }, cards.map((x, i) => h('div', { class: 'card' }, x.cv, h('div', { class: 'row' }, h('button', { onclick: () => { if (!(SNS_FILES[i] && snsShare([SNS_FILES[i]]))) download(x.cv, x.name); } }, '画像を保存'))))));
+    const cards = snsItems().map(it => ({ cv: it.make(), name: it.name })); imgPrepare(cards.map(x => ({ name: x.name, make: () => x.cv })));
+    root.replaceChildren(h('div', { class: 'snsgrid' }, cards.map((x, i) => h('div', { class: 'card' }, x.cv, h('div', { class: 'row' }, h('button', { onclick: () => { if (!(IMG_FILES[i] && imgShare([IMG_FILES[i]]))) download(x.cv, x.name); } }, '画像を保存'))))));
   }
-  else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
+  else {
+    const svgs = list().map(c => ({ c, svg: sheetSVG2(c, { filled: FILLED }) || sheetSVG(c) }));
+    root.innerHTML = svgs.map(x => `<div class="sheet">${x.svg}</div>`).join('');
+    imgPrepare(svgs.map(x => ({ name: shTitle(x.c).replace(/（(\d+)名）/, '_$1名') + (FILLED ? '_結果入り' : ''), make: () => sheetCanvas(x.svg) })));
+  }
   document.title = 'AWTM RESULTS';
 }
 // PDFに保存するときのファイル名（印刷画面の「PDFとして保存」で、この名前が最初から入る）

@@ -848,6 +848,7 @@ function kitWithDraft(fn) {
   const done = () => { m.kitPlan = keepP; m.kitSplit = keepS; if (keepP === undefined) delete m.kitPlan; if (keepS === undefined) delete m.kitSplit; };
   return Promise.resolve().then(fn).finally(done);
 }
+const d0 = files => files.filter(z => /\.pdf$/.test(z.path));
 async function kitMake(doc, mode, win) {
   try {
     const files = await withBusy(() => kitWithDraft(() => doc.files(Object.assign({}, kitOpt, { cls: doc.pick ? kitOpt.cls : '' }))));
@@ -858,6 +859,7 @@ async function kitMake(doc, mode, win) {
       setTimeout(() => URL.revokeObjectURL(url), 600000);
       return;
     }
+    if (mode === 'image') return kitImages(d0(files), doc);
     if (mode === 'excel') { const x = files.find(z => /\.xlsx$/.test(z.path)); return KP.download(new Blob([x.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.path); }
     if (/\.json$/.test(name)) return KP.download(new Blob([f.data], { type: 'application/json' }), name);
     KP.download(f.data, name);
@@ -896,6 +898,7 @@ async function kitPreview(d) {
       h('div', { class: 'kpv-zm' }, h('button', { onclick: () => setZoom(zoom / 1.25) }, '－'), zl, h('button', { onclick: () => setZoom(zoom * 1.25) }, '＋')),
       h('button', { class: 'pri', onclick: () => KP.download(files[cur].data, files[cur].path.split('/').pop()) }, 'PDF'),
       h('button', { onclick: () => KP.open(files[cur].data, files[cur].path.split('/').pop()) }, 'PRINT'),
+      h('button', { onclick: () => kitImages([files[cur]], d) }, 'IMAGE'),
       h('button', { class: 'kpv-x', 'aria-label': '閉じる', onclick: close }, 'CLOSE')),
     tabs, h('div', { class: 'kpv-info' }, cnt), pagesEl);
   const setZoom = z => { zoom = Math.max(0.5, Math.min(4, z)); zl.textContent = Math.round(zoom * 100) + '%'; pagesEl.querySelectorAll('.kpv-pg').forEach(fitPg); pagesEl.querySelectorAll('.kpv-pg').forEach(p => { p.dataset.r = ''; }); if (obs) { obs.disconnect(); pagesEl.querySelectorAll('.kpv-pg').forEach(p => obs.observe(p)); } };
@@ -935,6 +938,46 @@ async function kitPreview(d) {
   document.body.append(ov); document.body.classList.add('kpv-open'); document.addEventListener('keydown', onKey);
   try { await show(0); } catch (e) { close(); toast('プレビューできませんでした：' + e.message, 6000); }
 }
+// 画像で保存：PDFの各ページをPNGにする（150dpi）。スマホは共有シート（「画像を保存」で写真アプリへ）、PCは1枚ならPNG・2枚以上はZIP
+// 作るのに時間がかかるので、できあがったらSAVEボタンを出す（共有シートは押した直後でないと開けないため）
+async function kitImages(pdfs, d) {
+  let lib; try { lib = await kitPdfLib(); } catch (e) { return toast('このブラウザでは画像にできません', 5000); }
+  let out;
+  try {
+    out = await withBusy(async () => {
+      const res = [];
+      for (const f of pdfs) {
+        const doc = await lib.getDocument({ data: f.data.slice(0), isEvalSupported: false }).promise;
+        const base = f.path.split('/').pop().replace(/\.pdf$/, ''), n = doc.numPages;
+        for (let k = 1; k <= n; k++) {
+          const pg = await doc.getPage(k), vp = pg.getViewport({ scale: 150 / 72 });
+          const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+          const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: g, viewport: vp }).promise;
+          const b = await new Promise((ok, ng) => cv.toBlob(x => x ? ok(x) : ng(new Error('画像を作れませんでした')), 'image/png'));
+          cv.width = cv.height = 0;
+          const name = KP.safeName(base + (n > 1 ? '_' + String(k).padStart(2, '0') : '')) + '.png';
+          res.push({ bytes: new Uint8Array(await b.arrayBuffer()), name });
+        }
+        doc.destroy();
+      }
+      return res;
+    });
+  } catch (e) { return toast('画像を作れませんでした：' + e.message, 6000); }
+  const files = out.map(x => new File([x.bytes], x.name, { type: 'image/png' }));
+  const mobile = !!(navigator.canShare && window.matchMedia && matchMedia('(pointer:coarse)').matches && navigator.canShare({ files }));
+  const save = () => {
+    close();
+    if (mobile) return navigator.share({ files }).catch(e => { if (e.name !== 'AbortError') toast('保存できませんでした：' + e.message, 6000); });
+    if (files.length === 1) return KP.download(files[0], files[0].name, 'image/png');
+    KP.download(KP.zip(out.map(x => ({ path: x.name, data: x.bytes }))), kFileBase() + '_' + (d ? d.ja.replace(/[（(].*$/, '') : '画像') + '_画像.zip', 'application/zip');
+  };
+  const close = () => ov.remove();
+  const ov = h('div', { class: 'modal', style: 'z-index:10000', onclick: e => { if (e.target === ov) close(); } }, h('div', { class: 'm' },
+    h('h3', null, 'SAVE IMAGE'), h('p', null, files.length + '枚の画像ができました'),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: save }, 'SAVE'), h('button', { onclick: close }, 'CANCEL'))));
+  document.body.append(ov);
+}
 async function kitZip() {
   const docs = KIT_DOCS.filter(d => kitSel.has(d.key));
   if (!docs.length) return toast('作るものを選んでください');
@@ -973,10 +1016,10 @@ function kitCard(d) {
   if (d.pick) extra.push(h('select', { onchange: e => { kitOpt.cls = e.target.value; } }, h('option', { value: '' }, 'ALL CLASSES 全クラス'), T.classes.map(c => h('option', { value: c.id, selected: kitOpt.cls === c.id }, shTitle(c)))));
   if (d.key === 'names') { const n = kNameSel(); extra.push(h('div', { class: 'knsel' }, h('button', { class: n ? 'on' : '', onclick: kitPickNames }, n ? n.length + '名を選択中' : 'ALL 全員'), n ? h('button', { class: 'x', 'aria-label': '全員に戻す', onclick: () => { kitOpt.names = []; render(true); } }, '×') : h('button', { onclick: kitPickNames }, 'SELECT'))); }
   if (d.orient) extra.push(h('select', { onchange: e => { kitOpt.portrait = e.target.value === 'p'; } }, h('option', { value: 'l' }, '横 LANDSCAPE'), h('option', { value: 'p', selected: kitOpt.portrait }, '縦 PORTRAIT')));
-  const b = d.btns || ['PDF', 'PRINT'];
+  const b = (d.btns || ['PDF', 'PRINT']).concat(d.key === 'json' ? [] : ['IMAGE']);
   const btn = b.map((x, i) => h('button', { class: i === 0 ? 'pri' : '', onclick: () => {
     if (x === 'PRINT') { const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">作成中…</p>'); return kitMake(d, 'print', w); }
-    return kitMake(d, x === 'EXCEL' ? 'excel' : 'pdf');
+    return kitMake(d, x === 'EXCEL' ? 'excel' : x === 'IMAGE' ? 'image' : 'pdf');
   } }, x));
   return h('div', { class: 'kcard' + (on ? ' on' : '') }, ck, th, h('div', { class: 'kt' }, d.en), h('div', { class: 'kj' }, d.ja), h('div', { class: 'ksz' }, d.size), extra, h('div', { class: 'kbt' }, btn));
 }
