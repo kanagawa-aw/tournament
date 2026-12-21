@@ -2,10 +2,11 @@
 // ===== 管理（大会設定・選手登録・トーナメント作成・結果と印刷） =====
 let mBusy = false, imp = null, pSearch = '', preview = null, swapSel = null;
 let PRIV = null, APPS = [], privLoading = false;
-async function loadPrivate(force) {
+let privAt = 0;
+async function loadPrivate(force, quiet) {
   if ((PRIV && !force) || privLoading || ROLE !== 'admin') return;
   privLoading = true;
-  try { const j = await API.post('private', { t: TID, pass: PASS }); PRIV = j.priv || { players: {} }; if (!PRIV.players) PRIV.players = {}; APPS = j.apps || []; render(true); }
+  try { const j = await API.post('private', { t: TID, pass: PASS }, quiet ? { quiet: true } : undefined); privAt = Date.now(); PRIV = j.priv || { players: {} }; if (!PRIV.players) PRIV.players = {}; APPS = j.apps || []; render(true); }
   catch (e) { toast('管理用データを読み込めませんでした：' + e.message, 5000); }
   privLoading = false;
 }
@@ -204,15 +205,15 @@ function age(birth) { if (!birth || !SETUP.meta.date) return ''; const d = SETUP
 let pView = 'class'; const pOpen = new Set();
 function tabPlayers() {
   if (imp) return importView();
-  loadPrivate();
+  if (PRIV && Date.now() - privAt > 60000) loadPrivate(true, true); else loadPrivate(); // 新しい申し込みは、ENTRIES を開いたときに裏で読み直す（1分ごと）
   const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.pdf', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: e => { const f = e.target.files[0]; e.target.value = ''; startImport(f); } });
   const pend = APPS.filter(a => a.st === 'new');
   const addCards = () => h('div', { class: 'big3 addc' }, file,
     h('button', { class: 'card2', onclick: () => importMenu(file) }, ej('IMPORT', 'エントリーデータの入ったファイルを読み込む'), h('span', { class: 'cd' }, 'Excel・CSV・PDF・Googleスプレッドシート')),
     h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
   return [
+    pend.length ? appsBox(pend) : null, // 確認待ちの申し込みがあるときだけ、一番上に出す
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
-    appsBox(pend),
     playerList(),
   ];
 }
@@ -278,7 +279,7 @@ async function importMenu(file) {
 }
 // 申し込みの確認
 function appsBox(pend, bar) {
-  const head = (n, extra) => secH('REQUESTS', '確認待ち ' + n + '件', h('div', { class: 'row', style: 'margin:0 0 0 auto' }, extra || null, h('button', { class: 'ib', onclick: () => loadPrivate(true) }, 'REFRESH')));
+  const head = (n, extra) => secH('REQUESTS', '申し込みの確認待ち ' + n + '件', h('div', { class: 'row', style: 'margin:0 0 0 auto' }, extra || null, h('button', { class: 'ib', onclick: () => loadPrivate(true) }, 'REFRESH')));
   if (!PRIV) return h('div', { class: 'box muted' }, '申し込みを読み込み中…');
   if (!pend.length) return h('div', null, head(0), bar || null);
   const dup = a => SETUP.players.find(p => p.name.replace(/\s/g, '') === a.name.replace(/\s/g, ''));
