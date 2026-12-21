@@ -229,16 +229,17 @@ function entryFormBox() {
       h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr('エントリーフォーム', u) }, 'QR'))];
 }
 const handEn = d => /レフト/.test(d.hand) ? 'LEFT' : /ライト/.test(d.hand) ? 'RIGHT' : d.hand;
-// 出場のしかたの印：DOUBLE ENTRY＝同じ腕で2クラス以上／LEFT ONLY・RIGHT ONLY＝片腕だけ
+// 出場のしかたの印：DOUBLE ENTRY＝同じ腕で2クラス以上／SPLIT＝左右でクラスが違う／LEFT ONLY・RIGHT ONLY＝片腕だけ
 function pFlags(p) {
   const ds = SETUP.divisions.filter(d => d.entrants.includes(p.id));
   const L = ds.filter(d => /レフト/.test(d.hand)).map(d => d.group), R = ds.filter(d => /ライト/.test(d.hand)).map(d => d.group);
   const f = [];
   if (L.length > 1 || R.length > 1) f.push('W');
+  if (L.length && R.length && (L.length !== R.length || L.some(g => !R.includes(g)))) f.push('S');
   if (L.length && !R.length) f.push('L'); else if (R.length && !L.length) f.push('R');
   return f;
 }
-const P_FLAG = { W: ['DOUBLE ENTRY', '同じ腕で2クラス以上'], L: ['LEFT ONLY', 'レフトだけ'], R: ['RIGHT ONLY', 'ライトだけ'] };
+const P_FLAG = { W: ['DOUBLE ENTRY', '同じ腕で2クラス以上'], S: ['SPLIT', '左右でクラスが違う'], L: ['LEFT ONLY', 'レフトだけ'], R: ['RIGHT ONLY', 'ライトだけ'] };
 let pFlag = '';
 function pMatch(p) { return (!pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch))) && (!pFlag || pFlags(p).some(f => pFlag === 'ONE' ? f === 'L' || f === 'R' : f === pFlag)); }
 // 印をタップ：その選手が出ているクラスを全部見せる
@@ -260,7 +261,7 @@ function playerList() {
   const vb = (k, en) => h('button', { class: pView === k ? 'on' : '', onclick: () => { pView = k; render(true); } }, en);
   const cnt = k => SETUP.players.filter(p => pFlags(p).some(f => k === 'ONE' ? f === 'L' || f === 'R' : f === k)).length;
   const fb = (k, mk, ja) => h('button', { class: 'pff' + (pFlag === k ? ' on' : ''), onclick: () => { pFlag = pFlag === k ? '' : k; render(true); } }, h('span', { class: 'pfm f-' + k }, mk), h('b', null, cnt(k)));
-  const flt = h('div', { class: 'pfbar' }, fb('W', 'DOUBLE ENTRY', ''), fb('L', 'LEFT ONLY', ''), fb('R', 'RIGHT ONLY', ''));
+  const flt = h('div', { class: 'pfbar' }, fb('W', 'DOUBLE ENTRY', ''), fb('S', 'SPLIT', ''), fb('L', 'LEFT ONLY', ''), fb('R', 'RIGHT ONLY', ''));
   const bar = (...x) => [h('div', { class: 'pbar' }, q, h('div', { class: 'seg' }, vb('class', 'BY CLASS'), vb('all', 'ALL')), ...x), flt];
   const head = secH('PLAYERS', SETUP.players.length + '名・エントリー ' + nEnt + '件');
   if (!SETUP.players.length) return [head, h('div', { class: 'box muted' }, 'まだ選手がいません')];
