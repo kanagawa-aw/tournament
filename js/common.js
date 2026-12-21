@@ -10,6 +10,7 @@ function h(tag, attrs, ...kids) {
   }
   for (const c of kids.flat(3)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
   if (tag === 'button' && /^[A-Z0-9 &＋×←›.,↺]+$/.test(e.textContent.trim()) && /[A-Z]/.test(e.textContent)) e.classList.add('en'); // 英語だけのボタンは見出しと同じ字体
+  if (tag === 'button' && e.querySelector(':scope > .ej')) e.classList.add('hasej'); // 英語＋日本語の2段のボタン（中央にそろえる）
   return e;
 }
 const $ = (s, r) => (r || document).querySelector(s);
@@ -531,7 +532,7 @@ async function tournamentChooser(root, onPick, pass, opt) {
       h('div', { class: 'tname', style: 'flex:1 1 220px' }, h('b', null, x.name),
         h('div', { class: 't' }, [x.date, x.venue].filter(Boolean).join('　') + (x.test ? '' : x.hidden ? '　（非公開）' : '')),
         x.test ? h('span', { class: 'chip test en' }, 'TEST') : null, x.entryOpen && tStatus(x) !== 'past' ? h('span', { class: 'chip open' }, 'エントリー受付中') : null, tStatus(x) === 'today' && x.published ? liveBadge() : null),
-      h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published && !x.test ? h('button', { disabled: true }, ej('COMING SOON', 'トーナメント公開前')) : h('button', { class: 'pri go' }, Array.isArray(opt.openLabel) ? [ej(opt.openLabel[0], opt.openLabel[1]), '　›'] : (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る')) + '　›'))); }))] : [];
+      h('div', { class: 'row tbtns', style: 'margin:0', onclick: e => { if (e.target.closest('button') && !e.target.closest('button.go')) e.stopPropagation(); } }, (opt.extra ? opt.extra(x) : []), opt.public && !x.published && !x.test ? h('button', { disabled: true }, ej('COMING SOON', 'トーナメント公開前')) : h('button', { class: 'pri go' }, Array.isArray(opt.openLabel) ? ej(opt.openLabel[0], opt.openLabel[1]) : (opt.openLabel || (tStatus(x) === 'past' ? '結果を見る' : '見る'))))); }))] : [];
     const live = list.filter(x => tStatus(x) === 'today'), up = list.filter(x => tStatus(x) === 'up'), past = list.filter(x => tStatus(x) === 'past');
     root.replaceChildren(...[...(opt.head || []), ...sec(ej('NOW ON', '開催中の大会'), live), ...sec(ej('UPCOMING', '開催予定の大会'), up.slice().reverse()), ...sec(ej('FINISHED', '終了した大会'), past),
       !list.length ? h('div', { class: 'box muted' }, 'まだ大会がありません。') : null,

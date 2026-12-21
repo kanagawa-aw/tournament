@@ -759,3 +759,27 @@ button.danger:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn
 button.dangerfill{background-image:linear-gradient(180deg,#ff9494,#f05a5a);box-shadow:0 3px 0 #8f2f2f,inset 0 1px 0 rgba(255,255,255,.4)}
 button:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn,.kck,.wbtn,.startbig,.kpv-tabs *,.mi,.card2)):active,label.fbtn:active{transform:translateY(3px);box-shadow:0 0 0 #000}
 button.role-btn,button.startbig{border-radius:26px}
+/* ===== ボタンの文字を真ん中にそろえる（12/22） ===== */
+/* 字間は文字の右側に付くので、同じ分だけ左にも空ける */
+button.en,label.fbtn.en,a.btn.en,button .en,.kbt button,.kchips button,.ksave button{text-indent:.12em}
+.kchips button{text-indent:0}
+/* 英字は行の中で少し上に寄るので、行の高さを文字の中心に合わせる（太字も作らない＝OKとCANCELの太さをそろえる） */
+button.en,label.fbtn.en,a.btn.en{line-height:1.2;font-weight:400}
+button.en:not(.hasej)::before,label.fbtn.en::before,a.btn.en::before,button.hasej:not(.startbig) .ej .en:only-child::before{content:'';display:inline-block;width:0;height:1.02em}
+.pubsw button::before,.pff::before{display:none!important}
+.pubsw button,.seg button,.lockb,.pff{line-height:1.2;padding-top:7px}
+/* 英語＋日本語の2段のボタン */
+button.hasej:not(.startbig){display:inline-flex;align-items:center;justify-content:center}
+button.hasej:not(.startbig)>.ej{text-align:center}
+button.hasej:not(.startbig)>.ej small:empty{display:none}
+button.newev .ej{text-align:center}
+.big3 button,.big3 label.bigb{text-align:center}.big3 .ej{text-align:center}
+button.role-btn .ej small{margin-left:0}
+.tabs button .ck{margin-right:0}
+/* 大会を開くボタン（矢印はなし） */
+button.go,.list .it.tour button.go{padding:11px 24px}
+.pff{padding:8px 13px 5px}
+.kchips button{line-height:1.2;padding-top:2px}
+button.role-btn{padding:20px 16px 24px}
+button.startbig .en{text-indent:0}
+.knsel{display:flex;flex-wrap:wrap;gap:8px}.knsel button{margin:0}
