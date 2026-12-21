@@ -374,10 +374,24 @@ function snsCrown(g, cx, cy, s, col) {
   g.fillRect(-50, 38, 100, 12); [[-56, -32], [0, -47], [56, -32]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); });
   g.restore();
 }
+// 表示中の画像をZIP1つにまとめて保存（1枚ずつだと「保存しますか？」が毎回出るため）
+async function snsZip() {
+  try {
+    const files = await withBusy(async () => {
+      const its = snsItems(), out = [];
+      for (let i = 0; i < its.length; i++) {
+        const b = await new Promise(r => its[i].make().toBlob(r, 'image/png'));
+        out.push({ path: String(i + 1).padStart(2, '0') + '_' + KP.safeName(its[i].name.replace(/[&#'　]+/g, '_')) + '.png', data: new Uint8Array(await b.arrayBuffer()) });
+      }
+      return out;
+    });
+    KP.download(KP.zip(files), (T.event.name || 'RESULTS') + '_インスタ用画像.zip', 'application/zip');
+  } catch (e) { toast('保存できませんでした：' + e.message, 6000); }
+}
 // インスタ用画像の一覧：全クラスのときは先頭にまとめ2枚（LEFT→RIGHT）、そのあと1クラスずつ
 function snsItems() {
   const sum = ONLY ? [] : SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => ({ make: () => snsSummary(hd), name: '全クラス_' + hd }));
-  return sum.concat(list().map(c => ({ make: () => snsCanvas(c), name: shortTitle(c) })));
+  return sum.concat(leftFirst(list()).map(c => ({ make: () => snsCanvas(c), name: shortTitle(c) })));
 }
 function roundRect(g, x, y, w, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function fitTextL(g, s, x, y, maxW, size, wt, F) { let z = size; do { g.font = `${wt} ${z}px ${F}`; z -= 2; } while (g.measureText(s).width > maxW && z > 14); g.fillText(s, x, y); }
@@ -391,7 +405,7 @@ function bar() {
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const it of snsItems()) { download(it.make(), it.name); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: snsZip }, '表示中の画像をすべて保存'),
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
