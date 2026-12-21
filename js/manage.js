@@ -229,17 +229,39 @@ function entryFormBox() {
       h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr('エントリーフォーム', u) }, 'QR'))];
 }
 const handEn = d => /レフト/.test(d.hand) ? 'LEFT' : /ライト/.test(d.hand) ? 'RIGHT' : d.hand;
-function pMatch(p) { return !pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch)); }
+// 出場のしかたの印：DOUBLE ENTRY＝同じ腕で2クラス以上／LEFT ONLY・RIGHT ONLY＝片腕だけ
+function pFlags(p) {
+  const ds = SETUP.divisions.filter(d => d.entrants.includes(p.id));
+  const L = ds.filter(d => /レフト/.test(d.hand)).map(d => d.group), R = ds.filter(d => /ライト/.test(d.hand)).map(d => d.group);
+  const f = [];
+  if (L.length > 1 || R.length > 1) f.push('W');
+  if (L.length && !R.length) f.push('L'); else if (R.length && !L.length) f.push('R');
+  return f;
+}
+const P_FLAG = { W: ['DOUBLE ENTRY', '同じ腕で2クラス以上'], L: ['LEFT ONLY', 'レフトだけ'], R: ['RIGHT ONLY', 'ライトだけ'] };
+let pFlag = '';
+function pMatch(p) { return (!pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch))) && (!pFlag || pFlags(p).some(f => pFlag === 'ONE' ? f === 'L' || f === 'R' : f === pFlag)); }
+// 印をタップ：その選手が出ているクラスを全部見せる
+function pFlagPop(p) {
+  const ds = leftFirst(SETUP.divisions.filter(d => d.entrants.includes(p.id)));
+  return modal(close => [h('h3', null, p.name), h('div', { class: 'pfl' }, pFlags(p).map(f => h('span', { class: 'pfm f-' + f }, P_FLAG[f][0], h('small', null, P_FLAG[f][1])))),
+    h('div', { class: 'list' }, ds.map(d => h('div', { class: 'it' }, h('div', null, h('b', null, d.group), h('div', { class: 't' }, d.hand + 'ハンド'))))),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { onclick: () => close() }, 'CLOSE'))]);
+}
 function pRow(p, cls) {
-  return h('button', { class: 'pr', onclick: () => editPlayer(p) },
+  const fl = pFlags(p);
+  return h('div', { class: 'pr', role: 'button', tabindex: '0', onclick: () => editPlayer(p) },
     h('span', { class: 'pn' }, h('b', null, p.name), p.kana ? h('small', null, p.kana) : null),
-    h('span', { class: 'pt' }, p.team || '無所属'), cls || null);
+    h('span', { class: 'pt' }, h('span', { class: 'tm' }, p.team || '無所属'), fl.length ? h('span', { class: 'pfs', onclick: e => { e.stopPropagation(); pFlagPop(p); } }, fl.map(f => h('span', { class: 'pfm f-' + f }, P_FLAG[f][0]))) : null), cls || null);
 }
 function playerList() {
   const divs = leftFirst(SETUP.divisions.slice()), nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
   const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
   const vb = (k, en) => h('button', { class: pView === k ? 'on' : '', onclick: () => { pView = k; render(true); } }, en);
-  const bar = (...x) => h('div', { class: 'pbar' }, q, h('div', { class: 'seg' }, vb('class', 'BY CLASS'), vb('all', 'ALL')), ...x);
+  const cnt = k => SETUP.players.filter(p => pFlags(p).some(f => k === 'ONE' ? f === 'L' || f === 'R' : f === k)).length;
+  const fb = (k, mk, ja) => h('button', { class: 'pff' + (pFlag === k ? ' on' : ''), onclick: () => { pFlag = pFlag === k ? '' : k; render(true); } }, h('span', { class: 'pfm f-' + k }, mk), h('b', null, cnt(k)));
+  const flt = h('div', { class: 'pfbar' }, fb('W', 'DOUBLE ENTRY', ''), fb('L', 'LEFT ONLY', ''), fb('R', 'RIGHT ONLY', ''));
+  const bar = (...x) => [h('div', { class: 'pbar' }, q, h('div', { class: 'seg' }, vb('class', 'BY CLASS'), vb('all', 'ALL')), ...x), flt];
   const head = secH('PLAYERS', SETUP.players.length + '名・エントリー ' + nEnt + '件');
   if (!SETUP.players.length) return [head, h('div', { class: 'box muted' }, 'まだ選手がいません')];
   if (pView === 'all') {
@@ -257,19 +279,19 @@ function playerList() {
   let lastG = '';
   const out = [];
   groups.forEach(g => {
-    const ps = g.ps.filter(pMatch); if (pSearch && !ps.length) return;
-    const open = pSearch ? true : pOpen.has(g.k);
+    const ps = g.ps.filter(pMatch), narrow = pSearch || pFlag; if (narrow && !ps.length) return;
+    const open = narrow ? true : pOpen.has(g.k);
     if (g.d && g.d.group !== lastG) { lastG = g.d.group; out.push(h('div', { class: 'pgrp' }, g.d.group)); }
     if (!g.d) out.push(h('div', { class: 'pgrp' }, 'クラス未登録'));
     out.push(h('div', { class: 'pcls' + (open ? ' open' : '') },
-      h('button', { class: 'pch', onclick: () => { if (pSearch) return; pOpen.has(g.k) ? pOpen.delete(g.k) : pOpen.add(g.k); render(true); } },
+      h('button', { class: 'pch', onclick: () => { if (pSearch || pFlag) return; pOpen.has(g.k) ? pOpen.delete(g.k) : pOpen.add(g.k); render(true); } },
         h('span', { class: 'ar', 'aria-hidden': 'true' }, '▸'),
         h('span', { class: 'hn' }, g.d ? handEn(g.d) : 'NO CLASS', g.d ? h('small', null, g.d.hand + 'ハンド') : null),
         g.d && g.d.fixed ? h('span', { class: 'chip fx' }, '確定') : null,
-        h('span', { class: 'cnt' }, (pSearch ? ps.length + ' / ' : '') + g.ps.length, h('small', null, '名'))),
+        h('span', { class: 'cnt' }, (pSearch || pFlag ? ps.length + ' / ' : '') + g.ps.length, h('small', null, '名'))),
       open ? h('div', { class: 'plist' }, ps.map(p => pRow(p))) : null));
   });
-  return [head, bar(pSearch ? null : tog), out.length ? out : h('div', { class: 'box muted' }, '見つかりません')];
+  return [head, bar(pSearch || pFlag ? null : tog), out.length ? out : h('div', { class: 'box muted' }, '見つかりません')];
 }
 async function importMenu(file) {
   const it = (k, t, d) => h('button', { class: 'mi', onclick: () => { if (k === 'file') { close0(null); file.click(); } else close0(k); } }, h('b', null, t), h('span', { class: 'cd' }, d));
