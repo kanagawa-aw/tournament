@@ -201,6 +201,53 @@ function colLabels(b, inBlock) {
   const lb = b.lbCols.map((_, i) => i === lbn - 1 ? (inBlock ? '敗者復活ブロック決勝' : '敗者復活決勝') : '敗者復活 ' + (i + 1) + '回戦');
   return { wb, lb };
 }
+// ===== BYEを出さない表（noBye：ツールで組み合わせを作ったクラス） =====
+// 対戦相手がいない試合は表に出さず、1回戦がない選手は2回戦の枠に最初から名前を出す。試合ID（W1…・L1…）も、出ている試合だけで数える。
+// 中のデータ（試合のつながり・結果の保存）は今までと同じ。取り込んだ表（12/20など）は noBye がないので、今までどおりBYEも出る
+function slimOf(c) {
+  if (!c || !c.noBye) return null;
+  const n = {}, M = {}, id = {};
+  c.matches.forEach(m => { M[m.id] = m; n[m.id] = m.slots.filter(s => s[0] === 'n' || (s[0] === 'b' ? S && S.walkins && S.walkins[c.id + '|' + m.id] : n[s[1]] >= (s[0] === 'w' ? 1 : 2))).length; });
+  const show = x => n[x] == null || n[x] > 1;
+  // 出ない試合を飛ばして、その枠に来る選手・試合までたどる
+  const via = s => { while (s && (s[0] === 'w' || s[0] === 'l') && !show(s[1])) { const m = M[s[1]]; s = s[0] === 'l' ? null : m.slots.find(x => x[0] === 'n' || ((x[0] === 'w' || x[0] === 'l') && n[x[1]] >= (x[0] === 'w' ? 1 : 2))); } return s || ['b']; };
+  // 2回戦から出る選手の、もとの枠 [試合ID, 上下]
+  const seat = (mid, i) => { let s = M[mid].slots[i]; while (s && s[0] === 'w' && !show(s[1])) { const m = M[s[1]], k = m.slots.findIndex(x => x[0] === 'n'); if (k >= 0) return [m.id, k]; s = m.slots.find(x => x[0] === 'w' && n[x[1]] >= 1); } return s && s[0] === 'n' ? [mid, i] : null; };
+  blocksOf(c).forEach(b => [['W', b.wbCols], ['L', b.lbCols]].forEach(([p, cols]) => { let k = 0; cols.flat().forEach(x => { if (show(x)) id[x] = p + (++k); }); }));
+  // 出る試合だけの列。次の試合が2つ以上先の列にある試合は、すぐ手前の列に置く（線が別の試合をまたがないように）
+  const cols = cs => {
+    const out = cs.map(col => col.filter(show)), at = {}; out.forEach((col, i) => col.forEach(x => { at[x] = i; }));
+    for (let i = out.length - 1; i > 0; i--) Object.keys(at).filter(x => at[x] === i).forEach(x => M[x].slots.map(via).forEach(v => { if (v[0] === 'w' && at[v[1]] != null && at[v[1]] < i - 1) at[v[1]] = i - 1; }));
+    const all = cs.flat().filter(show);
+    return out.map((_, i) => all.filter(x => at[x] === i)).filter(col => col.length);
+  };
+  return { show, via, seat, id, cols };
+}
+// BYEを出さない表の縦の並び：つながる試合がない試合に上から場所を取り（0,1,2…）、次の試合はその真ん中に置く。[{試合ID: {ci: 列, u: 縦の位置}}, 場所の数]
+function slimPlace(c, cols, via) {
+  const at = {}, pos = {}; let n = 0; cols.forEach((col, ci) => col.forEach(id => { at[id] = ci; }));
+  const put = id => {
+    if (pos[id]) return pos[id].u;
+    const src = matchById(c, id).slots.map(via).filter(s => s[0] === 'w' && at[s[1]] != null).map(s => put(s[1]));
+    pos[id] = { ci: at[id], u: src.length ? src.reduce((a, y) => a + y, 0) / src.length : n++ }; return pos[id].u;
+  };
+  cols.slice().reverse().forEach(col => col.forEach(put));
+  return [pos, n];
+}
+// 印刷用：出ている試合だけの表に直したもの（1回戦がない選手は、2回戦の枠に名前が入る）
+function slimClass(c) {
+  const s = slimOf(c), bl = b => Object.assign({}, b, { wbCols: s.cols(b.wbCols), lbCols: s.cols(b.lbCols) });
+  return Object.assign({}, c, { noBye: false, blocks: blocksOf(c).map(bl), qual: qualOf(c), matches: c.matches.filter(m => s.show(m.id) || ['M', 'F'].includes(m.br)).map(m => Object.assign({}, m, { slots: m.slots.map(s.via) })) });
+}
+// 画面に出す試合ID（A-・B- は付けない）
+function dispId(c, id) { const s = slimOf(c); return (s && s.id[id]) || String(id).replace(/^[AB]-/, ''); }
+// 選手の位置（組み合わせを変えたかの見比べ用）。noBye は表の大きさが変わっても、同じ場所なら同じ値
+function posOf(b) {
+  const r = {};
+  ((b || {}).matches || []).forEach(m => (m.slots || []).forEach((s, i) => { if (!s || s[0] !== 'n') return; const x = b.noBye && /^([AB]-)?W(\d+)$/.exec(m.id); if (!x) { r[s[1]] = m.id + ':' + i; return; }
+    const cnt = b.matches.filter(y => y.br === 'W' && y.rnd === 1 && y.id.startsWith(x[1] || 'W')).length; r[s[1]] = (x[1] || '') + ((+x[2] - 1) * 2 + i) / (cnt * 2); }));
+  return r;
+}
 // クラス内のブロック（NOVICEはA・Bの2つ、それ以外は1つ）
 function blocksOf(c) { return c.blocks || [{ name: '', wbCols: c.wbCols, lbCols: c.lbCols }]; }
 function firstRoundIds(c) { return blocksOf(c).flatMap(b => b.wbCols[0]); }
@@ -225,7 +272,7 @@ function matchCard(c, m, opt) {
     return h('div', { class: 'pr p' }, p.src + ' の' + (p.t === 'w' ? '勝者' : '敗者'));
   });
   const el = h('div', { class: 'mc st-' + r.status + (tb ? ' on' : '') + (opt.onclick ? ' click' : ''), 'data-id': m.id },
-    h('div', { class: 'mid' }, h('b', null, m.id), r.invalid ? h('span', { class: 'err' }, '要確認') : null),
+    h('div', { class: 'mid' }, h('b', null, dispId(c, m.id)), r.invalid ? h('span', { class: 'err' }, '要確認') : null),
     rows, tb ? h('div', { class: 'tb' }, 'テーブル' + tb + ' 試合中') : null);
   if (opt.onclick) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id]));
   return el;

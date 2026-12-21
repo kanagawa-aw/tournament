@@ -4,7 +4,18 @@ const BK = { W: 210, H: 58, GX: 56, GY: 14, HEAD: 30 };
 function bkSection(c, cols, labels, opt) {
   const pos = {}, cards = [], lines = [];
   let maxY = 0;
-  cols.forEach((col, ci) => {
+  const sl = slimOf(c);
+  if (sl) {
+    // BYEを出さない表：線でつながる試合の真ん中に置く
+    cols = sl.cols(cols);
+    const [pl] = slimPlace(c, cols, sl.via);
+    Object.keys(pl).forEach(id => { pos[id] = { x: pl[id].ci * (BK.W + BK.GX) + 34, y: pl[id].u * (BK.H + BK.GY) }; });
+    cols.flat().forEach(id => {
+      const m = matchById(c, id), { x, y } = pos[id];
+      m.slots.map(sl.via).forEach(v => { const p = v[0] === 'w' && pos[v[1]]; if (p) lines.push([p.x + BK.W, p.y + BK.H / 2, x, y + BK.H / 2]); });
+      maxY = Math.max(maxY, y + BK.H); cards.push(bkCard(c, m, x, y, opt));
+    });
+  } else cols.forEach((col, ci) => {
     const x = ci * (BK.W + BK.GX) + 34;
     let prev = -Infinity;
     col.forEach(id => {
@@ -42,7 +53,7 @@ function bkCard(c, m, x, y, opt) {
   });
   const chk = !!(r.invalid && opt && opt.unitCtl); // 試合進行：前の試合の結果を訂正して、入っていた結果が合わなくなった試合
   const el = h('div', { class: 'bk-m st-' + r.status + (tb || act ? ' on' : '') + (r.status === 'ready' ? ' rd' : '') + (act ? ' act' : '') + (saving ? ' saving' : '') + (chk ? ' chk' : ''), style: `left:${x}px;top:${y}px`, 'data-id': m.id },
-    h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, m.id.replace(/^[AB]-/, ''))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : chk ? h('div', { class: 'bk-tb chk' }, '⚠ 要確認') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
+    h('div', { class: 'bk-id' }, opt && opt.order && opt.order[m.id] ? h('span', { class: 'bk-no' }, opt.order[m.id]) : null, h('span', null, dispId(c, m.id))), h('div', { class: 'bk-box' }, rows), saving ? h('div', { class: 'bk-tb sv' }, '保存中…') : chk ? h('div', { class: 'bk-tb chk' }, '⚠ 要確認') : act ? h('div', { class: 'bk-tb' }, '● 競技中') : tb ? h('div', { class: 'bk-tb' }, '● 試合中') : null);
   const noTap = ['bye', 'void', 'skip'].includes(r.status) // 対戦相手がいない試合は押せない
     || !!(opt && opt.unitCtl && matchLocked(c, m.id)); // 試合進行：STARTを押す前の試合は押せない
   if (opt && opt.onclick && (!noTap || opt.tapAll)) el.addEventListener('click', () => opt.onclick(c, m, RS[c.id][m.id])); else el.classList.add('notap');
@@ -50,13 +61,14 @@ function bkCard(c, m, x, y, opt) {
 }
 // ブロック決勝などは、わかりやすい名前で出す
 function bkSrcLabel(c, src, t) {
+  const sl = slimOf(c); if (sl) { const v = sl.via([t, src]); if (v[0] === 'w' || v[0] === 'l') { t = v[0]; src = v[1]; } }
   const wl = t === 'w' ? '勝者' : '敗者';
   for (const b of (c.blocks || [])) {
     const w = b.wbCols[b.wbCols.length - 1][0], l = b.lbCols[b.lbCols.length - 1][0], n = b.name || (c.blocks && c.blocks.length > 1 ? 'AB'[c.blocks.indexOf(b)] + 'ブロック' : '');
     if (c.blocks.length > 1 && src === w) return n + ' 本戦の' + wl;
     if (c.blocks.length > 1 && src === l) return n + ' 敗者復活の' + wl;
   }
-  return src + ' の' + wl;
+  return (sl ? dispId(c, src) : src) + ' の' + wl;
 }
 // 試合順の番号：ブロックごと（A・Bは同時進行なので別々に1から）。決勝ラウンドはAB合同→決勝の順で続けて数える。BYEや相手のいない試合は数えない
 // 印刷表の番号（試合データの no）があればそれを使う。なければ（当日に組み合わせを変えたクラスなど）マッスルゲート大会の決まりで数える：
@@ -157,11 +169,12 @@ function classView(c, opt) {
   }
   bs.forEach((b, bi) => {
     if (multi && bi !== pg || split && pg === 1) return;
+    const sl = slimOf(c); if (sl) b = Object.assign({}, b, { wbCols: sl.cols(b.wbCols), lbCols: sl.cols(b.lbCols) });
     const L = colLabels(b, multi), p = ''; // ブロック名はページの切り替えに出ている
     const wb = b.wbCols.slice(), wl = L.wb.slice();
     if (!multi && !split && !c.mCols && c.fCols) { c.fCols[0].filter(id => bkFShow(c, id)).forEach((id, i) => { wb.push([id]); wl.push(i ? '決勝 2戦目' : '決勝'); }); }
     secs.push(h('div', { class: 'bk-t' }, ej('WINNERS BRACKET', '本戦')), bkSection(c, wb, wl, opt));
-    secs.push(h('div', { class: 'bk-t' }, ej('LOSERS BRACKET', '敗者復活戦')), bkSection(c, b.lbCols, L.lb, opt));
+    if (b.lbCols.length) secs.push(h('div', { class: 'bk-t' }, ej('LOSERS BRACKET', '敗者復活戦')), bkSection(c, b.lbCols, L.lb, opt));
   });
   if (split && pg === 1) {
     const cols = [], lb = [];

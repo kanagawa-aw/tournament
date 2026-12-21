@@ -136,31 +136,31 @@ const other = (r, name) => r.parts.map(p => p.k === 'n' ? p.name : null).find(x 
 // 棄権（W.O.）：棄権した選手をタップ → 相手の不戦勝として記録（表では棄権した選手に棒線）
 async function setWalkover(c, m, quit) {
   const r = RS[c.id][m.id], win = other(r, quit);
-  const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '棄権： ', h('b', null, quit), h('br'), '勝者（不戦勝）： ', h('b', null, win), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
+  const ok = await askOk(shortTitle(c) + '　' + dispId(c, m.id), h('p', { style: 'font-size:18px' }, '棄権： ', h('b', null, quit), h('br'), '勝者（不戦勝）： ', h('b', null, win), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
   if (!ok) return;
-  await runQuick(api('result', { c: c.id, id: m.id, w: win, wo: 1, clearTable: true, msg: shortTitle(c) + ' ' + m.id + '：' + quit + ' 棄権・' + win + ' 不戦勝' }), '記録しました');
+  await runQuick(api('result', { c: c.id, id: m.id, w: win, wo: 1, clearTable: true, msg: shortTitle(c) + ' ' + dispId(c, m.id) + '：' + quit + ' 棄権・' + win + ' 不戦勝' }), '記録しました');
 }
 async function setResult(c, m, name, clearTable) {
   const r = RS[c.id][m.id];
-  const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
+  const ok = await askOk(shortTitle(c) + '　' + dispId(c, m.id), h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
   if (!ok) return;
-  await runQuick(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + m.id + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
+  await runQuick(api('result', { c: c.id, id: m.id, w: name, clearTable: !!clearTable, msg: shortTitle(c) + ' ' + dispId(c, m.id) + '：' + name + ' 勝ち（vs ' + other(r, name) + '）' }), '記録しました');
 }
-function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + m.id + ' 開始' }), 'テーブル' + n + 'に入れました'); }
+function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + dispId(c, m.id) + ' 開始' }), 'テーブル' + n + 'に入れました'); }
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
 async function editMatch(c, m, r) {
   if (SAVING.has(c.id + '|' + m.id)) { toast('この試合は保存中です。少しお待ちください'); return; }
   if (matchLocked(c, m.id)) { toast('STARTを押してから入力してください'); return; }
   await modal(close => {
-    const kids = [h('h3', null, shortTitle(c) + '　' + m.id)];
+    const kids = [h('h3', null, shortTitle(c) + '　' + dispId(c, m.id))];
     const names = r.parts.map(p => p.k === 'n' ? p.name : null);
-    kids.push(h('div', null, r.parts.map(p => h('div', { class: 'row' }, p.k === 'n' ? h('b', null, p.name) : h('span', { class: 'muted' }, p.k === 'p' ? p.src + ' の' + (p.t === 'w' ? '勝者' : '敗者') + '待ち' : (p.k === 'e' ? '相手なし' : ''))))));
+    kids.push(h('div', null, r.parts.map(p => h('div', { class: 'row' }, p.k === 'n' ? h('b', null, p.name) : h('span', { class: 'muted' }, p.k === 'p' ? bkSrcLabel(c, p.src, p.t) + '待ち' : (p.k === 'e' ? '相手なし' : ''))))));
     if (r.status === 'ready' || r.status === 'done') {
       if (r.invalid) kids.push(h('p', { class: 'err' }, '⚠ 要確認：前の試合の結果が変わりました。勝者をもう一度選んでください'));
       kids.push(h('div', { class: 'sec-h' }, '勝った選手をタップ（訂正もここ）'));
       names.filter(Boolean).forEach(nm => kids.push(h('div', { class: 'win-tap' + (r.winner === nm ? ' cur' : ''), onclick: async () => { close(); await setResult(c, m, nm, true); } }, h('div', { class: 'wn' }, nm), r.winner === nm ? h('div', { class: 'wk' }, '現在の勝者') : null)));
       kids.push(h('div', { class: 'sec-h' }, ej('W.O.', '棄権した選手をタップ（相手の不戦勝）')), h('div', { class: 'row' }, names.filter(Boolean).map(nm => h('button', { class: 'wo-btn' + (r.wo && r.loser === nm ? ' cur' : ''), onclick: async () => { close(); await setWalkover(c, m, nm); } }, nm))));
-      if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
+      if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + dispId(c, m.id) + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + dispId(c, m.id) + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
     }
     if (!['ready', 'done'].includes(r.status)) kids.push(h('p', { class: 'muted' }, r.status === 'wait' ? 'この試合は、前の試合の結果待ちです。' : r.status === 'bye' ? '対戦相手がいないため、自動で勝ち上がりです。' : r.status === 'skip' ? '全勝の選手がF1に勝ったため、2戦目はありません。' : '選手がいない枠です。'));
     kids.push(h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => close() }, 'CLOSE')));
@@ -176,7 +176,7 @@ function chgDiv(id) { const d = SETUP && (SETUP.divisions || []).find(x => x.id 
 // 印刷表（当日最初の変更の前）と比べて、クラス移動してきた選手(mv)・位置が変わった選手(pos)
 function chgMarks(id) {
   const d = chgDiv(id), mk = {}; if (!d || !d.base || !d.bracket) return mk;
-  const B = {}; d.bracket.matches.forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') B[s[1]] = m.id + ':' + i; }));
+  const B = posOf(d.bracket);
   Object.keys(B).forEach(n => { if (!(n in d.base)) mk[n] = chgWasIn(n, id, SETUP.divisions, true) ? 'mv' : 'new'; else if (d.base[n] !== B[n]) mk[n] = 'pos'; });
   return mk;
 }
@@ -262,9 +262,9 @@ function tabWalk() {
         const v = (inp.value || '').trim();
         if (!v) return toast('名前を入れてください');
         if (playersOf(c).includes(v) && v !== cur) return toast('同じ名前の選手がすでにいます');
-        delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: v, msg: shortTitle(c) + ' ' + m.id + '：飛び入り ' + v + ' を登録' }), '登録しました');
+        delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: v, msg: shortTitle(c) + ' ' + dispId(c, m.id) + '：飛び入り ' + v + ' を登録' }), '登録しました');
       } }, cur ? 'CHANGE' : 'REGISTER'),
-      cur ? h('button', { onclick: async () => { if (await askOk('飛び入りを取り消します', h('p', null, cur + ' を削除して、BYEに戻します。'), '取り消す')) { delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: '', msg: shortTitle(c) + ' ' + m.id + '：飛び入り ' + cur + ' を取り消し' }), '取り消しました'); } } }, '取り消す') : null)));
+      cur ? h('button', { onclick: async () => { if (await askOk('飛び入りを取り消します', h('p', null, cur + ' を削除して、BYEに戻します。'), '取り消す')) { delete draft.walk[key]; run(api('walkin', { c: c.id, id: m.id, name: '', msg: shortTitle(c) + ' ' + dispId(c, m.id) + '：飛び入り ' + cur + ' を取り消し' }), '取り消しました'); } } }, '取り消す') : null)));
   }
   return out;
 }

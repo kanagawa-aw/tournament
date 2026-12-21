@@ -24,9 +24,14 @@ function shTW(s, fs, wt) { // 文字の幅（pt）
 }
 function shTitle(c) { return c.title.replace(/(ライト|レフト)(?!ハンド)/, '$1ハンド'); }
 
+// ツールで組んだ表（noBye）の寸法：出ている試合の数に合わせて決める
+function shSlimP(bh, tab) { const nm = Math.min(15, bh * 0.36), cd = Math.min(20.2, bh * 0.44, tab * 0.92); return { tab, bh, nm, kn: nm * 0.6, bye: nm * 0.8, id: Math.min(10.2, bh * 0.25), vert: nm * 0.8, cd, cf: cd * 0.65, cf2: cd * 0.6, lab: Math.max(5.5, Math.min(7.4, nm * 0.55)) }; }
+
 function sheetSVG2(c, opt) {
   opt = opt || {};
-  const FILLED = !!opt.filled, R = RS[c.id], bs = blocksOf(c), order = bkOrder(c);
+  const slim = !!c.noBye, src0 = c, order = bkOrder(c), sid = id => dispId(src0, id);
+  if (slim) c = slimClass(c);
+  const FILLED = !!opt.filled, R = RS[c.id], bs = blocksOf(c);
   const out = [], e = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const f = n => Math.round(n * 100) / 100;
   const T = (x, y, s, fs, o) => { o = o || {}; out.push(`<text x="${f(x)}" y="${f(y)}" font-size="${fs}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.b ? ' font-weight="700"' : ''}${o.fill ? ` fill="${o.fill}"` : ''}>${e(s)}</text>`); };
@@ -68,7 +73,7 @@ function sheetSVG2(c, opt) {
       if (win) TC(wl + g.ww - 3, cy, '◯', P.nm * 0.9, { a: 'end', b: true });
     });
     // 黒い部分：試合番号（上）と試合順（下の白丸）。試合順のない試合（BYEなど）は縦書き
-    const id = m.id.replace(/^[AB]-/, ''), cx = tx + g.tw / 2, no = order[m.id];
+    const id = sid(m.id), cx = tx + g.tw / 2, no = order[m.id];
     if (no) {
       const est = [...id].reduce((a, ch) => a + (ch === 'W' ? 0.92 : ch === 'L' ? 0.57 : ch === 'M' ? 0.85 : 0.59), 0);
       const fs = Math.min(P.id, (g.tw - 2.2) / est);
@@ -115,7 +120,7 @@ function sheetSVG2(c, opt) {
     m.slots.forEach((s, k) => {
       if (s[0] !== 'l' && !(nov && s[0] === 'w' && m.br === 'M')) return;
       if (s[0] === 'w' && pos0Has(s[1])) return;
-      const txt = (s[1].replace(/^[AB]-/, '')) + (s[0] === 'l' ? ' 敗者' : ' 勝者');
+      const txt = sid(s[1]) + (s[0] === 'l' ? ' 敗者' : ' 勝者');
       const wl = side === 'L' ? g.x + g.tw : g.x;
       if (P.labLeft) TC(g.x - 3, g.y + (k ? g.h * 3 / 4 : g.h / 4) + 0.01 * P.lab, txt, P.lab, { a: 'end', fill: '#4d4d4d' });
       else if (k === 0) T(wl + (nov ? 1 : 2), g.y - (nov ? 1.92 : 2.5), txt, P.lab, { fill: '#4d4d4d' });
@@ -131,12 +136,43 @@ function sheetSVG2(c, opt) {
     };
   };
   const nov = bs.length > 1;
+  // 予選結果・最終結果
+  const resultBoxes = () => {
+    const px = 994.6, pw = 170;
+    const head = (y, s) => { rect(px, y, pw, 24, { fill: '#000', sw: 0 }); TC(px + pw / 2, y + 12, s, 13, { a: 'middle', b: true, fill: '#fff' }); };
+    const row = (y, s, who) => { rect(px, y, pw, 38, { sw: 1.4 }); rect(px, y, 54, 38, { fill: '#000', sw: 0 }); TC(px + 27, y + 19, s, 12, { a: 'middle', b: true, fill: '#fff' }); if (who) { let fs = 13; while (slim && fs > 6 && shTW(who, fs, 700) > pw - 66) fs -= 0.25; TC(px + 60, y + 19, who, fs, { b: true }); } };
+    head(74, '予選結果'); row(104, '全勝', qAll); row(150, '1敗', qOne);
+    head(210, '最終結果'); row(240, '優勝', pl.first); row(286, '準優勝', pl.second); row(332, '3位', pl.third);
+  };
   // タイトル帯
   rect(18, 15.8, 1154.6, 31, { fill: '#000', sw: 0 });
   if (!nov) { T(30, 39.65, shTitle(c), 24, { b: true, fill: '#fff' }); T(1160, 36.94, evTitle(true).replace('　', ' '), 13, { a: 'end', b: true, fill: '#fff' }); }
   else { T(32.4, 39.28, shTitle(c), 22, { b: true, fill: '#fff' }); T(1158, 34.78, evTitle(true).replace('　', ' '), 13, { a: 'end', b: true, fill: '#fff' }); }
 
-  if (!nov) {
+  const none = s => s, headT = (x, y, w, s, fs) => { while (fs > 4.5 && shTW(s, fs, 700) > w) fs -= 0.25; TC(x, y, s, fs, { a: 'middle', b: true }); };
+  if (!nov && slim) {
+    // BYEを出さない表：高さいっぱいに、名前がいちばん大きく入る間隔で並べる
+    const b = bs[0], H = colHead(b, false), hasL = b.lbCols.length > 0, [wu] = slimPlace(c, b.wbCols, none), [lu] = slimPlace(c, b.lbCols, none);
+    const wq = b.wbCols[b.wbCols.length - 1][0], lq = hasL ? b.lbCols[b.lbCols.length - 1][0] : '';
+    const low = (u, q, pitch, bh) => Math.max(u[q].u * pitch + bh + 54, ...Object.values(u).map(p => p.u * pitch + bh)); // 決勝進出欄まで入れた高さ
+    let pitch = 82.5, bh = 0;
+    for (;; pitch -= 0.25) { bh = Math.min(58, pitch * 0.76); if (pitch < 8 || 98 + low(wu, wq, pitch, bh) + (hasL ? 52 + low(lu, lq, pitch, bh) : 0) <= 826) break; }
+    const P = shSlimP(bh, Math.max(11, Math.min(22, bh * 0.46))), tw = P.tab; P.labLeft = true;
+    const tree = (cols, u, x0, x1, top, mw) => { const g = 38, w = Math.min(mw, (x1 - x0 + g) / cols.length - g) - tw, pos = {}; Object.keys(u).forEach(id => { pos[id] = { x: x0 + u[id].ci * (w + tw + g), y: top + u[id].u * pitch, w }; }); return pos; };
+    const lt = 98 + low(wu, wq, pitch, bh) + 52, wpos = tree(b.wbCols, wu, 32, 968, 98, 230), lpos = tree(b.lbCols, lu, 66, 1172, lt, 200);
+    const part = (cols, pos, u, title, y, hs, who, lb) => {
+      T(26, y - 26.7, title, 14, { b: true });
+      cols.forEach((col, ci) => { const p = pos[col[0]]; headT(p.x + (tw + p.w) / 2, y - 14, p.w + tw + 30, hs[ci], 11.5); });
+      conns(cols, pos, tw, bh, 'L'); pos0Has = id => !!pos[id];
+      cols.flat().forEach(id => { const p = pos[id], m = matchById(c, id), g = { x: p.x, y: p.y, tw, ww: p.w, h: bh, side: 'L' }; box(m, g, P, 5); lbLabel(m, g, P, 'L', false); });
+      const p = pos[cols[cols.length - 1][0]], fy = p.y + bh + 18, cxm = p.x + tw + p.w / 2, tb = Math.min(62, (tw + p.w) * 0.42);
+      line([[cxm, p.y + bh], [cxm, fy]], 0.6); finalist(p.x, fy, tw + p.w, 34, tb, ['決勝進出', lb], Math.min(9, tb * 0.2));
+      if (who) { let fs = 12; while (fs > 6 && shTW(who, fs, 700) > tw + p.w - tb - 10) fs -= 0.25; TC(p.x + tb + 6, fy + 17, who, fs, { b: true }); }
+    };
+    part(b.wbCols, wpos, wu, '■ 本戦', 98, H.wb, qAll, '（全勝）');
+    if (hasL) part(b.lbCols, lpos, lu, '■ 敗者復活戦', lt, H.lb, qOne, '（1敗）');
+    resultBoxes();
+  } else if (!nov) {
     const b = bs[0], Pn = b.P || c.P || b.wbCols[0].length * 2, P = SHP[Pn];
     if (!P) return null; // 想定外の大きさ（今回の大会にはない）
     const H = colHead(b, false), tw = P.tab;
@@ -159,14 +195,15 @@ function sheetSVG2(c, opt) {
       finalist(p.x, fy, tw + w, 34, 62, ['決勝進出', lb], 9);
       if (who) TC(p.x + 62 + 6, fy + 17, who, 12, { b: true });
     });
-    // 予選結果・最終結果
-    const px = 994.6, pw = 170;
-    const head = (y, s) => { rect(px, y, pw, 24, { fill: '#000', sw: 0 }); TC(px + pw / 2, y + 12, s, 13, { a: 'middle', b: true, fill: '#fff' }); };
-    const row = (y, s, who) => { rect(px, y, pw, 38, { sw: 1.4 }); rect(px, y, 54, 38, { fill: '#000', sw: 0 }); TC(px + 27, y + 19, s, 12, { a: 'middle', b: true, fill: '#fff' }); if (who) TC(px + 60, y + 19, who, 13, { b: true }); };
-    head(74, '予選結果'); row(104, '全勝', qAll); row(150, '1敗', qOne);
-    head(210, '最終結果'); row(240, '優勝', pl.first); row(286, '準優勝', pl.second); row(332, '3位', pl.third);
+    resultBoxes();
   } else {
-    const N = SHN, tw = N.tab, M = 1190.6;
+    let N = SHN, su = null;
+    if (slim) { // BYEを出さない表：出ている試合の数に合わせて、間隔と大きさを決める
+      su = bs.map(b => [slimPlace(c, b.wbCols, none), slimPlace(c, b.lbCols, none)]);
+      const lw = Math.max(...su.map(x => x[0][1])), ll = Math.max(1, ...su.map(x => x[1][1])), pw = Math.min(60, 402 / lw), pl2 = Math.min(67, 272 / ll), bh = Math.min(36, pw * 0.8, pl2 - 15);
+      N = Object.assign({}, SHN, shSlimP(bh, Math.max(9, Math.min(14, bh * 0.42))), { wbPitch: pw, lbPitch: pl2, lab: 6 }); N.nm = Math.min(10.5, N.nm);
+    }
+    const tw = N.tab, M = 1190.6;
     const pos = {};
     T(18, 67.7, 'Aブロック', 15, { b: true }); T(1172.6, 67.7, 'Bブロック', 15, { a: 'end', b: true });
     T(595.3, 66.56, '■ 本戦', 12, { a: 'middle', b: true }); T(595.3, 516.56, '■ 敗者復活戦', 12, { a: 'middle', b: true });
@@ -174,11 +211,12 @@ function sheetSVG2(c, opt) {
       const side = bi === 0 ? 'L' : 'R', H = colHead(b, true);
       const xsW = [N.wb1X].concat(N.wbX), wsW = [N.wb1W - tw].concat(N.wbX.map(() => N.wbW - tw));
       const xsL = N.lbX, wsL = N.lbX.map(() => N.lbW - tw);
-      const wp = layout(b.wbCols, xsW, wsW, N.wbTop, N.wbPitch, N.bh), lp = layout(b.lbCols, xsL, wsL, N.lbTop, N.lbPitch, N.bh);
+      const fit = (cols, u, top, pitch, mw) => { const g = 13, x1 = 520.3, w = Math.min(mw, (x1 - 23.3 + g) / cols.length - g) - tw, o = {}; Object.keys(u).forEach(id => { o[id] = { x: x1 - (cols.length - u[id].ci) * (w + tw + g) + g, y: top + u[id].u * pitch, w }; }); return o; };
+      const wp = slim ? fit(b.wbCols, su[bi][0][0], N.wbTop, N.wbPitch, 140) : layout(b.wbCols, xsW, wsW, N.wbTop, N.wbPitch, N.bh), lp = slim ? fit(b.lbCols, su[bi][1][0], N.lbTop, N.lbPitch, 120) : layout(b.lbCols, xsL, wsL, N.lbTop, N.lbPitch, N.bh);
       const mir = p => side === 'L' ? p : Object.assign({}, p, { x: M - p.x - tw - p.w });
       [wp, lp].forEach(o => Object.keys(o).forEach(k => { o[k] = mir(o[k]); pos[k] = o[k]; }));
-      b.wbCols.forEach((col, ci) => { const p = wp[col[0]]; TC(p.x + (tw + p.w) / 2, 87.23 - 0.38 * N.hW, H.wb[ci], N.hW, { a: 'middle', b: true }); });
-      b.lbCols.forEach((col, ci) => { const p = lp[col[0]]; TC(p.x + (tw + p.w) / 2, 526.85 - 0.38 * N.hL, H.lb[ci], N.hL, { a: 'middle', b: true }); });
+      b.wbCols.forEach((col, ci) => { const p = wp[col[0]]; if (slim) headT(p.x + (tw + p.w) / 2, 84, p.w + tw + 10, H.wb[ci], 9); else TC(p.x + (tw + p.w) / 2, 87.23 - 0.38 * N.hW, H.wb[ci], N.hW, { a: 'middle', b: true }); });
+      b.lbCols.forEach((col, ci) => { const p = lp[col[0]]; if (slim) headT(p.x + (tw + p.w) / 2, 526, p.w + tw + 10, H.lb[ci], 9); else TC(p.x + (tw + p.w) / 2, 526.85 - 0.38 * N.hL, H.lb[ci], N.hL, { a: 'middle', b: true }); });
       conns(b.wbCols, wp, tw, N.bh, side, N.gap / 2); conns(b.lbCols, lp, tw, N.bh, side, N.gap / 2);
       b.wbCols.flat().forEach(id => { const p = wp[id]; box(matchById(c, id), { x: p.x, y: p.y, tw, ww: p.w, h: N.bh, side }, N, 4); });
       pos0Has = id => !!lp[id];
@@ -190,15 +228,15 @@ function sheetSVG2(c, opt) {
       const m = matchById(c, id); if (!m) return;
       TC(mid, hy - 0.38 * (id === 'M1' ? N.hW : N.hL), head, id === 'M1' ? N.hW : N.hL, { a: 'middle', b: true });
       rect(mid - 7, tabY, 14, 14, { fill: '#000', sw: 0 }); TC(mid, tabY + 7, id, 8, { a: 'middle', b: true, fill: '#fff' });
-      rect(cx, by, cw, N.bh, { sw: 1 }); line([[cx, by + N.bh / 2], [cx + cw, by + N.bh / 2]], 0.6);
+      rect(cx, by, cw, SHN.bh, { sw: 1 }); line([[cx, by + SHN.bh / 2], [cx + cw, by + SHN.bh / 2]], 0.6);
       m.slots.forEach((s, k) => {
-        const nm = nameOf(m, k), cy = by + (k ? N.bh * 3 / 4 : N.bh / 4), r = R[m.id];
-        if (nm) { const win = FILLED && r && r.status === 'done' && r.winner === nm; if (win) out.push(`<rect x="${f(cx + .5)}" y="${f(by + k * N.bh / 2 + .5)}" width="${cw - 1}" height="${N.bh / 2 - 1}" fill="#dedede"/>`); nameText(cx + 4, cy, cw - 8 - (win ? 12 : 0), nm, N); if (win) TC(cx + cw - 3, cy, '◯', 9, { a: 'end', b: true }); }
+        const nm = nameOf(m, k), cy = by + (k ? SHN.bh * 3 / 4 : SHN.bh / 4), r = R[m.id];
+        if (nm) { const win = FILLED && r && r.status === 'done' && r.winner === nm; if (win) out.push(`<rect x="${f(cx + .5)}" y="${f(by + k * SHN.bh / 2 + .5)}" width="${cw - 1}" height="${SHN.bh / 2 - 1}" fill="#dedede"/>`); nameText(cx + 4, cy, cw - 8 - (win ? 12 : 0), nm, N); if (win) TC(cx + cw - 3, cy, '◯', 9, { a: 'end', b: true }); }
         if (s[0] === 'w' && pos[s[1]]) { // ブロック決勝からの線
           const src = pos[s[1]], sy = src.y + N.bh / 2, fromL = src.x < mid, sx = fromL ? src.x + tw + src.w : src.x, tx = fromL ? cx : cx + cw, mx = (sx + tx) / 2;
           line([[sx, sy], [mx, sy], [mx, cy], [tx, cy]]);
         } else if (s[0] === 'w' || s[0] === 'l') {
-          T(cx + 1, k ? by + N.bh + N.lab * 1.08 : by - 1.92, s[1].replace(/^[AB]-/, '') + (s[0] === 'w' ? ' 勝者' : ' 敗者'), N.lab, { fill: '#4d4d4d' });
+          T(cx + 1, k ? by + SHN.bh + N.lab * 1.08 : by - 1.92, sid(s[1]) + (s[0] === 'w' ? ' 勝者' : ' 敗者'), N.lab, { fill: '#4d4d4d' });
         }
       });
     };

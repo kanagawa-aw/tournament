@@ -9,7 +9,10 @@ let DE = null;          // ためている変更 { rev, ed: 設定のコピー, 
 let deSwap = null;      // SWAP の1人目 { div, mid, i, name }
 
 // 試合ID（NOVICEは「Aブロック W1」のようにブロック名も）
-function deMid(id) { return String(id).replace(/^([AB])-/, '$1ブロック '); }
+function deMid(id, d) {
+  if (d && d.bracket && d.bracket.noBye) { const c = Object.assign({ id: d.id }, d.bracket), s = slimOf(c), pre = /^[AB]-/.test(id) ? id[0] + 'ブロック ' : ''; if (s.id[id]) return pre + s.id[id]; const nx = c.matches.find(m => s.show(m.id) && m.slots.some((x, i) => (s.seat(m.id, i) || [])[0] === id)); return nx ? pre + (s.id[nx.id] || nx.id) : pre + '1回戦'; }
+  return String(id).replace(/^([AB])-/, '$1ブロック ');
+}
 function deStart() { if (!DE) DE = { rev: SETUP.rev, ed: clone(SETUP), ops: [], divs: new Set() }; return DE; }
 function deDiv(id) { return (DE ? DE.ed : SETUP).divisions.find(x => x.id === id); }
 function deMatch(d, mid) { return d.bracket.matches.find(m => m.id === mid); }
@@ -44,6 +47,14 @@ function deSync(ed, d) {
   // 試合順の番号（印刷の番号）は残す。試合の組み方が変わったブロックだけ、表示のときに決まりで振り直す（bkOrder）
   b.edited = Date.now();
 }
+// ツールで組み合わせを作ったクラス（noBye）への追加：入れる場所は抽選の決まりで選ぶ。枠が埋まっていれば表を大きくする。入れた試合IDを返す（入れられなければ空）
+function deSeat(d, name) {
+  if (deNoAdd(d.id)) return '';
+  const o = DE.ed.divisions.find(x => x.group === d.group && x.hand !== d.hand && x.bracket);
+  const r = Bracket.addPlayer(d.bracket, name, o && o.bracket, n => deTeams(n).join('・'), mid => !deLock(d.id, mid));
+  return r ? r.mid : '';
+}
+const deRoom = d => d.bracket.noBye ? !deNoAdd(d.id) : deOpenByes(d).length > 0;
 function deOp(d, msg) { DE.divs.add(d.id); DE.ops.push(msg); }
 // 一覧（ENTRIES の CHANGES）用の記録。UPDATE でクラスと一緒に保存される（CANCEL・UNDO なら消える）
 function deEv(d, rec) { (d.events = d.events || []).push(Object.assign({ t: Date.now() }, rec)); }
@@ -79,7 +90,7 @@ async function deRename(d, mid, i) {
 function deRemove(d, mid, i) {
   const m = deMatch(d, mid), name = m.slots[i][1];
   deEv(d, { k: 'absent', name, kana: deKana(d, name) });
-  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す・欠場（' + deMid(mid) + ' はBYE）'); if (f) deOp(d, f);
+  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す・欠場' + (d.bracket.noBye ? '' : '（' + deMid(mid) + ' はBYE）')); if (f) deOp(d, f);
   return name;
 }
 // 1回戦で相手がいなくなった選手（相手BYE）の隣の試合がシード（相手BYE）なら、そのシードを空いた枠へ移す
@@ -93,6 +104,7 @@ function deFill(d, mid) {
   if (!sm || !(sm.br === 'W' && sm.rnd === 1) || sm.slots.filter(x => x[0] === 'n').length !== 1 || deLock(d.id, sm.id)) return '';
   const k = sm.slots.findIndex(x => x[0] === 'n'), who = sm.slots[k][1], vi = m.slots.findIndex(x => x[0] === 'b');
   m.slots[vi] = sm.slots[k]; sm.slots[k] = ['b'];
+  if (d.bracket.noBye) return ''; // 表の上では動いて見えない（どちらも2回戦から）
   deEv(d, { k: 'pos', name: who, kana: deKana(d, who), from: deMid(sm.id), at: deMid(mid) });
   return deTitle(d) + '：' + who + ' を ' + deMid(sm.id) + ' から ' + deMid(mid) + ' へ移す（空いた枠に入れる）';
 }
@@ -150,7 +162,7 @@ async function deAdd(d, mid, i) {
       tm = h('input', { type: 'text', placeholder: 'チーム（なければ空）', style: 'width:100%;margin-top:6px' });
     const mv = h('select', { style: 'width:100%' }, h('option', { value: '' }, '―'), others.map(x => h('optgroup', { label: deTitle(x) }, (x.bracket.names || []).map(n => h('option', { value: x.id + '|' + n }, n)))));
     setTimeout(() => nm.focus(), 50);
-    return [h('h3', { class: 'en-h' }, 'ADD'), h('div', { class: 'muted' }, deTitle(d) + '　' + deMid(mid) + ' のBYEに入れます'),
+    return [h('h3', { class: 'en-h' }, 'ADD'), h('div', { class: 'muted' }, deTitle(d) + (mid ? '　' + deMid(mid) + ' のBYEに入れます' : '')),
       h('div', { class: 'muted', style: 'margin-top:10px' }, '新しい選手（飛び入りなど）'), nm, kn, tm,
       others.length ? h('div', { class: 'muted', style: 'margin-top:12px' }, 'ほかのクラスから移す（検量・クラス間違いなど）') : null, others.length ? mv : null,
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri en', onclick: () => close({ name: nm.value.replace(/\s+/g, ''), kana: kn.value.replace(/\s+/g, ''), team: tm.value.trim(), from: mv.value }) }, 'ADD'), h('button', { onclick: () => close(null) }, 'CANCEL'))];
@@ -165,7 +177,8 @@ async function deAdd(d, mid, i) {
     const fi = fm.slots.findIndex(s => s[0] === 'n' && s[1] === name);
     deEv(f, { k: 'move', name, kana: deKana(f, name), to: d.id });
     fm.slots[fi] = ['b']; const fl = deFill(f, fm.id); deSync(DE.ed, f); deOp(f, deTitle(f) + '：' + name + ' を ' + deTitle(d) + ' へ移す'); if (fl) deOp(f, fl);
-    deSet(d, mid, i, ['n', name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(f) + ' から移す（' + deMid(mid) + '）');
+    if (mid) deSet(d, mid, i, ['n', name]); else mid = deSeat(d, name);
+    deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(f) + ' から移す（' + deMid(mid, d) + '）');
     return;
   }
   if (!r.name) return;
@@ -175,13 +188,14 @@ async function deAdd(d, mid, i) {
   else { if (r.kana) p.kana = r.kana; if (r.team) p.team = r.team; }
   d.bracket.kana = d.bracket.kana || {}; if (r.kana) d.bracket.kana[r.name] = r.kana;
   deEv(d, { k: 'add', name: r.name, kana: r.kana || p.kana || '' });
-  deSet(d, mid, i, ['n', r.name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + r.name + ' を追加（' + deMid(mid) + '）');
+  if (mid) deSet(d, mid, i, ['n', r.name]); else mid = deSeat(d, r.name);
+  deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + r.name + ' を追加（' + deMid(mid, d) + '）');
 }
 async function deMove(d, mid, i) {
   const name = deMatch(d, mid).slots[i][1];
   // 移し先：同じ腕のクラスを先に、反対の腕のクラスはその下（申し込みの左右間違いにも対応）
   const all = DE.ed.divisions.filter(x => x.id !== d.id && x.fixed && x.bracket), same = all.filter(x => x.hand === d.hand), opp = all.filter(x => x.hand !== d.hand);
-  const btn = x => { const n = deOpenByes(x).length; return h('button', { disabled: !n, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close0(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, n ? '空き' + n : '空きなし')); };
+  const btn = x => { const n = deOpenByes(x).length, ok = deRoom(x); return h('button', { disabled: !ok, style: 'width:100%;text-align:left;margin:3px 0', onclick: () => close0(x.id) }, deTitle(x) + '　', h('small', { class: 'muted' }, x.bracket.noBye ? (ok ? '' : '開始済み') : n ? '空き' + n : '空きなし')); };
   let close0 = null;
   const r = await modal(close => { close0 = close; return [h('h3', { class: 'en-h' }, 'MOVE CLASS'), h('div', { class: 'muted' }, name + ' を移すクラス'),
     h('div', { class: 'list' }, same.map(btn), opp.length ? h('div', { class: 'muted', style: 'margin:12px 0 2px' }, (d.hand === 'ライト' ? 'レフト' : 'ライト') + 'ハンドのクラス') : null, opp.map(btn)),
@@ -189,10 +203,11 @@ async function deMove(d, mid, i) {
   if (!r) return;
   const t = deDiv(r);
   if ((t.bracket.names || []).includes(name)) return toast(name + ' は ' + deTitle(t) + ' にもう入っています', 4000);
-  const bm = dePickBye(t, name); if (!bm) return toast(deTitle(t) + ' に空いている枠がありません（組み直しが必要です）', 6000);
+  const slim = t.bracket.noBye, bm = slim ? null : dePickBye(t, name); if (!slim && !bm) return toast(deTitle(t) + ' に空いている枠がありません（組み直しが必要です）', 6000);
   deEv(d, { k: 'move', name, kana: deKana(d, name), to: t.id });
   deSet(d, mid, i, ['b']); const fl = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(t) + ' へ移す'); if (fl) deOp(d, fl);
-  bm.slots[bm.slots.findIndex(s => s[0] === 'b')] = ['n', name]; deSync(DE.ed, t); deOp(t, deTitle(t) + '：' + name + ' を ' + deTitle(d) + ' から移す（' + deMid(bm.id) + '）');
+  let at = bm && bm.id; if (bm) bm.slots[bm.slots.findIndex(s => s[0] === 'b')] = ['n', name]; else at = deSeat(t, name);
+  deSync(DE.ed, t); deOp(t, deTitle(t) + '：' + name + ' を ' + deTitle(d) + ' から移す（' + deMid(at, t) + '）');
 }
 function deDoSwap(d, mid, i) {
   const a = deSwap; deSwap = null;
@@ -271,28 +286,31 @@ function deClearReprint(id) { saveSetup(ed => { const x = ed.divisions.find(y =>
 
 // ---------- 画面 ----------
 function deTap(d, m) {
-  const D = deDiv(d.id), mm = deMatch(D, m.id);
-  if (!(m.br === 'W' && m.rnd === 1)) return toast('変えられるのは1回戦の枠です');
-  const lk = deLock(d.id, m.id); if (lk) return toast(lk, 4000);
+  const D = deDiv(d.id), sl = slimOf(Object.assign({ id: D.id }, D.bracket));
+  // この試合に最初から名前が出ている枠 [1回戦の試合ID, 上下]
+  const seats = sl ? m.br === 'W' ? m.slots.map((_, i) => sl.seat(m.id, i)).filter(Boolean) : [] : m.br === 'W' && m.rnd === 1 ? [[m.id, 0], [m.id, 1]] : [];
+  if (!seats.length) return toast(sl ? '変えられるのは、最初の試合の選手です' : '変えられるのは1回戦の枠です');
+  const lk = seats.map(x => deLock(d.id, x[0])).find(Boolean); if (lk) return toast(lk, 4000);
   modal(close => {
     const act = (label, fn, cls) => h('button', { class: (cls || '') + ' en', onclick: async () => { close(); deStart(); const D2 = deDiv(d.id); await fn(D2); if (DE && !DE.ops.length) DE = null; render(true); } }, label);
-    const rows = mm.slots.map((s, i) => {
+    const rows = seats.map(([mid, i]) => {
+      const s = deMatch(D, mid).slots[i];
       const nc = deNoChange(d.id);
-      if (deSwap) return h('div', { class: 'de-row' }, h('b', null, s[0] === 'n' ? s[1] : 'BYE'), act('SWAP HERE', D2 => deDoSwap(D2, m.id, i), 'pri'));
+      if (deSwap) return h('div', { class: 'de-row' }, h('b', null, s[0] === 'n' ? s[1] : 'BYE'), act('SWAP HERE', D2 => deDoSwap(D2, mid, i), 'pri'));
       if (s[0] === 'n') return h('div', { class: 'de-row' }, h('b', null, s[1]),
-        h('div', { class: 'row', style: 'margin:4px 0 0' }, act('EDIT NAME', D2 => deRename(D2, m.id, i)), act('SWAP', () => { deSwap = { div: d.id, mid: m.id, i, name: s[1] }; toast('入れ替える相手の枠をタップしてください', 4000); }),
-          nc ? null : act('MOVE CLASS', D2 => deMove(D2, m.id, i)), nc ? null : act('REMOVE', D2 => deRemove(D2, m.id, i), 'danger')));
+        h('div', { class: 'row', style: 'margin:4px 0 0' }, act('EDIT NAME', D2 => deRename(D2, mid, i)), act('SWAP', () => { deSwap = { div: d.id, mid, i, name: s[1] }; toast('入れ替える相手の枠をタップしてください', 4000); }),
+          nc ? null : act('MOVE CLASS', D2 => deMove(D2, mid, i)), nc ? null : act('REMOVE', D2 => deRemove(D2, mid, i), 'danger')));
       const na = deNoAdd(d.id);
-      return h('div', { class: 'de-row' }, h('b', { class: 'muted' }, 'BYE'), na ? null : h('div', { class: 'row', style: 'margin:4px 0 0' }, act('＋ADD', D2 => deAdd(D2, m.id, i), 'pri')));
+      return h('div', { class: 'de-row' }, h('b', { class: 'muted' }, 'BYE'), na ? null : h('div', { class: 'row', style: 'margin:4px 0 0' }, act('＋ADD', D2 => deAdd(D2, mid, i), 'pri')));
     });
-    return [h('h3', null, deTitle(D) + '　' + deMid(m.id)), deSwap ? h('p', { class: 'muted' }, deSwap.name + ' と入れ替えます') : null, rows,
+    return [h('h3', null, deTitle(D) + '　' + deMid(m.id, D)), deSwap ? h('p', { class: 'muted' }, deSwap.name + ' と入れ替えます') : null, rows,
       h('div', { class: 'row', style: 'margin-top:12px' }, deSwap ? h('button', { onclick: () => { deSwap = null; close(); } }, 'STOP') : null, h('button', { onclick: () => close() }, 'CLOSE'))];
   });
 }
 // 確定済みクラスの表（変更中はためている内容で表示）
 // 変更前と比べて、クラス移動してきた選手(mv)・同じクラス内で位置が変わった選手(pos)
 // 変更中は UPDATE 前と比べる。UPDATE 後は、当日最初の変更の前（印刷表の状態）と比べる
-function dePos(d) { const r = {}; ((d.bracket || {}).matches || []).forEach(m => (m.slots || []).forEach((s, i) => { if (s && s[0] === 'n') r[s[1]] = m.id + ':' + i; })); return r; }
+function dePos(d) { return posOf(d.bracket); }
 function deMarks(dd) {
   const o = SETUP.divisions.find(x => x.id === dd.id), mk = {};
   if (!dd.bracket) return mk;
@@ -324,6 +342,7 @@ function deView(d0) {
     h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: deUpdate }, 'UPDATE'), h('button', { class: 'en', onclick: deDiscard }, 'CANCEL'))));
   warn.forEach(x => out.push(h('div', { class: 'err' }, '⚠ ' + x)));
   if (deSwap) out.push(h('p', { class: 'muted' }, 'SWAP：' + deSwap.name + ' と入れ替える枠をタップ'));
+  if (d.bracket.noBye && !deNoAdd(d.id)) out.push(h('div', { class: 'row' }, h('button', { class: 'pri en', onclick: async () => { deStart(); await deAdd(deDiv(d.id), null, 0); if (DE && !DE.ops.length) DE = null; render(true); } }, '＋ADD')));
   const mk0 = deMarks(d); out.push(deLegend(mk0));
   out.push(classView(c, { onclick: (cc, m) => deTap(d, m), preview: true, tapAll: true, mark: mk0 }));
   // MOVE CLASS などで一緒に変わるクラスの、変更後の表も下に並べる
