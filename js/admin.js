@@ -283,7 +283,7 @@ function tabLog() {
 // ---------- 描画 ----------
 const STAFF_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状']];
 const ADMIN_TABS = [['setup', 'SETUP', '大会設定'], ['players', 'ENTRIES', 'エントリー'], ['brackets', 'DRAW', '組み合わせ'], ['publish', 'PUBLISH', '公開'], ['kit', 'EVENT KIT', '大会運営キット']];
-const DAY_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状'], ['outputs', 'RESULTS', '結果・印刷']];
+const DAY_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状'], ['changes', 'CHANGES', '欠場・変更'], ['outputs', 'RESULTS', '結果・印刷']];
 // 準備の各手順が終わっているか（タブに ✓）
 function stepDone(k) {
   if (!SETUP) return false;
@@ -312,7 +312,7 @@ function render(force) {
   const adm = !STAFF && isAdm();
   const tabs = adm ? ADMIN_TABS.concat(DAY_TABS) : STAFF_TABS;
   if (!tabs.some(t => t[0] === tab)) tab = 'input';
-  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), publish: () => tabPublish(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards() };
+  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), publish: () => tabPublish(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards(), changes: () => tabChanges() };
   const tb = ([k, en, ja], n) => h('button', { class: (k === tab ? 'act' : '') + (n ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } },
     h('span', { class: 'en' }, n ? h('span', { class: 'n' }, n) : null, en, n && stepDone(k) ? h('span', { class: 'ck' }, '✓') : null), h('small', null, ja));
   const back = h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧'));

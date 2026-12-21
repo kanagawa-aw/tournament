@@ -48,15 +48,6 @@ function deOp(d, msg) { DE.divs.add(d.id); DE.ops.push(msg); }
 // 一覧（ENTRIES の CHANGES）用の記録。UPDATE でクラスと一緒に保存される（CANCEL・UNDO なら消える）
 function deEv(d, rec) { (d.events = d.events || []).push(Object.assign({ t: Date.now() }, rec)); }
 function deKana(d, name) { const p = DE.ed.players.find(x => x.name === name); return (p && p.kana) || ((d.bracket || {}).kana || {})[name] || ''; }
-// 欠場の種類を選ぶ（kinds：選べる種類、cur：今の種類）
-function evAskKind(title, sub, kinds, cur, okLabel) {
-  return modal(close => {
-    const rs = kinds.map(k => h('input', { type: 'radio', name: 'evk', value: k, checked: k === (cur || kinds[0]) }));
-    return [h('h3', { class: 'en-h' }, title), sub ? h('div', { class: 'muted' }, sub) : null,
-      h('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:8px' }, kinds.map((k, j) => h('label', { class: 'ck' }, rs[j], ej(EV_KINDS[k][0], EV_KINDS[k][1])))),
-      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'pri en', onclick: () => close((rs.find(r => r.checked) || {}).value || null) }, okLabel || 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))];
-  });
-}
 function deTitle(d) { return d.title.replace(/(ライト|レフト)$/, '$1ハンド'); }
 
 // ---------- 操作 ----------
@@ -85,11 +76,10 @@ async function deRename(d, mid, i) {
   if (old !== r.name && hitDivs[0]) deEv(hitDivs[0], { k: 'rename', name: r.name, kana: r.kana, old });
   hitDivs.forEach(x => { deSync(DE.ed, x); deOp(x, deTitle(x) + '：' + (old === r.name ? r.name + ' のよみがなを変更' : old + ' → ' + r.name)); });
 }
-async function deRemove(d, mid, i) {
+function deRemove(d, mid, i) {
   const m = deMatch(d, mid), name = m.slots[i][1];
-  const k = await evAskKind('REMOVE', deTitle(d) + '　' + name, ['noshow', 'cancel'], 'noshow', 'REMOVE'); if (!k) return;
-  deEv(d, { k, name, kana: deKana(d, name) });
-  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す・' + EV_KINDS[k][1] + '（' + deMid(mid) + ' はBYE）'); if (f) deOp(d, f);
+  deEv(d, { k: 'absent', name, kana: deKana(d, name) });
+  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す・欠場（' + deMid(mid) + ' はBYE）'); if (f) deOp(d, f);
   return name;
 }
 // 1回戦で相手がいなくなった選手（相手BYE）の隣の試合がシード（相手BYE）なら、そのシードを空いた枠へ移す

@@ -213,7 +213,6 @@ function tabPlayers() {
   return [
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
     appsBox(pend),
-    changesBox(),
     secH('PLAYERS', '登録済み ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList(),
   ];
 }
@@ -356,14 +355,14 @@ async function editPlayer(p) {
   if (!res) return;
   if (res.del) {
     if (fixedOrig.length || inUse.some(wkPlayed)) return toast('確定済みのトーナメントで試合がある（または終わった）ため削除できません', 5000);
-    // 締切後のキャンセルは CHANGES の一覧に残す（登録ミスなどは残さない）
-    const how = await modal(close => { const rs = ['cancel', 'none'].map((k, j) => h('input', { type: 'radio', name: 'delk', value: k, checked: !j }));
+    // 欠場（締切後のキャンセルも）は CHANGES の一覧に残す（登録ミスなどは残さない）
+    const how = await modal(close => { const rs = ['absent', 'none'].map((k, j) => h('input', { type: 'radio', name: 'delk', value: k, checked: !j }));
       return [h('h3', null, '選手を削除します'), h('p', null, p.name + ' を削除します。'),
-        h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('label', { class: 'ck' }, rs[0], ej('CANCELLED', '締切後キャンセルとして一覧に残す')), h('label', { class: 'ck' }, rs[1], ej('DELETE ONLY', '残さない（登録ミスなど）'))),
+        h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('label', { class: 'ck' }, rs[0], ej('ABSENT', '欠場として一覧に残す')), h('label', { class: 'ck' }, rs[1], ej('DELETE ONLY', '残さない（登録ミスなど）'))),
         h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'pri', onclick: () => close(rs.find(r => r.checked).value) }, 'DELETE'), h('button', { onclick: () => close(null) }, 'CANCEL'))]; });
     if (!how) return;
     await removeWalkins(inUse.map(d => ({ divId: d.id, id: wk(d), name: p.name })));
-    return saveSetup((ed, pv) => { if (how === 'cancel') ed.divisions.forEach(d => { if (d.entrants.includes(p.id)) (d.events = d.events || []).push({ t: Date.now(), k: 'cancel', name: p.name, kana: p.kana || '' }); }); ed.players = ed.players.filter(x => x.id !== p.id); if (pv) delete pv.players[p.id]; ed.divisions.forEach(d => { if (d.entrants.includes(p.id)) { d.entrants = d.entrants.filter(x => x !== p.id); d.bracket = null; } }); }, '選手を削除：' + p.name);
+    return saveSetup((ed, pv) => { if (how === 'absent') ed.divisions.forEach(d => { if (d.entrants.includes(p.id)) (d.events = d.events || []).push({ t: Date.now(), k: 'absent', name: p.name, kana: p.kana || '' }); }); ed.players = ed.players.filter(x => x.id !== p.id); if (pv) delete pv.players[p.id]; ed.divisions.forEach(d => { if (d.entrants.includes(p.id)) { d.entrants = d.entrants.filter(x => x !== p.id); d.bracket = null; } }); }, '選手を削除：' + p.name);
   }
   if (!res.name) return toast('氏名を入れてください');
   if (SETUP.players.some(x => x.name === res.name && x.id !== p.id)) return toast('同じ氏名の選手がいます。区別できる表記にしてください', 5000);
@@ -765,7 +764,7 @@ function tabOutputs() {
 // ---------- 欠場・キャンセル・変更の一覧（CHANGES）----------
 // 記録は各クラスの division.events。DRAW の EDIT（REMOVE・MOVE CLASS・ADD・EDIT NAME・SWAP）と、ENTRIES の選手削除で自動で残る。ここで手で足すこともできる
 function evAll() {
-  const out = []; (SETUP.divisions || []).forEach(d => (d.events || []).forEach(e => out.push(Object.assign({ div: d }, e))));
+  const out = []; (SETUP.divisions || []).forEach(d => (d.events || []).forEach(e => out.push(Object.assign({ div: d }, e, e.k === 'noshow' || e.k === 'cancel' ? { k: 'absent', k0: e.k } : {})))); // 古い種類（当日欠場・締切後キャンセル）も欠場にまとめる
   // MATCHES で W.O.（棄権・相手の不戦勝）にした試合も入れる
   if (S && S.results) Object.keys(S.results).forEach(k => { const x = S.results[k]; if (!x || !x.wo) return; const [cid, mid] = k.split('|'), d = (SETUP.divisions || []).find(y => y.id === cid), r = RS[cid] && RS[cid][mid];
     if (d && r && r.loser) out.push({ div: d, k: 'forfeit', name: r.loser, kana: kanaOf(T.byId[cid], r.loser), t: (x.t || 0) * 1000, wo: mid }); });
@@ -773,24 +772,33 @@ function evAll() {
 }
 function evTime(t) { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function evTitle(id) { const d = (SETUP.divisions || []).find(x => x.id === id); return d ? d.title : ''; }
-function changesBox() {
-  const all = evAll();
-  const head = secH('CHANGES', '欠場・キャンセル・変更 ' + all.length + '件', h('button', { class: 'ib', onclick: evAddRec }, '＋ ADD'));
-  if (!all.length) return h('div', null, head, h('div', { class: 'box muted' }, 'まだありません'));
-  const order = ['noshow', 'cancel', 'forfeit', 'move', 'add', 'rename', 'swap', 'pos'];
-  return h('div', null, head, order.map(k => {
-    const xs = all.filter(e => e.k === k); if (!xs.length) return null;
-    const abs = EV_ABS.includes(k), ppl = new Set(xs.map(e => e.name)).size;
-    return h('div', { class: 'evg' + (abs ? ' abs' : '') }, h('div', { class: 'evh' }, ej(EV_KINDS[k][0], EV_KINDS[k][1]), h('span', { class: 'n' }, ppl + '名')),
-      h('div', { class: 'list' }, xs.map(e => h('div', { class: 'it click', onclick: () => evEdit(e) },
-        h('div', null, h('b', { class: abs ? 'stk' : '' }, e.name), e.kana ? h('span', { class: 'kn' }, '　' + e.kana) : null,
-          h('div', { class: 'chips' }, h('span', { class: 'chip fx' }, e.div.title), e.to ? h('span', { class: 'chip' }, '→ ' + evTitle(e.to)) : null),
-          e.k === 'rename' && e.old ? h('div', { class: 't' }, e.old + ' → ' + e.name) : null,
-          e.k === 'swap' && e.with ? h('div', { class: 't' }, e.with + ' と入れ替え') : null,
-          e.k === 'pos' && e.at ? h('div', { class: 't' }, e.from + ' → ' + e.at) : null,
-          e.wo ? h('div', { class: 't' }, 'W.O.（' + e.wo.replace(/^([AB])-/, '$1ブロック ') + '）') : null),
-        h('span', { class: 'tm' }, evTime(e.t))))));
-  }));
+// 運営画面 EVENT DAY の CHANGES タブ：上に種類ごとの人数（タップで絞り込み）、下に新しい順の表
+let evFilter = '';
+const EV_GROUPS = [['absent', ['absent']], ['forfeit', ['forfeit']], ['move', ['move']], ['add', ['add']], ['other', ['rename', 'swap', 'pos']]];
+function evGroup(k) { const g = EV_GROUPS.find(x => x[1].includes(k)); return g ? g[0] : 'other'; }
+function evDetail(e) {
+  if (e.k === 'move') return h('span', { class: 'ev-to' }, '→ ' + evTitle(e.to));
+  if (e.wo) return 'W.O.（' + e.wo.replace(/^([AB])-/, '$1ブロック ') + '）';
+  if (e.k === 'rename' && e.old) return e.old + ' → ' + e.name;
+  if (e.k === 'swap' && e.with) return e.with + ' と入れ替え';
+  if (e.k === 'pos' && e.at) return e.from + ' → ' + e.at;
+  return '';
+}
+function tabChanges() {
+  const all = evAll().reverse(), cnt = g => all.filter(e => evGroup(e.k) === g);
+  const card = (g, en, ja) => { const xs = cnt(g), n = g === 'other' ? xs.length + '件' : new Set(xs.map(e => e.name + '|' + e.div.id)).size + '名';
+    return h('button', { class: 'ev-card ev-' + g + (evFilter === g ? ' on' : '') + (evFilter && evFilter !== g ? ' dim' : ''), onclick: () => { evFilter = evFilter === g ? '' : g; render(true); } }, h('b', { class: 'ev-n' }, n), ej(en, ja)); };
+  const list = evFilter ? all.filter(e => evGroup(e.k) === evFilter) : all;
+  return [
+    h('div', { class: 'ev-top' }, card('absent', 'ABSENT', '欠場'), card('forfeit', 'WITHDREW', '途中棄権'), card('move', 'CLASS CHANGE', 'クラス変更'), card('add', 'ADDED', '当日追加'), card('other', 'OTHER', '名前・位置')),
+    h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'ib', onclick: evAddRec }, '＋ ADD')),
+    !list.length ? h('div', { class: 'box muted' }, 'まだありません') :
+      h('div', { class: 'ev-tbl' }, h('div', { class: 'ev-tr ev-th' }, h('span', null, '日時'), h('span', null, '種類'), h('span', null, '選手'), h('span', null, 'クラス'), h('span', null, '内容')),
+        list.map(e => { const g = evGroup(e.k), abs = EV_ABS.includes(e.k);
+          return h('div', { class: 'ev-tr', onclick: () => evEdit(e) }, h('span', { class: 'ev-tm' }, evTime(e.t)), h('span', null, h('span', { class: 'ev-b ev-' + g }, EV_KINDS[e.k][1])),
+            h('span', { class: 'ev-pl' }, h('b', { class: abs ? 'stk' : '' }, e.name), e.kana ? h('small', null, e.kana) : null), h('span', { class: 'ev-cl' }, e.div.title), h('span', { class: 'ev-dt' }, evDetail(e)));
+        })),
+  ];
 }
 // 記録の種類を直す・一覧から消す（表の組み合わせは変わらない）
 async function evEdit(e) {
@@ -806,7 +814,7 @@ async function evEdit(e) {
   if (!r) return;
   if (r.del && !await askOk('一覧から消します', h('p', null, e.name + '（' + EV_KINDS[e.k][1] + '）の記録を一覧から消します。'), 'DELETE')) return;
   if (!r.del && r.k === e.k) return;
-  saveSetup(ed => { const d = ed.divisions.find(x => x.id === e.div.id); if (!d || !d.events) return; const j = d.events.findIndex(x => x.t === e.t && x.k === e.k && x.name === e.name); if (j < 0) return;
+  saveSetup(ed => { const d = ed.divisions.find(x => x.id === e.div.id); if (!d || !d.events) return; const j = d.events.findIndex(x => x.t === e.t && x.k === (e.k0 || e.k) && x.name === e.name); if (j < 0) return;
     if (r.del) d.events.splice(j, 1); else d.events[j].k = r.k; }, (r.del ? '欠場・変更の記録を削除：' : '欠場の種類を変更：') + e.name);
 }
 // 手で足す（試合が始まってからの棄権など。表の組み合わせは変えずに、運営・スタッフの表で名前に棒線を引く）
@@ -818,7 +826,7 @@ async function evAddRec() {
     const cs = h('select', { style: 'width:100%' }, h('option', { value: '' }, 'クラスを選ぶ'), divs.map(d => h('option', { value: d.id }, d.title)));
     const ps = h('select', { style: 'width:100%;margin-top:6px', disabled: true }, h('option', { value: '' }, '選手を選ぶ'));
     cs.onchange = () => { ps.innerHTML = ''; ps.append(h('option', { value: '' }, '選手を選ぶ')); const d = divs.find(x => x.id === cs.value); ps.disabled = !d; if (d) namesIn(d).forEach(n => ps.append(h('option', { value: n }, n))); };
-    const rs = EV_ABS.map((k, j) => h('input', { type: 'radio', name: 'evk3', value: k, checked: k === 'forfeit' }));
+    const rs = EV_ABS.map((k, j) => h('input', { type: 'radio', name: 'evk3', value: k, checked: k === 'absent' }));
     return [h('h3', { class: 'en-h' }, 'ADD'), cs, ps,
       h('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:8px' }, EV_ABS.map((k, j) => h('label', { class: 'ck' }, rs[j], ej(EV_KINDS[k][0], EV_KINDS[k][1])))),
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'pri en', onclick: () => close(cs.value && ps.value ? { div: cs.value, name: ps.value, k: rs.find(x => x.checked).value } : 'x') }, 'ADD'), h('button', { onclick: () => close(null) }, 'CANCEL'))];

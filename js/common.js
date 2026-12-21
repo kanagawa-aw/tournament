@@ -119,8 +119,8 @@ function normState(st) {
 }
 // 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
 // 当日の欠場・キャンセル・変更の記録（クラスごと division.events）。運営 ENTRIES の CHANGES 一覧と、運営・スタッフの表の棒線に使う
-const EV_KINDS = { noshow: ['NO SHOW', '当日欠場'], cancel: ['CANCELLED', '締切後キャンセル'], forfeit: ['WITHDREW', '途中棄権'], move: ['CLASS CHANGE', 'クラス変更'], add: ['ADDED', '当日追加'], rename: ['NAME FIX', '名前の修正'], swap: ['SWAP', '位置の入れ替え'], pos: ['POSITION', '空いた枠へ移動'] };
-const EV_ABS = ['noshow', 'cancel', 'forfeit'];
+const EV_KINDS = { absent: ['ABSENT', '欠場'], forfeit: ['WITHDREW', '途中棄権'], move: ['CLASS CHANGE', 'クラス変更'], add: ['ADDED', '当日追加'], rename: ['NAME FIX', '名前の修正'], swap: ['SWAP', '位置の入れ替え'], pos: ['POSITION', '空いた枠へ移動'] };
+const EV_ABS = ['absent', 'forfeit']; // 欠場（当日欠場・締切後キャンセルは区別しない）と途中棄権
 // 棒線を引く選手：試合が始まってからの棄権（W.O. で負けた選手、または一覧に「途中棄権」と記録した選手）。開始前の欠場・キャンセル・クラス変更は表から外すので棒線なし
 function evStruck(c, name) { return (c.events || []).some(e => e.k === 'forfeit' && e.name === name); }
 function buildT(setup) {
