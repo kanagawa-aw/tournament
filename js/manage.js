@@ -313,12 +313,18 @@ function pickBye(divId, team) {
   return (list.find(m => !tm(team) || !sameTeam(holderTeam(m), team)) || list[0]).id;
 }
 // 確定済みのクラスへの追加は、DRAW の EDIT と同じ形にする：組み合わせの BYE 枠に入れて UPDATE（START後は入れない・CHANGED/REPRINT/記録/色分け）
-function drawFree(divId) { const d = SETUP.divisions.find(x => x.id === divId); return d && d.bracket && typeof deOpenByes === 'function' && !deNoAdd(divId) ? deOpenByes(d).length : 0; }
+function drawFree(divId) { const d = SETUP.divisions.find(x => x.id === divId); return d && d.bracket && typeof deOpenByes === 'function' && !deNoAdd(divId) ? (d.bracket.noBye ? 1 : deOpenByes(d).length) : 0; }
 async function placeWalkins(items) {
   if (typeof deStart !== 'function') return;
   DE = null; deSwap = null; deStart(); const skip = [];
   items.forEach(it => {
     const d = deDiv(it.divId); if (!d || !d.bracket || (d.bracket.names || []).includes(it.name)) return;
+    if (d.bracket.noBye) { // ツールで作った表：場所は抽選の決まりで選ぶ
+      const q = DE.ed.players.find(x => x.name === it.name), mid = deSeat(d, it.name); if (!mid) { skip.push(deTitle(d)); return; }
+      if (q && q.kana) { d.bracket.kana = d.bracket.kana || {}; d.bracket.kana[it.name] = q.kana; }
+      deEv(d, { k: 'add', name: it.name, kana: (q && q.kana) || '' });
+      deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + it.name + ' を追加（' + deMid(mid, d) + '）'); return;
+    }
     const list = deNoAdd(d.id) ? [] : deOpenByes(d); if (!list.length) { skip.push(deTitle(d)); return; }
     const holder = m => (m.slots.find(x => x[0] === 'n') || [])[1];
     const m = list.find(x => !teamList(it.team).length || !sameTeam(deTeams(holder(x)).join('・'), it.team)) || list[0]; // 同じチームの選手とは1回戦で当てない
@@ -714,8 +720,9 @@ function previewView() {
   RS.__pv = resolve(c, normState({}));
   const iss = issues(d);
   const onclick = d.fixed ? null : (cc, m) => {
-    if (!(m.br === 'W' && m.rnd === 1)) return toast('入れ替えは1回戦の選手だけです');
-    pickSwap(d, m);
+    const sl = slimOf(cc), sm = sl ? { id: dispId(cc, m.id), slots: m.br === 'W' ? m.slots.map(sl.via) : [] } : m;
+    if (sl ? !sm.slots.some(s => s[0] === 'n') : !(m.br === 'W' && m.rnd === 1)) return toast('入れ替えは1回戦の選手だけです');
+    pickSwap(d, sm);
   };
   return [h('div', { class: 'row' }, h('button', { onclick: () => { preview = null; swapSel = null; render(true); } }, '← 一覧に戻る'), h('b', null, d.title + '（' + d.bracket.N + '名）'), d.fixed ? h('span', { class: 'badge' }, '確定済み') : h('button', { class: 'pri', style: 'margin-left:auto', onclick: async () => { if (await fixDiv(d)) { preview = null; swapSel = null; render(true); } } }, 'FIX')),
     iss.map(x => h('div', { class: 'err' }, x)),
