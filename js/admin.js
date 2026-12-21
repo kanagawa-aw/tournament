@@ -45,7 +45,7 @@ async function api(fn, body) {
   // 画面を止めずに、裏で順番に保存する（初期化だけは画面を止めて待つ）
   const quick = (fn === 'result' || fn === 'start') && S && body && body.c && !body.clear;
   if (quick) {
-    if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = { w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }; else delete S.results[k]; }
+    if (fn === 'result') { const k = body.c + '|' + body.id; if (body.w) S.results[k] = Object.assign({ w: body.w, t: Math.floor(Date.now() / 1000), by: me.name || '運営' }, body.wo ? { wo: 1 } : {}); else delete S.results[k]; }
     else { S.started = S.started || {}; const sk = body.c + (body.u ? ':' + body.u : ''); if (body.off) delete S.started[sk]; else S.started[sk] = Math.floor(Date.now() / 1000);
       if (body.off && body.clear) Object.keys(S.started).forEach(k => { if (k === body.c || k.startsWith(body.c + ':')) delete S.started[k]; });
       if (body.off && body.clear) Object.keys(S.results).forEach(k => { if (k.startsWith(body.c + '|')) delete S.results[k]; }); }
@@ -133,6 +133,13 @@ function viewLogin() {
 
 // ---------- 共通：試合の操作 ----------
 const other = (r, name) => r.parts.map(p => p.k === 'n' ? p.name : null).find(x => x && x !== name) || '';
+// 棄権（W.O.）：棄権した選手をタップ → 相手の不戦勝として記録（表では棄権した選手に棒線）
+async function setWalkover(c, m, quit) {
+  const r = RS[c.id][m.id], win = other(r, quit);
+  const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '棄権： ', h('b', null, quit), h('br'), '勝者（不戦勝）： ', h('b', null, win), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
+  if (!ok) return;
+  await runQuick(api('result', { c: c.id, id: m.id, w: win, wo: 1, clearTable: true, msg: shortTitle(c) + ' ' + m.id + '：' + quit + ' 棄権・' + win + ' 不戦勝' }), '記録しました');
+}
 async function setResult(c, m, name, clearTable) {
   const r = RS[c.id][m.id];
   const ok = await askOk(shortTitle(c) + '　' + m.id, h('p', { style: 'font-size:18px' }, '勝者： ', h('b', null, name), h('div', { class: 'muted' }, 'この内容で記録しますか？')), 'SAVE');
@@ -152,6 +159,7 @@ async function editMatch(c, m, r) {
       if (r.invalid) kids.push(h('p', { class: 'err' }, '⚠ 要確認：前の試合の結果が変わりました。勝者をもう一度選んでください'));
       kids.push(h('div', { class: 'sec-h' }, '勝った選手をタップ（訂正もここ）'));
       names.filter(Boolean).forEach(nm => kids.push(h('div', { class: 'win-tap' + (r.winner === nm ? ' cur' : ''), onclick: async () => { close(); await setResult(c, m, nm, true); } }, h('div', { class: 'wn' }, nm), r.winner === nm ? h('div', { class: 'wk' }, '現在の勝者') : null)));
+      kids.push(h('div', { class: 'sec-h' }, ej('W.O.', '棄権した選手をタップ（相手の不戦勝）')), h('div', { class: 'row' }, names.filter(Boolean).map(nm => h('button', { class: 'wo-btn' + (r.wo && r.loser === nm ? ' cur' : ''), onclick: async () => { close(); await setWalkover(c, m, nm); } }, nm))));
       if (S.results[c.id + '|' + m.id]) kids.push(h('div', { class: 'row' }, h('button', { onclick: async () => { close(); const ok = await askOk('結果を取り消します', h('p', null, shortTitle(c) + ' ' + m.id + ' の結果を消します。この試合より後の結果は、自動で「要確認」になる場合があります。'), '取り消す'); if (ok) runQuick(api('result', { c: c.id, id: m.id, w: null, msg: shortTitle(c) + ' ' + m.id + '：結果を取り消し' }), '取り消しました'); } }, '結果を取り消す')));
     }
     if (!['ready', 'done'].includes(r.status)) kids.push(h('p', { class: 'muted' }, r.status === 'wait' ? 'この試合は、前の試合の結果待ちです。' : r.status === 'bye' ? '対戦相手がいないため、自動で勝ち上がりです。' : r.status === 'skip' ? '全勝の選手がF1に勝ったため、2戦目はありません。' : '選手がいない枠です。'));

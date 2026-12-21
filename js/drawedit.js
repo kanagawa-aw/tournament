@@ -45,6 +45,18 @@ function deSync(ed, d) {
   b.edited = Date.now();
 }
 function deOp(d, msg) { DE.divs.add(d.id); DE.ops.push(msg); }
+// 一覧（ENTRIES の CHANGES）用の記録。UPDATE でクラスと一緒に保存される（CANCEL・UNDO なら消える）
+function deEv(d, rec) { (d.events = d.events || []).push(Object.assign({ t: Date.now() }, rec)); }
+function deKana(d, name) { const p = DE.ed.players.find(x => x.name === name); return (p && p.kana) || ((d.bracket || {}).kana || {})[name] || ''; }
+// 欠場の種類を選ぶ（kinds：選べる種類、cur：今の種類）
+function evAskKind(title, sub, kinds, cur, okLabel) {
+  return modal(close => {
+    const rs = kinds.map(k => h('input', { type: 'radio', name: 'evk', value: k, checked: k === (cur || kinds[0]) }));
+    return [h('h3', { class: 'en-h' }, title), sub ? h('div', { class: 'muted' }, sub) : null,
+      h('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:8px' }, kinds.map((k, j) => h('label', { class: 'ck' }, rs[j], ej(EV_KINDS[k][0], EV_KINDS[k][1])))),
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'pri en', onclick: () => close((rs.find(r => r.checked) || {}).value || null) }, okLabel || 'OK'), h('button', { onclick: () => close(null) }, 'CANCEL'))];
+  });
+}
 function deTitle(d) { return d.title.replace(/(ライト|レフト)$/, '$1ハンド'); }
 
 // ---------- 操作 ----------
@@ -70,11 +82,14 @@ async function deRename(d, mid, i) {
   });
   if (p.name) { p.name = r.name; p.kana = r.kana; }
   if (old !== r.name) { (DE.renames = DE.renames || []).push([old, r.name]); DE.ed.divisions.forEach(x => { if (x.base && old in x.base) { x.base[r.name] = x.base[old]; delete x.base[old]; } }); }
+  if (old !== r.name && hitDivs[0]) deEv(hitDivs[0], { k: 'rename', name: r.name, kana: r.kana, old });
   hitDivs.forEach(x => { deSync(DE.ed, x); deOp(x, deTitle(x) + '：' + (old === r.name ? r.name + ' のよみがなを変更' : old + ' → ' + r.name)); });
 }
-function deRemove(d, mid, i) {
+async function deRemove(d, mid, i) {
   const m = deMatch(d, mid), name = m.slots[i][1];
-  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す（' + deMid(mid) + ' はBYE）'); if (f) deOp(d, f);
+  const k = await evAskKind('REMOVE', deTitle(d) + '　' + name, ['noshow', 'cancel'], 'noshow', 'REMOVE'); if (!k) return;
+  deEv(d, { k, name, kana: deKana(d, name) });
+  deSet(d, mid, i, ['b']); const f = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を外す・' + EV_KINDS[k][1] + '（' + deMid(mid) + ' はBYE）'); if (f) deOp(d, f);
   return name;
 }
 // 1回戦で相手がいなくなった選手（相手BYE）の隣の試合がシード（相手BYE）なら、そのシードを空いた枠へ移す
@@ -88,6 +103,7 @@ function deFill(d, mid) {
   if (!sm || !(sm.br === 'W' && sm.rnd === 1) || sm.slots.filter(x => x[0] === 'n').length !== 1 || deLock(d.id, sm.id)) return '';
   const k = sm.slots.findIndex(x => x[0] === 'n'), who = sm.slots[k][1], vi = m.slots.findIndex(x => x[0] === 'b');
   m.slots[vi] = sm.slots[k]; sm.slots[k] = ['b'];
+  deEv(d, { k: 'pos', name: who, kana: deKana(d, who), from: deMid(sm.id), at: deMid(mid) });
   return deTitle(d) + '：' + who + ' を ' + deMid(sm.id) + ' から ' + deMid(mid) + ' へ移す（空いた枠に入れる）';
 }
 // 空いているBYEを探す（同じチームの選手と1回戦で当たらない枠を優先）
@@ -157,6 +173,7 @@ async function deAdd(d, mid, i) {
     if (!fm) return;
     if ((d.bracket.names || []).includes(name)) return toast(name + ' はこのクラスにもう入っています', 4000);
     const fi = fm.slots.findIndex(s => s[0] === 'n' && s[1] === name);
+    deEv(f, { k: 'move', name, kana: deKana(f, name), to: d.id });
     fm.slots[fi] = ['b']; const fl = deFill(f, fm.id); deSync(DE.ed, f); deOp(f, deTitle(f) + '：' + name + ' を ' + deTitle(d) + ' へ移す'); if (fl) deOp(f, fl);
     deSet(d, mid, i, ['n', name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(f) + ' から移す（' + deMid(mid) + '）');
     return;
@@ -167,6 +184,7 @@ async function deAdd(d, mid, i) {
   if (!p) { p = { id: nextId(DE.ed.players, 'p', 4), name: r.name, kana: r.kana, team: r.team }; DE.ed.players.push(p); }
   else { if (r.kana) p.kana = r.kana; if (r.team) p.team = r.team; }
   d.bracket.kana = d.bracket.kana || {}; if (r.kana) d.bracket.kana[r.name] = r.kana;
+  deEv(d, { k: 'add', name: r.name, kana: r.kana || p.kana || '' });
   deSet(d, mid, i, ['n', r.name]); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + r.name + ' を追加（' + deMid(mid) + '）');
 }
 async function deMove(d, mid, i) {
@@ -182,6 +200,7 @@ async function deMove(d, mid, i) {
   const t = deDiv(r);
   if ((t.bracket.names || []).includes(name)) return toast(name + ' は ' + deTitle(t) + ' にもう入っています', 4000);
   const bm = dePickBye(t, name); if (!bm) return toast(deTitle(t) + ' に空いている枠がありません（組み直しが必要です）', 6000);
+  deEv(d, { k: 'move', name, kana: deKana(d, name), to: t.id });
   deSet(d, mid, i, ['b']); const fl = deFill(d, mid); deSync(DE.ed, d); deOp(d, deTitle(d) + '：' + name + ' を ' + deTitle(t) + ' へ移す'); if (fl) deOp(d, fl);
   bm.slots[bm.slots.findIndex(s => s[0] === 'b')] = ['n', name]; deSync(DE.ed, t); deOp(t, deTitle(t) + '：' + name + ' を ' + deTitle(d) + ' から移す（' + deMid(bm.id) + '）');
 }
@@ -194,6 +213,7 @@ function deDoSwap(d, mid, i) {
   am.slots[a.i] = sb; bm.slots[i] = sa;
   deSync(DE.ed, d); if (A !== d) deSync(DE.ed, A);
   const nb = sb[0] === 'n' ? sb[1] : 'BYE';
+  deEv(A, { k: 'swap', name: a.name, kana: deKana(A, a.name), with: nb, to: A !== d ? d.id : undefined });
   deOp(d, deTitle(d) + '：' + a.name + ' と ' + nb + ' を入れ替え');
 }
 
@@ -299,7 +319,7 @@ function deRenKeys(pos, rn) { if (!rn || !rn.length) return pos; const out = {};
 function deLegend(mk) { return chgLegend(mk); }
 function deView(d0) {
   const d = deDiv(d0.id) || d0;
-  const cOf = dd => { const cc = splitBlocks(Object.assign({}, dd.bracket, { id: dd.id, title: deTitle(dd) + '（' + dd.bracket.N + '名）', group: dd.group, hand: dd.hand })); RS[dd.id] = resolve(cc, S || normState({})); return cc; };
+  const cOf = dd => { const cc = splitBlocks(Object.assign({}, dd.bracket, { id: dd.id, title: deTitle(dd) + '（' + dd.bracket.N + '名）', group: dd.group, hand: dd.hand, events: dd.events || [] })); RS[dd.id] = resolve(cc, S || normState({})); return cc; };
   const c = cOf(d);
   const warn = deWarn(d), mine = DE && DE.divs.has(d.id), u = deUndoData();
   const others = DE ? [...DE.divs].filter(x => x !== d.id) : [];

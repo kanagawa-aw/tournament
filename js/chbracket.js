@@ -33,8 +33,9 @@ function bkCard(c, m, x, y, opt) {
     if (p.k === 'n') {
       const isW = r.status === 'done' && p.name === r.winner, isB = r.status === 'bye', isL = r.status === 'done' && p.name !== r.winner;
       const mk = opt && opt.mark && opt.mark[p.name]; // 組み合わせ変更：クラス移動(mv)・位置が変わった(pos)
-      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : '') + (mk ? ' mk-' + mk : ''), 'data-n': p.name, },
-        h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' }, kanaOf(c, p.name)), h('span', { class: 'bk-s' }, isW ? 'W' : isL ? 'L' : ''));
+      const wo = isL && r.wo, wd = wo || evStruck(c, p.name); // 棄権した選手は棒線（W.O.＝相手の不戦勝）
+      return h('div', { class: 'bk-r' + (isW ? ' w' : '') + (isB ? ' b' : '') + (isL ? ' l' : '') + (mk ? ' mk-' + mk : '') + (wd ? ' wd' : ''), 'data-n': p.name, },
+        h('span', { class: 'bk-n' }, p.name), h('span', { class: 'bk-k' + (wd ? ' wdk' : '') }, wd ? '棄権' : kanaOf(c, p.name)), h('span', { class: 'bk-s' + (isW && r.wo ? ' wo' : '') }, isW ? (r.wo ? 'W.O.' : 'W') : isL ? 'L' : ''));
     }
     if (p.k === 'e') return h('div', { class: 'bk-r e' }, h('span', { class: 'bk-n' }, m.slots[i][0] === 'b' ? 'BYE' : '―'), h('span', { class: 'bk-s' }));
     return h('div', { class: 'bk-r p' }, h('span', { class: 'bk-n' }, bkSrcLabel(c, p.src, p.t)), h('span', { class: 'bk-s' }));

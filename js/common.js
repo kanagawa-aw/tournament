@@ -118,11 +118,16 @@ function normState(st) {
   return st;
 }
 // 大会の設定から、表示用のクラス一覧を作る（確定したトーナメントだけ）
+// 当日の欠場・キャンセル・変更の記録（クラスごと division.events）。運営 ENTRIES の CHANGES 一覧と、運営・スタッフの表の棒線に使う
+const EV_KINDS = { noshow: ['NO SHOW', '当日欠場'], cancel: ['CANCELLED', '締切後キャンセル'], forfeit: ['WITHDREW', '途中棄権'], move: ['CLASS CHANGE', 'クラス変更'], add: ['ADDED', '当日追加'], rename: ['NAME FIX', '名前の修正'], swap: ['SWAP', '位置の入れ替え'], pos: ['POSITION', '空いた枠へ移動'] };
+const EV_ABS = ['noshow', 'cancel', 'forfeit'];
+// 棒線を引く選手：試合が始まってからの棄権（W.O. で負けた選手、または一覧に「途中棄権」と記録した選手）。開始前の欠場・キャンセル・クラス変更は表から外すので棒線なし
+function evStruck(c, name) { return (c.events || []).some(e => e.k === 'forfeit' && e.name === name); }
 function buildT(setup) {
   (setup.divisions || []).forEach(d => { if (d.title) d.title = d.title.replace(/(ライト|レフト)(?!ハンド)/, '$1ハンド'); });
   SETUP = setup;
   TABLES = (setup.meta && +setup.meta.tables) || 4;
-  const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）' })).map(splitBlocks);
+  const classes = (setup.divisions || []).filter(d => d.fixed && d.bracket).map(d => Object.assign({}, d.bracket, { id: d.id, group: d.group, hand: d.hand, title: d.title + '（' + d.bracket.N + '名）', events: d.events || [] })).map(splitBlocks);
   T = { event: setup.meta || {}, classes, byId: {} };
   classes.forEach(c => T.byId[c.id] = c);
   return T;
@@ -177,7 +182,7 @@ function resolve(c, st) {
       r.status = 'skip'; r.settled = true; r.winner = cnd.winner; r.loser = cnd.loser;
     } else if (a.k === 'n' && b.k === 'n') {
       const res = st.results[c.id + '|' + m.id];
-      if (res && (res.w === a.name || res.w === b.name)) { r.winner = res.w; r.loser = res.w === a.name ? b.name : a.name; r.settled = true; r.status = 'done'; r.by = res.by; r.t = res.t; }
+      if (res && (res.w === a.name || res.w === b.name)) { r.winner = res.w; r.loser = res.w === a.name ? b.name : a.name; r.settled = true; r.status = 'done'; r.by = res.by; r.t = res.t; if (res.wo) r.wo = true; }
       else { r.status = 'ready'; if (res) r.invalid = true; }
     } else if ((a.k === 'n' && b.k === 'e') || (a.k === 'e' && b.k === 'n')) {
       r.winner = (a.k === 'n' ? a : b).name; r.settled = true; r.status = 'bye';

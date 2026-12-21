@@ -644,3 +644,13 @@ header.top .tag.rt-login{color:#d8d8d8}
 .an-card.fin button.startbig{margin:10px 0 4px;font-size:17px;padding:10px 12px}
 .an-card.fin button.startbig .sb-i{width:32px;height:32px;font-size:14px}
 .an-card.fin .row{margin-top:8px}
+
+/* 棄権（W.O.）した選手：表に棒線で残す */
+.bk-r.wd .bk-n{text-decoration:line-through;text-decoration-thickness:2px;color:#9a9da3}.bk-r .bk-k.wdk{color:#e07a7a}
+.bk-s.wo{font-size:10px;letter-spacing:0}.wo-btn{flex:1}.wo-btn.cur{border-color:#e07a7a;color:#e07a7a}
+/* ENTRIES の CHANGES 一覧 */
+.evg{margin:10px 0 4px}.evg>.evh{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-weight:700;font-size:13px}.evg>.evh small{color:var(--sub);font-weight:400}
+.evg>.evh .n{margin-left:auto;color:var(--sub);font-weight:400;font-size:12px}
+.evg .it b.stk{text-decoration:line-through;text-decoration-thickness:2px;color:#b9bcc2}
+.evg .it .tm{color:var(--sub);font-size:12px;white-space:nowrap}
+.evg.abs>.evh{color:#e07a7a}
