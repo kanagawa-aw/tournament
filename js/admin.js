@@ -11,7 +11,7 @@ function roleMark(r) {
 // ===== 運営・管理画面 =====
 let me = Object.assign({ n: 1 }, JSON.parse(lsGet('adminMe', '{}') || '{}'), { name: '' }); // 名前の入力はなし（記録は「運営」「管理」）
 let PASS = lsGet('pass', ''), ROLE = null;
-const firstTab = () => STAFF ? 'input' : 'setup'; // 運営画面は SETUP、スタッフ画面は MATCHES から
+const firstTab = () => STAFF ? 'input' : 'auto'; // スタッフ画面は MATCHES から。運営画面は大会の状態で決める（autoTab）
 let tab = firstTab(), filterCls = '', fixCls = '', walkCls = '', finCls = '', logData = null;
 // 再読み込み（⌘＋option＋R など）しても、開いていたタブ・クラスに戻す。このタブの中だけ覚える（閉じたら消える）
 // 戻すのは再読み込みのときだけ（ログイン画面などから開いたときは最初の画面）
@@ -282,7 +282,16 @@ function tabLog() {
 
 // ---------- 描画 ----------
 const STAFF_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状']];
-const ADMIN_TABS = [['setup', 'SETUP', '大会設定'], ['players', 'ENTRIES', 'エントリー'], ['brackets', 'DRAW', '組み合わせ'], ['publish', 'PUBLISH', '公開'], ['kit', 'EVENT KIT', '大会運営キット']];
+const ADMIN_TABS = [['players', 'ENTRIES', 'エントリー'], ['brackets', 'DRAW', '組み合わせ'], ['kit', 'EVENT KIT', '大会運営キット']];
+// 大会に入ったときに開くタブ：準備中はまだ終わっていない準備、試合が始まったら MATCHES、全クラス終了後は RESULTS（新しく作った大会だけ SETUP）
+function autoTab() {
+  if (!catsOf().length && !SETUP.players.length) return 'setup';
+  if (T.classes.length && T.classes.some(c => clsStarted(c))) return T.classes.every(c => classState(c) === 'done') ? 'outputs' : 'input';
+  if (!stepDone('players')) return 'players';
+  if (!stepDone('brackets')) return 'brackets';
+  const d = (SETUP.meta.date || '').replace(/\./g, '-'), now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  return d && d > today ? 'kit' : 'input';
+}
 const DAY_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状'], ['changes', 'CHANGES', '欠場・変更'], ['outputs', 'RESULTS', '結果・印刷']];
 // 準備の各手順が終わっているか（タブに ✓）
 function stepDone(k) {
@@ -290,7 +299,6 @@ function stepDone(k) {
   if (k === 'setup') return !!(SETUP.meta.name && catsOf().length);
   if (k === 'players') return SETUP.players.length > 0;
   if (k === 'brackets') { const t = SETUP.divisions.filter(d => d.fixed || d.entrants.length >= 2); return t.length > 0 && t.every(d => d.fixed); }
-  if (k === 'publish') return !!SETUP.meta.published && !(typeof pubIdx !== 'undefined' && pubIdx && pubIdx.hidden);
   return false;
 }
 // タブ：英語を大きく、下に小さく日本語
@@ -311,20 +319,23 @@ function render(force) {
   if (cselOpen && !force) return;
   const adm = !STAFF && isAdm();
   const tabs = adm ? ADMIN_TABS.concat(DAY_TABS) : STAFF_TABS;
-  if (!tabs.some(t => t[0] === tab)) tab = 'input';
-  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), publish: () => tabPublish(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards(), changes: () => tabChanges() };
+  if (tab === 'auto') tab = adm ? autoTab() : 'input';
+  if (!tabs.some(t => t[0] === tab) && !(adm && tab === 'setup')) tab = 'input';
+  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards(), changes: () => tabChanges() };
   const tb = ([k, en, ja], n) => h('button', { class: (k === tab ? 'act' : '') + (n ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } },
     h('span', { class: 'en' }, n ? h('span', { class: 'n' }, n) : null, en, n && stepDone(k) ? h('span', { class: 'ck' }, '✓') : null), h('small', null, ja));
   const back = h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧'));
+  const gear = h('button', { class: 'gear' + (tab === 'setup' ? ' act' : ''), title: 'SETUP 大会設定', onclick: () => { tab = 'setup'; render(true); window.scrollTo(0, 0); } }, h('span', { class: 'en' }, h('span', { class: 'gi', 'aria-hidden': 'true' }, '⚙'), 'SETUP'), h('small', null, '大会設定'));
   const bar = adm ? h('div', { class: 'tabs grouped' }, back, h('div', { class: 'sep' }),
     h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'PREPARE　準備'), h('div', { class: 'gb' }, ADMIN_TABS.map((t, i) => tb(t, i + 1)))), h('div', { class: 'sep' }),
-    h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))))
+    h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, DAY_TABS.map(t => tb(t, 0)))), h('div', { class: 'grp gearg' }, h('div', { class: 'gl' }, '\u00a0'), gear))
     : h('div', { class: 'tabs grouped one' }, back, h('div', { class: 'sep' }), h('div', { class: 'grp' }, h('div', { class: 'gl' }, 'EVENT DAY　当日'), h('div', { class: 'gb' }, tabs.map(t => tb(t, 0)))));
+  pubSwitch(adm);
   roleMark(isAdm() ? 'admin' : 'staff');
   renderKeep(root, () => [bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; pView = 'class'; pOpen.clear(); preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）
@@ -361,7 +372,7 @@ window.onRoute = () => {
 };
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() { viewSaved = null;
-  const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');
+  const root = $('#root'); $('#ev').textContent = ''; pubSwitch(false); homeHead('大会一覧');
   const listBox = h('div');
   const logoutRow = h('div', { class: 'row' }, h('button', { onclick: backToLogin }, ej('LOGOUT', '戻る')));
   if (isAdm()) {
@@ -401,7 +412,7 @@ function restoreBox() {
 // 新しい大会を作るページ（運営のHOMEとは別ページ）
 let newFromHome = false;
 function newEventView() {
-  $('#ev').textContent = ''; document.querySelector('header h1').replaceChildren(ej('NEW EVENT', '新規大会登録'));
+  $('#ev').textContent = ''; pubSwitch(false); document.querySelector('header h1').replaceChildren(ej('NEW EVENT', '新規大会登録'));
   $('#root').replaceChildren(h('div', { class: 'tabs' }, h('button', { onclick: () => { if (newFromHome) history.back(); else { history.replaceState(history.state, '', location.pathname); start(); } } }, tabLab('← EVENTS', '大会一覧'))), newTournamentBox(), restoreBox());
 }
 async function start() {

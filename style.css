@@ -670,3 +670,46 @@ header.top .tag.rt-login{color:#d8d8d8}
   .ev-tr>span:nth-child(1){grid-area:tm;text-align:right}.ev-tr>span:nth-child(2){grid-area:b}.ev-tr>span:nth-child(3){grid-area:pl}.ev-tr>span:nth-child(4){grid-area:cl;color:var(--sub);font-size:13px}.ev-tr>span:nth-child(5){grid-area:dt;font-size:13px}
   .ev-tr>span:nth-child(5):empty{display:none}
 }
+/* ===== 12/21 SETUPを右端の歯車へ・公開切替をヘッダーへ・ENTRIESをクラス別に ===== */
+.tabs .gearg{margin-left:auto}
+.tabs button.gear{border-color:#55585e;color:#c9c9c9}
+.tabs button.gear .gi{font-family:'Noto Sans JP',sans-serif;margin-right:5px;font-size:14px}
+.tabs button.gear.act{background:#c9c9c9;border-color:#c9c9c9;color:#1b1d21}
+header.top .pubsw{position:relative;z-index:1;display:inline-flex;margin-top:10px;border:1px solid #4b4430;border-radius:999px;overflow:hidden;background:#15171a}
+.pubsw button{border:0;border-radius:0;background:none;padding:6px 14px;font-family:var(--head);font-size:13px;letter-spacing:.12em;color:#8c8c8c;margin:0;display:inline-flex;align-items:center;gap:6px}
+.pubsw button+button{border-left:1px solid #33363c}
+.pubsw button:disabled{opacity:.5}
+.pubsw button.on{background:#e3c06b;color:#1b1d21;font-weight:700}
+.pubsw button.ps-live i{width:7px;height:7px;border-radius:50%;background:#e5484d;display:inline-block}
+.pubsw button.ps-test{color:#7fb6ff}.pubsw button.ps-test.on{background:none;color:#4a9eff;box-shadow:inset 0 0 0 2px #4a9eff;border-radius:999px}
+.seg{display:inline-flex;border:1px solid #55585e;border-radius:999px;overflow:hidden;flex:0 0 auto}
+.seg button{border:0;border-radius:0;background:none;margin:0;padding:8px 14px;font-family:var(--head);letter-spacing:.12em;font-size:14px;color:#9a9a9a}
+.seg button+button{border-left:1px solid #3a3d42}
+.seg button.on{background:var(--gold);color:#1b1d21;font-weight:700}
+.box.eform{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.box.eform a.ulink{flex:1;min-width:0;text-decoration:none}.box.eform code{font-size:12px;color:var(--gold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#b8963e66;word-break:break-all}
+.pbar2{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.pbar{display:flex;gap:8px;align-items:center;margin:0 0 6px}.pbar input{flex:1;min-width:0;margin:0}
+.pgrp{font-weight:700;font-size:15px;margin:16px 2px 4px;color:#fff}
+.pcls{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:4px 0;overflow:hidden}
+.pcls .pch{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:0;background:none;margin:0;padding:10px 12px;text-align:left;color:var(--ink)}
+.pcls .pch:hover{background:#2a2d33}
+.pcls .ar{color:var(--sub);transition:transform .15s;font-size:12px}.pcls.open .ar{transform:rotate(90deg)}
+.pcls .hn{font-family:var(--head);font-size:17px;letter-spacing:.12em;flex:1}.pcls .hn small{font-family:'Noto Sans JP',sans-serif;font-size:11px;letter-spacing:.04em;color:var(--sub);margin-left:8px}
+.pcls .cnt{font-family:var(--head);font-size:20px;color:var(--gold);letter-spacing:.04em}.pcls .cnt small{font-family:'Noto Sans JP',sans-serif;font-size:11px;margin-left:2px;color:var(--sub)}
+.pcls .chip{margin:0}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.plist.all{border:1px solid var(--line);border-radius:12px;overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.plist .pr{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;border-radius:0;margin:0;padding:8px 12px;background:var(--card);text-align:left;color:var(--ink);min-width:0}
+.plist .pr:hover{background:#2a2d33}
+.plist .pn{display:flex;align-items:baseline;gap:8px;min-width:0;max-width:100%}.plist .pn b{font-size:15px;white-space:nowrap}.plist .pn small{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist .pt{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.plist .pr .chips{margin-top:3px}
+@media(max-width:600px){
+  .tabs.grouped>.grp{order:2}.tabs .gearg{order:1!important;margin-left:auto;flex:0 0 auto!important}.tabs .gearg .gl{display:none}.tabs button.gear{padding:6px 14px}
+  header.top .pubsw{display:flex;width:100%}.pubsw button{flex:1;justify-content:center;padding:7px 4px;font-size:12px;letter-spacing:.08em}
+  .pbar{flex-wrap:wrap}.pbar input{flex:1 1 100%}.pbar>.ib{margin-left:auto}
+  .box.eform a.ulink{flex:1 1 100%;order:3}.box.eform .seg{margin-right:auto}
+  .plist .pr{padding:7px 12px}
+  .plist,.plist.all{grid-template-columns:1fr}
+}

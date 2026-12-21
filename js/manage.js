@@ -99,6 +99,7 @@ function tabSetup() {
         if (cats.some(c => c.group === g)) return toast('同じクラス・階級があります');
         saveSetup(ed => { catsOf(ed).push({ group: g }); }, 'クラスを追加：' + g);
       } }, 'ADD'))),
+    linksBox(),
     h('div', { class: 'dz' }, secH('DANGER ZONE', '初期化・削除'),
       dzRow('トーナメントを試合前に戻す', '全クラスの結果を消して、試合前の状態に戻す（選手・トーナメント表はそのまま）', 'RESET RESULTS', async () => {
         if (!await askOk('トーナメントを試合前に戻します', h('p', null, '全クラスの結果を消して、試合前の状態に戻します。選手・トーナメント表はそのままです。'), 'RESET RESULTS')) return;
@@ -200,34 +201,72 @@ function hasAnyResults() { return S && (Object.keys(S.results).length || Object.
 
 // ---------- タブ：選手登録 ----------
 function age(birth) { if (!birth || !SETUP.meta.date) return ''; const d = SETUP.meta.date.replace(/\./g, '-'); const [y, m, dd] = birth.split('-').map(Number); const [Y, M, D] = d.split('-').map(Number); if (!y || !Y) return ''; return (Y - y - ((M < m || (M === m && D < dd)) ? 1 : 0)) + '歳'; }
+let pView = 'class'; const pOpen = new Set();
 function tabPlayers() {
   if (imp) return importView();
   loadPrivate();
   const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.pdf', style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0', onchange: e => { const f = e.target.files[0]; e.target.value = ''; startImport(f); } });
-  const divs = SETUP.divisions;
   const pend = APPS.filter(a => a.st === 'new');
-  const nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
   const addCards = () => h('div', { class: 'big3 addc' }, file,
     h('button', { class: 'card2', onclick: () => importMenu(file) }, ej('IMPORT', 'エントリーデータの入ったファイルを読み込む'), h('span', { class: 'cd' }, 'Excel・CSV・PDF・Googleスプレッドシート')),
     h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
   return [
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
+    entryFormBox(),
     appsBox(pend),
-    secH('PLAYERS', '登録済み ' + SETUP.players.length + '名・エントリー ' + nEnt + '件'), playerList(),
+    playerList(),
   ];
 }
+// 申し込みフォームの受付（OPEN/CLOSED）とURL
+function entryFormBox() {
+  const eon = !!SETUP.meta.entryOpen, u = siteBase() + 'entry.html?t=' + TID;
+  return [secH('ENTRY FORM', '申し込みフォーム'),
+    h('div', { class: 'box eform' }, h('div', { class: 'seg' }, h('button', { class: eon ? 'on' : '', onclick: () => !eon && setEntry(true) }, 'OPEN'), h('button', { class: eon ? '' : 'on', onclick: () => eon && setEntry(false) }, 'CLOSED')),
+      h('a', { class: 'ulink', href: u, target: '_blank', rel: 'noopener' }, h('code', null, u.replace(/^https?:\/\//, ''))),
+      h('button', { class: 'ib', onclick: () => copyText(u) }, 'COPY'), h('button', { class: 'ib', onclick: () => showQr('エントリーフォーム', u) }, 'QR'))];
+}
+const handEn = d => /レフト/.test(d.hand) ? 'LEFT' : /ライト/.test(d.hand) ? 'RIGHT' : d.hand;
+function pMatch(p) { return !pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch)); }
+function pRow(p, cls) {
+  return h('button', { class: 'pr', onclick: () => editPlayer(p) },
+    h('span', { class: 'pn' }, h('b', null, p.name), p.kana ? h('small', null, p.kana) : null),
+    h('span', { class: 'pt' }, p.team || '無所属'), cls || null);
+}
 function playerList() {
-  const divs = SETUP.divisions;
-  const entriesOf = p => divs.filter(d => d.entrants.includes(p.id));
-  const list = SETUP.players.filter(p => !pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch)));
-  const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, style: 'flex:1;min-width:200px', oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
-  return [h('div', { class: 'row' }, q),
-    !SETUP.players.length ? h('div', { class: 'box muted' }, 'まだ選手がいません') : null,
-    h('div', { class: 'list' }, list.slice(0, 300).map(p => { const pv = PRIV && PRIV.players[p.id] || {}; return h('div', { class: 'it click', onclick: () => editPlayer(p) },
-      h('div', null, h('b', null, p.name), p.kana ? h('span', { class: 'kn' }, '　' + p.kana) : null, h('div', { class: 't' }, [p.team || '無所属', pv.birth ? pv.birth + '（' + age(pv.birth) + '）' : ''].filter(Boolean).join('　')),
-        h('div', { class: 'chips' }, entriesOf(p).map(d => h('span', { class: 'chip' + (d.fixed ? ' fx' : '') }, d.title)))),
-      h('span', { class: 'badge' }, '編集')); })),
-    list.length > 300 ? h('div', { class: 'muted' }, '検索で絞ってください（300名まで表示）') : null];
+  const divs = leftFirst(SETUP.divisions.slice()), nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
+  const q = h('input', { type: 'search', placeholder: '名前・フリガナ・チームで探す', value: pSearch, oninput: e => { pSearch = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#psearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, id: 'psearch' });
+  const vb = (k, en) => h('button', { class: pView === k ? 'on' : '', onclick: () => { pView = k; render(true); } }, en);
+  const bar = (...x) => h('div', { class: 'pbar' }, q, h('div', { class: 'seg' }, vb('class', 'BY CLASS'), vb('all', 'ALL')), ...x);
+  const head = secH('PLAYERS', SETUP.players.length + '名・エントリー ' + nEnt + '件');
+  if (!SETUP.players.length) return [head, h('div', { class: 'box muted' }, 'まだ選手がいません')];
+  if (pView === 'all') {
+    const list = SETUP.players.filter(pMatch).slice().sort((a, b) => (a.kana || a.name).localeCompare(b.kana || b.name, 'ja'));
+    const ent = p => { const g = {}; divs.filter(d => d.entrants.includes(p.id)).forEach(d => { (g[d.group] = g[d.group] || []).push(d); });
+      return h('span', { class: 'chips' }, Object.keys(g).map(k => h('span', { class: 'chip' + (g[k].every(d => d.fixed) ? ' fx' : '') }, k.replace('　', ' ') + '　' + g[k].map(d => handEn(d)[0]).join('・')))); };
+    return [head, bar(), list.length ? h('div', { class: 'plist all' }, list.map(p => pRow(p, ent(p)))) : h('div', { class: 'box muted' }, '見つかりません')];
+  }
+  const by = id => playerById(id);
+  const groups = divs.map(d => ({ k: d.id, d, ps: d.entrants.map(by).filter(Boolean) }));
+  const none = SETUP.players.filter(p => !divs.some(d => d.entrants.includes(p.id)));
+  if (none.length) groups.push({ k: '_none', ps: none });
+  const allOpen = groups.every(g => pOpen.has(g.k));
+  const tog = h('button', { class: 'ib', onclick: () => { if (allOpen) pOpen.clear(); else groups.forEach(g => pOpen.add(g.k)); render(true); } }, allOpen ? 'CLOSE ALL' : 'OPEN ALL');
+  let lastG = '';
+  const out = [];
+  groups.forEach(g => {
+    const ps = g.ps.filter(pMatch); if (pSearch && !ps.length) return;
+    const open = pSearch ? true : pOpen.has(g.k);
+    if (g.d && g.d.group !== lastG) { lastG = g.d.group; out.push(h('div', { class: 'pgrp' }, g.d.group)); }
+    if (!g.d) out.push(h('div', { class: 'pgrp' }, 'クラス未登録'));
+    out.push(h('div', { class: 'pcls' + (open ? ' open' : '') },
+      h('button', { class: 'pch', onclick: () => { if (pSearch) return; pOpen.has(g.k) ? pOpen.delete(g.k) : pOpen.add(g.k); render(true); } },
+        h('span', { class: 'ar', 'aria-hidden': 'true' }, '▸'),
+        h('span', { class: 'hn' }, g.d ? handEn(g.d) : 'NO CLASS', g.d ? h('small', null, g.d.hand + 'ハンド') : null),
+        g.d && g.d.fixed ? h('span', { class: 'chip fx' }, '確定') : null,
+        h('span', { class: 'cnt' }, (pSearch ? ps.length + ' / ' : '') + g.ps.length, h('small', null, '名'))),
+      open ? h('div', { class: 'plist' }, ps.map(p => pRow(p))) : null));
+  });
+  return [head, bar(pSearch ? null : tog), out.length ? out : h('div', { class: 'box muted' }, '見つかりません')];
 }
 async function importMenu(file) {
   const it = (k, t, d) => h('button', { class: 'mi', onclick: () => { if (k === 'file') { close0(null); file.click(); } else close0(k); } }, h('b', null, t), h('span', { class: 'cd' }, d));
@@ -696,28 +735,22 @@ async function pickSwap(d, m) {
 // ---------- タブ：公開（観客にどこまで見せるか・URL） ----------
 let pubIdx = null;
 function pubLevel() { const hid = pubIdx && pubIdx.hidden; return hid ? (SETUP.meta.test ? 'test' : 'hidden') : SETUP.meta.published ? 'live' : 'listed'; }
-function tabPublish() {
-  if (!pubIdx) API.post('list', { pass: PASS }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { });
+// 公開範囲の切り替え：大会名の横（ヘッダー）に常に出す
+function pubLoad() { if (pubIdx || pubLoad.busy) return; pubLoad.busy = true; API.post('list', { pass: PASS }, { quiet: true }).then(j => { pubIdx = (j.tournaments || []).find(x => x.id === TID) || { hidden: false }; render(true); }).catch(() => { }).finally(() => { pubLoad.busy = false; }); }
+function pubSwitch(on) {
+  const hd = document.querySelector('header.top'); if (!hd) return;
+  let el = hd.querySelector('.pubsw');
+  if (!on || !SETUP) { if (el) el.remove(); return; }
+  pubLoad();
   const lv = pubIdx ? pubLevel() : null;
-  const base = siteBase();
+  const b = (k, en) => h('button', { class: 'ps-' + k + (lv === k ? ' on' : ''), disabled: !lv, onclick: () => lv && lv !== k && setLevel(k) }, k === 'live' ? h('i', { 'aria-hidden': 'true' }) : null, en);
+  const nw = h('div', { class: 'pubsw' }, b('hidden', 'HIDDEN'), b('listed', 'LISTED'), b('live', 'LIVE'), b('test', 'TEST'));
+  if (el) el.replaceWith(nw); else hd.append(nw);
+}
+function linksBox() {
+  const lv = pubIdx ? pubLevel() : null, base = siteBase();
   const urls = [['一般ユーザー用URL', base + '?t=' + TID], ['スタッフ用URL', base + 'login/' + (lv === 'test' ? '?t=' + TID : '')], ['会場モニター画面', base + 'display.html?t=' + TID]];
-  const eon = !!SETUP.meta.entryOpen;
-  const eopt = (v, en, ja) => h('div', { class: 'vo' + (eon === v ? ' on' : ''), onclick: () => eon !== v && setEntry(v) }, h('div', { class: 'vh' }, ej(en, ja)));
-  const opt = (k, en, ja, prev, cls) => h('div', { class: 'vo' + (cls ? ' ' + cls : '') + (lv === k ? ' on' : '') + (lv ? '' : ' wait'), onclick: () => lv && lv !== k && setLevel(k) }, h('div', { class: 'vh' }, ej(en, ja)), h('div', { class: 'vp' }, h('div', { class: 'ph' }, h('div', { class: 'phh' }, 'EVENTS'), prev)));
-  return [
-    secH('VISIBILITY', '一般ユーザー・スタッフにどこまで見せるか選ぶ'),
-    h('div', { class: 'vis' },
-      opt('hidden', 'HIDDEN', '大会一覧に出さない', h('div', { class: 'ghost' }, '表示なし')),
-      opt('listed', 'LISTED', '大会名だけ一覧に出す', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'ghost' }, 'トーナメント表は見られない')]),
-      opt('live', 'LIVE', 'トーナメント表と結果も見られる', [h('div', { class: 'evc' }, SETUP.meta.name || ''), h('div', { class: 'mini' }, h('i'), h('i'), h('i'), h('i'))]),
-      opt('test', 'TEST', 'スタッフだけ入れる（テスト用）', h('div', { class: 'ghost' }, '表示なし'), 'vt')),
-    secH('ENTRY FORM', '選手の申し込みフォーム'),
-    h('div', { class: 'vis two' },
-      eopt(true, 'OPEN', '申し込みを受け付ける'), eopt(false, 'CLOSED', '受け付けない')),
-    h('div', { class: 'box urls' }, urlRow('エントリーフォーム', base + 'entry.html?t=' + TID)),
-    secH('LINKS', 'URL・QRコード'),
-    h('div', { class: 'box urls' }, urls.map(([l, u]) => urlRow(l, u))),
-  ];
+  return [secH('LINKS', 'URL・QRコード'), h('div', { class: 'box urls' }, urls.map(([l, u]) => urlRow(l, u)))];
 }
 function urlRow(l, u) {
   return h('div', { class: 'url' }, h('div', null, h('b', null, l), h('a', { class: 'ulink', href: u, target: '_blank', rel: 'noopener' }, h('code', null, u.replace(/^https?:\/\//, '')))),
@@ -771,13 +804,13 @@ function evAll() {
   return out.sort((a, b) => a.t - b.t);
 }
 function evTime(t) { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
-function evTitle(id) { const d = (SETUP.divisions || []).find(x => x.id === id); return d ? d.title : ''; }
+function evDivTitle(id) { const d = (SETUP.divisions || []).find(x => x.id === id); return d ? d.title : ''; }
 // 運営画面 EVENT DAY の CHANGES タブ：上に種類ごとの人数（タップで絞り込み）、下に新しい順の表
 let evFilter = '';
 const EV_GROUPS = [['absent', ['absent']], ['forfeit', ['forfeit']], ['move', ['move']], ['add', ['add']], ['other', ['rename', 'swap', 'pos']]];
 function evGroup(k) { const g = EV_GROUPS.find(x => x[1].includes(k)); return g ? g[0] : 'other'; }
 function evDetail(e) {
-  if (e.k === 'move') return h('span', { class: 'ev-to' }, '→ ' + evTitle(e.to));
+  if (e.k === 'move') return h('span', { class: 'ev-to' }, '→ ' + evDivTitle(e.to));
   if (e.wo) return 'W.O.（' + e.wo.replace(/^([AB])-/, '$1ブロック ') + '）';
   if (e.k === 'rename' && e.old) return e.old + ' → ' + e.name;
   if (e.k === 'swap' && e.with) return e.with + ' と入れ替え';
