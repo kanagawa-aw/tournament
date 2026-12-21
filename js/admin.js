@@ -335,7 +335,7 @@ function render(force) {
   renderKeep(root, () => [bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; pView = 'class'; pOpen.clear(); preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; pView = 'class'; pFlag = ''; pOpen.clear(); preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）

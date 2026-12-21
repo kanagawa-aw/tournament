@@ -720,3 +720,16 @@ header.top .pubsw{position:relative;z-index:1;display:inline-flex;margin-top:10p
 .avc .chip{display:inline-flex;align-items:center;gap:2px;font-size:14px;padding:3px 4px 3px 12px}
 .avc .chip button{border:0;background:none;color:inherit;padding:4px 8px;margin:0;min-height:0;font-size:15px;line-height:1}
 .plist .pt.av{color:var(--gold)}
+
+/* 出場のしかたの印（W／≠／L・R） */
+.pfs{display:inline-flex;gap:4px;cursor:pointer;flex:0 0 auto}
+.plist .pt{display:flex;align-items:center;gap:8px}.plist .pt .tm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pfm{display:inline-flex;align-items:center;justify-content:center;height:17px;padding:0 6px;border-radius:5px;border:1px solid #6b6e74;color:#c9c9c9;font-family:var(--head);font-size:11px;letter-spacing:.08em;white-space:nowrap;line-height:1;font-weight:400}
+.pfm.f-W{border-color:#b8963e;color:var(--gold)}
+.pfm small{font-family:'Noto Sans JP',sans-serif;font-size:11px;margin-left:6px;color:var(--sub)}
+.pfl{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.pfl .pfm{justify-content:flex-start;height:auto;padding:4px 8px;align-self:flex-start}
+.pfbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.pff{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:12px;margin:0}
+.pff b{font-family:var(--head);font-size:14px;color:var(--gold);font-weight:400}
+.pff.on{border-color:var(--gold);background:var(--goldbg)}
+.plist .pr{cursor:pointer}
