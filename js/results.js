@@ -374,23 +374,29 @@ function snsCrown(g, cx, cy, s, col) {
   g.fillRect(-50, 38, 100, 12); [[-56, -32], [0, -47], [56, -32]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); });
   g.restore();
 }
-// 表示中の画像をZIP1つにまとめて保存（1枚ずつだと「保存しますか？」が毎回出るため）
-async function snsZip() {
-  try {
-    const files = await withBusy(async () => {
-      const its = snsItems(), out = [];
-      for (let i = 0; i < its.length; i++) {
-        const b = await new Promise(r => its[i].make().toBlob(r, 'image/png'));
-        out.push({ path: String(i + 1).padStart(2, '0') + '_' + KP.safeName(its[i].name.replace(/[&#'　]+/g, '_')) + '.png', data: new Uint8Array(await b.arrayBuffer()) });
-      }
-      return out;
-    });
-    KP.download(KP.zip(files), (T.event.name || 'RESULTS') + '_インスタ用画像.zip', 'application/zip');
-  } catch (e) { toast('保存できませんでした：' + e.message, 6000); }
+// 画像の保存：スマホは共有シート（「画像を保存」で写真アプリへ・全部まとめて1回）、PCはZIP1つ（1枚ずつだと「保存しますか？」が毎回出るため）
+// 共有シートは押した直後に開く必要があるので、画像ファイルは表示したときに先に作っておく
+let SNS_FILES = [], SNS_BYTES = [];
+const snsMobile = () => !!(navigator.canShare && window.matchMedia && matchMedia('(pointer:coarse)').matches);
+const snsFileName = (i, name) => String(i + 1).padStart(2, '0') + '_' + KP.safeName(String(name).replace(/[&#'　]+/g, '_')) + '.png';
+function snsPrepare(cards) {
+  const files = SNS_FILES = cards.map(() => null), bytes = SNS_BYTES = cards.map(() => null);
+  cards.forEach((x, i) => x.cv.toBlob(b => b.arrayBuffer().then(buf => { bytes[i] = new Uint8Array(buf); files[i] = new File([b], snsFileName(i, x.name), { type: 'image/png' }); }), 'image/png'));
+}
+function snsShare(files) {
+  if (!snsMobile() || !navigator.canShare({ files })) return false;
+  navigator.share({ files }).catch(e => { if (e.name !== 'AbortError') toast('保存できませんでした：' + e.message, 6000); });
+  return true;
+}
+function snsSaveAll() {
+  if (SNS_FILES.some(f => !f)) return toast('画像を準備しています。少し待ってからもう一度押してください');
+  if (snsShare(SNS_FILES)) return;
+  KP.download(KP.zip(SNS_FILES.map((f, i) => ({ path: f.name, data: SNS_BYTES[i] }))), (T.event.name || 'RESULTS') + '_インスタ用画像.zip', 'application/zip');
 }
 // インスタ用画像の一覧：全クラスのときは先頭にまとめ2枚（LEFT→RIGHT）、そのあと1クラスずつ
 function snsItems() {
-  const sum = ONLY ? [] : SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => ({ make: () => snsSummary(hd), name: '全クラス_' + hd }));
+  if (String(ONLY).startsWith('sum:')) { const hd = ONLY.slice(4); return [{ make: () => snsSummary(hd), name: 'ALL_CLASSES_' + hd }]; }
+  const sum = ONLY ? [] : SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => ({ make: () => snsSummary(hd), name: 'ALL_CLASSES_' + hd }));
   return sum.concat(leftFirst(list()).map(c => ({ make: () => snsCanvas(c), name: shortTitle(c) })));
 }
 function roundRect(g, x, y, w, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -400,12 +406,13 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 
 // ---------- 画面 ----------
 function bar() {
-  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
+  const sums = VIEW === 'sns' ? SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => h('option', { value: 'sum:' + hd, selected: ONLY === 'sum:' + hd }, 'ALL CLASSES · ' + hd)) : [];
+  const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), sums, leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
   const views = [['sheets', 'トーナメント表'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
-  return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
+  return [h('select', { onchange: e => { VIEW = e.target.value; if (String(ONLY).startsWith('sum:')) ONLY = ''; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: snsZip }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: snsSaveAll }, '表示中の画像をすべて保存'),
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
@@ -423,7 +430,10 @@ function draw() {
   if (!T.classes.length) { root.replaceChildren(h('div', { class: 'wrap box' }, '確定したトーナメントがありません。')); return; }
   if (VIEW === 'winners') root.replaceChildren(winnersView());
   else if (VIEW === 'official') root.replaceChildren(officialView());
-  else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, snsItems().map(it => { const cv = it.make(); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, it.name) }, '画像を保存'))); })));
+  else if (VIEW === 'sns') {
+    const cards = snsItems().map(it => ({ cv: it.make(), name: it.name })); snsPrepare(cards);
+    root.replaceChildren(h('div', { class: 'snsgrid' }, cards.map((x, i) => h('div', { class: 'card' }, x.cv, h('div', { class: 'row' }, h('button', { onclick: () => { if (!(SNS_FILES[i] && snsShare([SNS_FILES[i]]))) download(x.cv, x.name); } }, '画像を保存'))))));
+  }
   else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
   document.title = 'AWTM RESULTS';
 }
