@@ -744,3 +744,18 @@ span.lockb{cursor:default}
 .crows.lk .crow>button,.crows.lk .crow-add{display:none}
 .plist .pr.ro{cursor:default}
 @media(max-width:600px){header.top .pubrow .pubsw{flex:1 1 100%}}
+
+/* ===== ボタンの形：ぷっくり（12/22） ===== */
+/* ポップアップの一番下のボタン：同じ幅で並べる */
+.modal .m{border-radius:22px;padding:20px 18px 18px}
+.modal .m>.row:last-child:has(>button){gap:12px;flex-wrap:nowrap;margin-bottom:0;margin-top:16px!important}
+.modal .m>.row:last-child>button{flex:1 1 0;min-width:0;min-height:50px;padding:8px 10px}
+.modal .m>.row:last-child>button.en{font-size:20px}
+.mlist .mi,.big3 button,.big3 label.bigb,.addc button.card2{border-radius:16px}
+button.trash,button.more{border-radius:50%;width:42px;height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn,.kck,.wbtn,.startbig,.kpv-tabs *,.mi,.card2)),label.fbtn,a.btn{border-radius:999px;border:0;padding-left:18px;padding-right:18px;background-image:linear-gradient(180deg,#434953,#31363e);box-shadow:0 3px 0 #15171a,inset 0 1px 0 rgba(255,255,255,.14);transition:transform .08s,box-shadow .08s}
+button.pri:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn,.kck,.wbtn,.startbig,.kpv-tabs *,.mi,.card2)),label.fbtn.pri{background-image:linear-gradient(180deg,#fbe6a8,#e6c069 55%,#d5ac4e);box-shadow:0 3px 0 #8a6a22,inset 0 1px 0 rgba(255,255,255,.7)}
+button.danger:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn,.kck,.wbtn,.startbig,.kpv-tabs *,.mi,.card2)){background-image:linear-gradient(180deg,#4a2f32,#3a2528);box-shadow:0 3px 0 #1d1112}
+button.dangerfill{background-image:linear-gradient(180deg,#ff9494,#f05a5a);box-shadow:0 3px 0 #8f2f2f,inset 0 1px 0 rgba(255,255,255,.4)}
+button:where(:not(.tabs *,.bk-pages *,.pubsw *,.seg *,.kchips *,.csel-btn,.kck,.wbtn,.startbig,.kpv-tabs *,.mi,.card2)):active,label.fbtn:active{transform:translateY(3px);box-shadow:0 0 0 #000}
+button.role-btn,button.startbig{border-radius:26px}
