@@ -53,3 +53,34 @@ function tabAwards() {
         h('div', { class: 'an-three' }, anPerson(c, '優勝', p.first, 'r1'), anPerson(c, '準優勝', p.second, 'r2'), anPerson(c, '3位', p.third, 'r3')));
     }))]));
 }
+
+// ---------- FINALS（案）：決勝の呼び出し＋結果入力を1つに ----------
+// 決勝の順番のカードで、STARTを押したあと勝った選手の名前をタップ → 確認して記録（setResult と同じ）
+// F1・F2 の札をタップすると、いつもの訂正の画面（editMatch）
+function anFinMatches(c) { return ((c.fCols && c.fCols[0]) || []).map(id => matchById(c, id)).filter(Boolean); }
+function anFinCur(c) { const R = RS[c.id] || {}; return anFinMatches(c).find(m => R[m.id] && R[m.id].status === 'ready'); }
+function anFinWins(c, n) { const R = RS[c.id] || {}; return anFinMatches(c).filter(m => R[m.id] && R[m.id].status === 'done' && R[m.id].winner === n).map(m => m.id); }
+function tabFinals() {
+  const secs = [], inputOk = typeof setResult === 'function';
+  anFinalOrder().forEach((c, i) => {
+    const R = RS[c.id] || {}, q = qualOf(c), a = R[q.all] && R[q.all].winner || '', b = R[q.one] && R[q.one].winner || '';
+    const pl = placings(c), done = !!pl.first, started = unitStarted(c, 'F'), live = !done && started;
+    const cur = started && !done ? anFinCur(c) : null;
+    const badge = done ? h('span', { class: 'an-b b-done' }, 'DONE') : live ? h('span', { class: 'an-b b-live' }, 'LIVE') : a && b ? h('span', { class: 'an-b b-rdy' }, 'READY') : null;
+    const person = (lab, n) => {
+      const wins = n ? anFinWins(c, n) : [], champ = done && n && pl.first === n;
+      const tap = cur && n && inputOk && R[cur.id].parts.some(p => p.k === 'n' && p.name === n);
+      return h('div', { class: 'an-p' + (n ? '' : ' none') + (tap ? ' tap' : '') + (champ ? ' is-champ' : ''), onclick: tap ? () => setResult(c, cur, n) : null },
+        h('div', { class: 'an-l' }, lab),
+        h('div', { class: 'an-n' }, n ? [h('small', null, anKana(c, n)), h('b', null, anName(n))] : h('b', null, '—')),
+        h('div', { class: 'an-w' }, wins.map(id => h('span', { class: 'an-win' }, id + ' WIN')), champ ? h('span', { class: 'an-ch' }, 'CHAMPION') : null));
+    };
+    const chips = started ? h('div', { class: 'an-fm' }, anFinMatches(c).filter(m => R[m.id] && ['ready', 'done'].includes(R[m.id].status)).map(m =>
+      h('button', { class: 'an-chip' + (cur && cur.id === m.id ? ' cur' : ''), onclick: () => editMatch(c, m, R[m.id]) }, m.id, h('small', null, cur && cur.id === m.id ? '勝った選手をタップ' : '訂正')))) : null;
+    const ctl = !done && a && b && inputOk ? unitCtl(c, 'F') : null;
+    if (!secs.length || secs[secs.length - 1].hd !== anHand(c)) secs.push({ hd: anHand(c), cards: [] });
+    secs[secs.length - 1].cards.push(h('div', { class: 'an-card fin' + (done ? ' is-done' : '') + (live ? ' is-live' : '') }, anTitle(c, i + 1, badge),
+      h('div', { class: 'an-two' }, person('全勝', a), person('1敗', b)), chips, ctl));
+  });
+  return h('div', { class: 'an' }, h('h2', null, ej('FINALS', '決勝の呼び出し・結果入力')), secs.map(x => [anHandH(x.hd), h('div', { class: 'an-list' }, x.cards)]));
+}
