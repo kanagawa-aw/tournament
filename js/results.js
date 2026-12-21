@@ -464,8 +464,7 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 function bar() {
   const sums = VIEW === 'sns' ? SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => h('option', { value: 'sum:' + hd, selected: ONLY === 'sum:' + hd }, 'ALL CLASSES · ' + hd)) : [];
   const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), sums, leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
-  const views = [['sheets', 'トーナメント表'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
-  return [h('select', { onchange: e => { VIEW = e.target.value; if (String(ONLY).startsWith('sum:')) ONLY = ''; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
+  return [ // 種類（トーナメント表・成績表・インスタ用画像）は運営画面 RESULTS のカードで選ぶ（ここで切り替えない）
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
     VIEW === 'sheets' ? h('button', { class: 'en', onclick: () => imgSaveAll(FILLED ? 'トーナメント表_結果入り' : 'トーナメント表') }, 'SAVE IMAGE') : null,
