@@ -791,48 +791,6 @@ async function kTimetablePdf(post) {
   return D.save();
 }
 
-// ---------- 8. 入賞者一覧（賞状記入・決勝読み上げ用 A4縦） ----------
-async function kWinnersPdf() {
-  const ev = kEv(), plan = kPlan(), D = await KP.doc(['R', 'B', 'K'], ev.full + ' 入賞者一覧');
-  const [W, H] = A4P, mm = KMM, L = 11 * mm, R = W - 11 * mm;
-  const cls = plan.final.map(k => { const d = kDivByKey(k); return d && T.byId[d.id]; }).filter(Boolean);
-  const per = 5, pages = Math.max(1, Math.ceil(cls.length / per));
-  const kanaOfName = (c, n) => { const p = (SETUP.players || []).find(x => x.name === n); return kKana(p || { name: n, kana: kanaOf(c, n) }); };
-  for (let pi = 0; pi < pages; pi++) {
-    const pg = D.page(W, H);
-    pg.rect(L, 11 * mm, R - L, 15 * mm, { fill: '#000' });
-    pg.textC(L + 5 * mm, 18.5 * mm, '入賞者一覧', { f: 'K', size: 19, fill: '#fff' });
-    pg.text(R - 5 * mm, 17.2 * mm, ev.date + ' ' + ev.lat, { f: 'B', size: 9, a: 'end', fill: '#fff' });
-    if (ev.sub) pg.text(R - 5 * mm, 21.6 * mm, ev.sub, { f: 'B', size: 9, a: 'end', fill: '#fff' });
-    pg.text(L, 30.6 * mm, '賞状記入・決勝読み上げ用', { size: 8.5, fill: '#333333' });
-    let y = 34.5 * mm;
-    cls.slice(pi * per, pi * per + per).forEach(c => {
-      const q = qualOf(c), R0 = RS[c.id] || {}, pl = placings(c) || {};
-      const qa = R0[q.all] && R0[q.all].winner || '', qo = R0[q.one] && R0[q.one].winner || '';
-      const hh = 9 * mm, sh = 5 * mm, rh = 10.4 * mm, bodyH = sh + rh * 3, mid = L + (R - L) * (1 / 2.25);
-      pg.rect(L, y, R - L, hh, { fill: '#000' });
-      pg.textC(L + 4 * mm, y + hh / 2, shTitle(c).replace(/（\d+名）/, '').replace(/[\s　]+/g, '　'), { f: 'K', size: 12, fill: '#fff' });
-      pg.textC(R - 4 * mm, y + hh / 2, c.N + '名', { f: 'B', size: 9, a: 'end', fill: '#fff' });
-      const by = y + hh;
-      pg.rect(L, by, R - L, sh, { fill: '#e6e6e6' });
-      pg.textC(L + 3 * mm, by + sh / 2, '決勝進出', { f: 'B', size: 8 }); pg.textC(mid + 3 * mm, by + sh / 2, '最終結果', { f: 'B', size: 8 });
-      const row = (x, w, yy, lab, who) => {
-        pg.rect(x, yy, 17 * mm, rh, { fill: '#000' }); pg.textC(x + 8.5 * mm, yy + rh / 2, lab, { f: 'K', size: 10, a: 'middle', fill: '#fff' });
-        if (who) { const k = kanaOfName(c, who); if (k && k !== who) pg.text(x + 20 * mm, yy + 3.6 * mm, k, { size: 6.5, fill: '#444444', ls: 0.4 }); pg.text(x + 20 * mm, yy + 8.6 * mm, kNameSp(who), { f: 'K', size: 13.5, ls: 0.8, maxW: w - 23 * mm }); }
-      };
-      row(L, mid - L, by + sh, '全勝', qa); pg.line(L, by + sh + rh, mid, by + sh + rh, { sw: 0.6, stroke: '#999999' });
-      row(L, mid - L, by + sh + rh, '1敗', qo);
-      [['優勝', pl.first], ['準優勝', pl.second], ['3位', pl.third]].forEach(([lab, who], i) => { row(mid, R - mid, by + sh + rh * i, lab, who); if (i) pg.line(mid, by + sh + rh * i, R, by + sh + rh * i, { sw: 0.6, stroke: '#999999' }); });
-      pg.line(L, by + sh, R, by + sh, { sw: 0.6 });
-      pg.line(mid, by, mid, by + bodyH, { sw: 1.4 });
-      pg.rect(L, y, R - L, hh + bodyH, { stroke: '#000', sw: 1.4 });
-      y += hh + bodyH + 3.2 * mm;
-    });
-    pg.textC(W / 2, H - 7 * mm, (pi + 1) + ' / ' + pages, { size: 8, a: 'middle', fill: '#555555' });
-  }
-  return D.save();
-}
-
 // ---------- 9. 大会データ（JSONファイル） ----------
 function kJson() {
   const ev = kEv();
@@ -873,7 +831,6 @@ const KIT_DOCS = [
     } },
   { key: 'desk', en: 'DESK SIGNS', ja: '進行台・受付表示', size: 'A3 横', dir: '05_会場掲示物', files: async () => [{ path: '進行台・受付表示.pdf', data: await kDeskPdf() }] },
   { key: 'qr', en: 'QR POSTER', ja: '観客用QRポスター', size: 'A3 縦', dir: '05_会場掲示物', files: async () => [{ path: '観客用QRコード_A3.pdf', data: await kQrPdf() }] },
-  { key: 'winners', en: 'WINNERS LIST', ja: '入賞者一覧（賞状・決勝読み上げ用）', size: 'A4 縦', dir: '08_入賞者一覧', files: async () => [{ path: '入賞者一覧.pdf', data: await kWinnersPdf() }] },
   { key: 'json', en: 'EVENT DATA', ja: '大会データ（JSONファイル）', size: 'JSON FILE', dir: '07_大会データ', btns: ['SAVE'], off: true, files: async () => [{ path: 'tournaments.json', data: kJson() }] },
 ];
 
