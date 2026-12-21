@@ -1,7 +1,7 @@
 'use strict';
 // ===== 結果・印刷（トーナメント表 A3、入賞者一覧、インスタ用画像） =====
 const P = new URLSearchParams(location.search);
-let VIEW = P.get('view') || 'sheets', FILLED = P.get('filled') === '1', ONLY = P.get('c') || '';
+let VIEW = P.get('view') === 'winners' ? 'official' : (P.get('view') || 'sheets'), FILLED = P.get('filled') === '1', ONLY = P.get('c') || '';
 const NS = 'http://www.w3.org/2000/svg';
 const tw = (str, fs) => { let w = 0; for (const ch of String(str)) w += /[\x20-\x7e]/.test(ch) ? 0.58 : 1; return w * fs; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -338,7 +338,7 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 // ---------- 画面 ----------
 function bar() {
   const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
-  const views = [['sheets', 'トーナメント表'], ['winners', '入賞者一覧'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
+  const views = [['sheets', 'トーナメント表'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
