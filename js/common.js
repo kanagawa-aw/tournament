@@ -223,6 +223,22 @@ function slimOf(c) {
   };
   return { show, via, seat, id, cols };
 }
+// BYEを出さない表の縦の並び：つながる試合がない試合に上から場所を取り（0,1,2…）、次の試合はその真ん中に置く。[{試合ID: {ci: 列, u: 縦の位置}}, 場所の数]
+function slimPlace(c, cols, via) {
+  const at = {}, pos = {}; let n = 0; cols.forEach((col, ci) => col.forEach(id => { at[id] = ci; }));
+  const put = id => {
+    if (pos[id]) return pos[id].u;
+    const src = matchById(c, id).slots.map(via).filter(s => s[0] === 'w' && at[s[1]] != null).map(s => put(s[1]));
+    pos[id] = { ci: at[id], u: src.length ? src.reduce((a, y) => a + y, 0) / src.length : n++ }; return pos[id].u;
+  };
+  cols.slice().reverse().forEach(col => col.forEach(put));
+  return [pos, n];
+}
+// 印刷用：出ている試合だけの表に直したもの（1回戦がない選手は、2回戦の枠に名前が入る）
+function slimClass(c) {
+  const s = slimOf(c), bl = b => Object.assign({}, b, { wbCols: s.cols(b.wbCols), lbCols: s.cols(b.lbCols) });
+  return Object.assign({}, c, { noBye: false, blocks: blocksOf(c).map(bl), qual: qualOf(c), matches: c.matches.filter(m => s.show(m.id) || ['M', 'F'].includes(m.br)).map(m => Object.assign({}, m, { slots: m.slots.map(s.via) })) });
+}
 // 画面に出す試合ID（A-・B- は付けない）
 function dispId(c, id) { const s = slimOf(c); return (s && s.id[id]) || String(id).replace(/^[AB]-/, ''); }
 // 選手の位置（組み合わせを変えたかの見比べ用）。noBye は表の大きさが変わっても、同じ場所なら同じ値

@@ -6,19 +6,15 @@ function bkSection(c, cols, labels, opt) {
   let maxY = 0;
   const sl = slimOf(c);
   if (sl) {
-    // BYEを出さない表：つながる試合がない試合に上から場所を取り、次の試合はその真ん中に置く
+    // BYEを出さない表：線でつながる試合の真ん中に置く
     cols = sl.cols(cols);
-    const at = {}; cols.forEach((col, ci) => col.forEach(id => { at[id] = ci; }));
-    let next = 0;
-    const put = id => {
-      if (pos[id]) return pos[id];
-      const m = matchById(c, id), src = m.slots.map(sl.via).filter(s => s[0] === 'w' && at[s[1]] != null).map(s => put(s[1]));
-      const y = src.length ? src.reduce((a, p) => a + p.y, 0) / src.length : next++ * (BK.H + BK.GY), x = at[id] * (BK.W + BK.GX) + 34;
-      src.forEach(p => lines.push([p.x + BK.W, p.y + BK.H / 2, x, y + BK.H / 2]));
+    const [pl] = slimPlace(c, cols, sl.via);
+    Object.keys(pl).forEach(id => { pos[id] = { x: pl[id].ci * (BK.W + BK.GX) + 34, y: pl[id].u * (BK.H + BK.GY) }; });
+    cols.flat().forEach(id => {
+      const m = matchById(c, id), { x, y } = pos[id];
+      m.slots.map(sl.via).forEach(v => { const p = v[0] === 'w' && pos[v[1]]; if (p) lines.push([p.x + BK.W, p.y + BK.H / 2, x, y + BK.H / 2]); });
       maxY = Math.max(maxY, y + BK.H); cards.push(bkCard(c, m, x, y, opt));
-      return (pos[id] = { x, y });
-    };
-    cols.slice().reverse().forEach(col => col.forEach(put));
+    });
   } else cols.forEach((col, ci) => {
     const x = ci * (BK.W + BK.GX) + 34;
     let prev = -Infinity;

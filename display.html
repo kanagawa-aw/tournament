@@ -4,7 +4,7 @@
 <title>AWTM MONITOR</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=202612220500">
+<link rel="stylesheet" href="style.css?v=202612220600">
 <style>
 /* ===== 会場モニター（16:9 の大型画面用。画面の大きさに合わせて全体を拡大・縮小） ===== */
 html.mvx{font-size:min(1.0417vw,1.852vh)}
@@ -140,9 +140,9 @@ body.mon .wrap{max-width:none;padding:1rem 1.6rem}
   <section class="mx-sec"><div class="mx-h"><b>UP <em>NEXT</em></b><small>次の試合</small><span class="ln"></span></div><div class="lanes" id="lanes"></div></section>
   <section class="mx-sec"><div class="mx-h"><b>STAND<em>INGS</em></b><small>順位</small><span class="ln"></span></div><div class="stb" id="stb"></div></section>
 </main>
-<script src="js/config.js?v=202612220500"></script>
-<script src="js/common.js?v=202612220500"></script>
-<script src="js/chbracket.js?v=202612220500"></script>
+<script src="js/config.js?v=202612220600"></script>
+<script src="js/common.js?v=202612220600"></script>
+<script src="js/chbracket.js?v=202612220600"></script>
 <script>
 // 会場の大型モニター用。操作は不要で、自動で更新します。
 const SHOW_NEXT = 3;      // 各ブロックで、これから行う試合をいくつ出すか
@@ -160,7 +160,9 @@ function unitTitle(c, u) { return u === 'A' ? 'BLOCK A' : u === 'B' ? 'BLOCK B' 
 function roundEn(c, id) {
   if (/^F\d$/.test(id)) return 'FINAL';
   if (/^M\d$/.test(id)) return id === 'M1' ? 'PLAYOFF · MAIN' : 'PLAYOFF · REPECHAGE';
-  for (const b of blocksOf(c)) {
+  const sl = slimOf(c);
+  for (const b0 of blocksOf(c)) {
+    const b = sl ? { wbCols: sl.cols(b0.wbCols), lbCols: sl.cols(b0.lbCols) } : b0;
     const multi = blocksOf(c).length > 1, w = b.wbCols.findIndex(col => col.includes(id)), l = b.lbCols.findIndex(col => col.includes(id));
     if (w >= 0) { const n = b.wbCols.length, r = w + 1; return r === n ? (multi ? 'BLOCK FINAL' : 'MAIN FINAL') : r === n - 1 ? 'SEMIFINAL' : r === n - 2 ? 'QUARTERFINAL' : 'ROUND ' + r; }
     if (l >= 0) return l === b.lbCols.length - 1 ? 'REPECHAGE FINAL' : 'REPECHAGE R' + (l + 1);
@@ -194,14 +196,14 @@ function nextLanes() {
 }
 // F2（決勝2戦目）は、F1で1敗の選手が勝ったときだけ
 function bkFShow2(c, id) { const m = matchById(c, id); if (!m || !m.cond) return true; const f = RS[c.id][m.cond]; return !!(f && f.status === 'done'); }
-function srcEn(p) { return (p.t === 'w' ? 'WINNER ' : 'LOSER ') + p.src; }
+function srcEn(p, c) { const s = slimOf(c); if (s) { const v = s.via([p.t, p.src]); p = { t: v[0], src: dispId(c, v[1]) }; } return (p.t === 'w' ? 'WINNER ' : 'LOSER ') + p.src; }
 function nextCard(c, id, i, no) {
   const r = RS[c.id][id], tb = r.status === 'ready' ? tableOf(c.id, id) : 0;
   const tags = ['NOW', 'NEXT', 'ON DECK'];
-  const pl = p => p.k === 'n' ? h('div', { class: 'p' }, p.name) : h('div', { class: 'p pd' }, p.k === 'p' ? srcEn(p) : '—');
+  const pl = p => p.k === 'n' ? h('div', { class: 'p' }, p.name) : h('div', { class: 'p pd' }, p.k === 'p' ? srcEn(p, c) : '—');
   return h('div', { class: 'nc' + (i === 0 ? ' now' : i === 1 ? ' nx2' : '') },
     h('div', { class: 'tp' }, h('span', { class: 'tg' }, tags[i] || 'NEXT'), tb ? h('span', { class: 'tb' }, 'TABLE ' + tb) : null,
-      h('span', { class: 'id' }, no[id] ? '#' + no[id] + ' · ' : '', h('b', null, id))),
+      h('span', { class: 'id' }, no[id] ? '#' + no[id] + ' · ' : '', h('b', null, c.noBye ? dispId(c, id) : id))),
     h('div', { class: 'rd' }, roundEn(c, id)),
     h('div', { class: 'ps' }, pl(r.parts[0]), h('div', { class: 'vs' }, 'VS'), pl(r.parts[1])));
 }
