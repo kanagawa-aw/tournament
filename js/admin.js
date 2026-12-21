@@ -40,7 +40,11 @@ function savingShow() {
   if (PENDING > 0) { if (!savingEl) { savingEl = h('div', { class: 'saving-pill' }, h('span', { class: 'spin' }), h('b')); document.body.append(savingEl); } savingEl.querySelector('b').textContent = '保存中…' + (PENDING > 1 ? '（' + PENDING + '件）' : ''); }
   else if (savingEl) { savingEl.remove(); savingEl = null; }
 }
+// 大会のロック（終わった大会を変更できないようにする）：見る・印刷・画像保存だけできる
+function isLocked() { return !!(SETUP && SETUP.meta && SETUP.meta.locked); }
+function lockedToast() { toast('LOCKED：この大会はロックされているので変更できません', 4000); }
 async function api(fn, body) {
+  if (isLocked() && ['result', 'start', 'reset', 'finals'].includes(fn)) { lockedToast(); throw new Error('LOCKED'); }
   // 結果・開始は、Googleの返事を待たずに画面へすぐ反映（失敗したら最新の状態に戻す）
   // 画面を止めずに、裏で順番に保存する（初期化だけは画面を止めて待つ）
   const quick = (fn === 'result' || fn === 'start') && S && body && body.c && !body.clear;
@@ -149,6 +153,7 @@ async function setResult(c, m, name, clearTable) {
 function startMatch(c, m, n) { return run(api('table', { n, c: c.id, id: m.id, msg: 'テーブル' + n + '：' + shortTitle(c) + ' ' + dispId(c, m.id) + ' 開始' }), 'テーブル' + n + 'に入れました'); }
 function freeTable(n) { return run(api('table', { n, msg: 'テーブル' + n + 'を空けました' }), '空けました'); }
 async function editMatch(c, m, r) {
+  if (isLocked()) return lockedToast();
   if (SAVING.has(c.id + '|' + m.id)) { toast('この試合は保存中です。少しお待ちください'); return; }
   if (matchLocked(c, m.id)) { toast('STARTを押してから入力してください'); return; }
   await modal(close => {
@@ -201,7 +206,7 @@ function tabInput() {
   const pl = placings(c), anyRes = Object.keys(S.results).some(k => k.startsWith(c.id + '|'));
   return [h('div', { class: 'row' }, sel), chgRow(c.id),
     classView(c, { onclick: editMatch, staff: true, unitCtl, mark: chgMarks(c.id) }),
-    anyRes && isAdm() ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
+    anyRes && isAdm() && !isLocked() ? h('div', { class: 'row', style: 'margin-top:40px;padding-top:16px;border-top:1px solid var(--line)' }, h('button', { class: 'danger', onclick: async () => {
       const n = Object.keys(S.results).filter(k => k.startsWith(c.id + '|')).length;
       if (!await askOk('トーナメントを初期状態に戻します', h('p', null, shortTitle(c) + ' の結果 ' + n + ' 試合分をすべて消して、「開始前」に戻します。'), 'RESET')) return;
       if (!await askOk('本当に戻しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, RESET', true)) return;
@@ -212,6 +217,7 @@ function tabInput() {
 function startLabel(u) { return u === 'F' ? ['START FINAL', '決勝戦を開始する'] : u === 'M' ? ['START PLAYOFF', 'A・Bブロック決定戦を開始する'] : ['START QUALIFYING', '予選を開始する']; }
 // 単位（ブロック・AB決・決勝）ごとの「開始する」「中止する」
 function unitCtl(c, u) {
+  if (isLocked()) return null;
   const R = RS[c.id], lane = unitLane(c, u);
   if (!lane.length || lane.every(id => !R[id] || !['ready', 'wait'].includes(R[id].status))) return null; // 終わった単位
   const nm = unitName(u);

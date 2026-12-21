@@ -141,7 +141,7 @@ function deFillTeams(ed) {
 // 運営画面で大会を開いたとき、チームが空の選手がいれば一度だけ入れて保存する
 let deTeamsDone = '';
 async function deAutoTeams() {
-  if (deTeamsDone === TID || !SETUP || ROLE !== 'admin') return; deTeamsDone = TID;
+  if (deTeamsDone === TID || !SETUP || ROLE !== 'admin' || isLocked()) return; deTeamsDone = TID;
   if (!deFillTeams(clone(SETUP))) return;
   try { await loadSetup(); } catch (e) { return; } // 最新の設定に入れる
   if (!deFillTeams(clone(SETUP))) return;
