@@ -728,7 +728,11 @@ header.top .pubsw{position:relative;z-index:1;display:inline-flex;margin-top:10p
 /* 大会のロック */
 header.top .pubrow{position:relative;z-index:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 header.top .pubrow .pubsw{margin-top:0}
-.lockb{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;border:1px solid #9a9a9a;color:#e0e0e0;font-family:var(--head);font-size:13px;letter-spacing:.14em;background:#2a2c30}
+.lockb{display:inline-flex;align-items:center;gap:6px;margin:0;padding:5px 14px;border-radius:999px;border:1px solid #4b4430;color:#8c8c8c;font-family:var(--head);font-size:13px;letter-spacing:.14em;background:#15171a;line-height:1.2}
+.lockb .li{font-size:12px;filter:grayscale(1)}
+.lockb.on{border-color:#c9c9c9;color:#fff;background:#2a2c30}
+.lockb.on .li{filter:none}
+span.lockb{cursor:default}
 .crows.lk .crow>button,.crows.lk .crow-add{display:none}
 .plist .pr.ro{cursor:default}
 @media(max-width:600px){header.top .pubrow .pubsw{flex:1 1 100%}}

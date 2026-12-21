@@ -107,16 +107,8 @@ function tabSetup() {
         saveSetup(ed => { catsOf(ed).push({ group: g }); }, 'クラスを追加：' + g);
       } }, 'ADD'))),
     linksBox(), entryFormBox(),
-    isLocked() ? h('div', { class: 'dz' }, secH('LOCKED', 'ロック中'),
-      dzRow('ロックを解除する', '選手・組み合わせ・結果をまた変更できるようにする', 'UNLOCK', async () => {
-        if (!await askOk('ロックを解除します', h('p', null, '「' + (SETUP.meta.name || '') + '」の選手・組み合わせ・結果を、また変更できるようにします。'), 'UNLOCK', true)) return;
-        saveSetup(ed => { ed.meta.locked = false; }, '大会のロックを解除', { lockOk: true });
-      })) :
+    isLocked() ? null :
     h('div', { class: 'dz' }, secH('DANGER ZONE', '初期化・削除'),
-      dzRow('大会をロックする', '終わった大会の選手・組み合わせ・結果を変更できないようにする（見る・印刷・画像保存はできる）', 'LOCK', async () => {
-        if (!await askOk('大会をロックします', h('p', null, '「' + (SETUP.meta.name || '') + '」をロックします。運営・スタッフとも、選手・組み合わせ・結果を変更できなくなります。'), 'LOCK')) return;
-        saveSetup(ed => { ed.meta.locked = true; }, '大会をロック');
-      }),
       dzRow('トーナメントを試合前に戻す', '全クラスの結果を消して、試合前の状態に戻す（選手・トーナメント表はそのまま）', 'RESET RESULTS', async () => {
         if (!await askOk('トーナメントを試合前に戻します', h('p', null, '全クラスの結果を消して、試合前の状態に戻します。選手・トーナメント表はそのままです。'), 'RESET RESULTS')) return;
         if (!await askOk('本当に消しますか？', h('p', { class: 'err' }, '入力した結果はすべて消え、元に戻せません。'), 'YES, RESET')) return;
@@ -790,12 +782,21 @@ function pubSwitch(on) {
   const hd = document.querySelector('header.top'); if (!hd) return;
   let el = hd.querySelector('.pubrow');
   if (!SETUP || (!on && !isLocked())) { if (el) el.remove(); return; }
-  if (!on) { const nw = h('div', { class: 'pubrow' }, h('span', { class: 'lockb' }, '🔒 LOCKED')); if (el) el.replaceWith(nw); else hd.append(nw); return; } // スタッフ：ロック中の印だけ
+  if (!on) { const nw = h('div', { class: 'pubrow' }, h('span', { class: 'lockb on' }, h('span', { class: 'li', 'aria-hidden': 'true' }, '🔒'), 'LOCKED')); if (el) el.replaceWith(nw); else hd.append(nw); return; } // スタッフ：ロック中の印だけ
   pubLoad();
   const lv = pubIdx ? pubLevel() : null;
   const b = (k, en) => h('button', { class: 'ps-' + k + (lv === k ? ' on' : ''), disabled: !lv, onclick: () => lv && lv !== k && setLevel(k) }, k === 'live' ? h('i', { 'aria-hidden': 'true' }) : null, en);
-  const nw = h('div', { class: 'pubrow' }, h('div', { class: 'pubsw' }, b('hidden', 'HIDDEN'), b('listed', 'LISTED'), b('live', 'LIVE'), b('test', 'TEST')), isLocked() ? h('span', { class: 'lockb' }, '🔒 LOCKED') : null);
+  const lk = isLocked();
+  const lb = h('button', { class: 'lockb' + (lk ? ' on' : ''), onclick: toggleLock }, h('span', { class: 'li', 'aria-hidden': 'true' }, lk ? '🔒' : '🔓'), lk ? 'LOCKED' : 'UNLOCKED');
+  const nw = h('div', { class: 'pubrow' }, h('div', { class: 'pubsw' }, b('hidden', 'HIDDEN'), b('listed', 'LISTED'), b('live', 'LIVE'), b('test', 'TEST')), lb);
   if (el) el.replaceWith(nw); else hd.append(nw);
+}
+// ロックの切り替え（運営だけ）：ロックはすぐ、解除は確認してから
+async function toggleLock() {
+  if (!isLocked()) return saveSetup(ed => { ed.meta.locked = true; }, '大会をロック');
+  const ok = await modal(close => [h('h3', null, 'ロックを解除します'), h('p', null, '選手・組み合わせ・結果を、また変更できるようになります。'),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => close(true) }, 'OK'), h('button', { onclick: () => close(false) }, 'BACK'))]);
+  if (ok) saveSetup(ed => { ed.meta.locked = false; }, '大会のロックを解除', { lockOk: true });
 }
 function linksBox() {
   const lv = pubIdx ? pubLevel() : null, base = siteBase();
