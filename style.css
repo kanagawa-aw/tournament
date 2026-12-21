@@ -713,3 +713,10 @@ header.top .pubsw{position:relative;z-index:1;display:inline-flex;margin-top:10p
   .plist .pr{padding:7px 12px}
   .plist,.plist.all{grid-template-columns:1fr}
 }
+
+/* よく練習に行くチーム・初戦で当てない選手 */
+.subr{display:flex;gap:6px;margin-bottom:6px}.subr input{flex:1;min-width:0}
+.avc{display:flex;flex-wrap:wrap;gap:6px}.avc:not(:empty){margin-bottom:6px}
+.avc .chip{display:inline-flex;align-items:center;gap:2px;font-size:14px;padding:3px 4px 3px 12px}
+.avc .chip button{border:0;background:none;color:inherit;padding:4px 8px;margin:0;min-height:0;font-size:15px;line-height:1}
+.plist .pt.av{color:var(--gold)}
