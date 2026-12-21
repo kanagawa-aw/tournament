@@ -387,8 +387,7 @@ function download(cv, name) { const a = document.createElement('a'); a.href = cv
 // ---------- 画面 ----------
 function bar() {
   const sel = h('select', { onchange: e => { ONLY = e.target.value; draw(); } }, h('option', { value: '' }, '全クラス'), leftFirst(T.classes).map(c => h('option', { value: c.id, selected: c.id === ONLY }, shTitle(c).replace(/（\d+名）/, ''))));
-  const views = [['sheets', 'トーナメント表'], ['official', '成績表（本部提出用）'], ['sns', 'インスタ用画像']];
-  return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
+  return [ // 種類（トーナメント表・成績表・インスタ用画像）は運営画面 RESULTS のカードで選ぶ（ここで切り替えない）
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
     VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const it of snsItems()) { download(it.make(), it.name); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
