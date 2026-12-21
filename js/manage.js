@@ -99,7 +99,7 @@ function tabSetup() {
         if (cats.some(c => c.group === g)) return toast('同じクラス・階級があります');
         saveSetup(ed => { catsOf(ed).push({ group: g }); }, 'クラスを追加：' + g);
       } }, 'ADD'))),
-    linksBox(),
+    linksBox(), entryFormBox(),
     h('div', { class: 'dz' }, secH('DANGER ZONE', '初期化・削除'),
       dzRow('トーナメントを試合前に戻す', '全クラスの結果を消して、試合前の状態に戻す（選手・トーナメント表はそのまま）', 'RESET RESULTS', async () => {
         if (!await askOk('トーナメントを試合前に戻します', h('p', null, '全クラスの結果を消して、試合前の状態に戻します。選手・トーナメント表はそのままです。'), 'RESET RESULTS')) return;
@@ -212,7 +212,6 @@ function tabPlayers() {
     h('button', { class: 'card2', onclick: () => editPlayer(null) }, ej('＋ ADD', '1人ずつ追加'), h('span', { class: 'cd' }, '名前を入力して登録（当日の追加もここ）')));
   return [
     secH('ADD PLAYERS', '選手を登録する'), addCards(),
-    entryFormBox(),
     appsBox(pend),
     playerList(),
   ];
