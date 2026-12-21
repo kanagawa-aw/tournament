@@ -604,3 +604,30 @@ header.top .tag.rt-login{color:#d8d8d8}
 .badge.nextu{border-color:var(--gold);white-space:nowrap}
 .live .lsub{font-size:.8em;margin-left:2px;letter-spacing:.1em}
 .csel-done{white-space:nowrap}
+/* 当日の一覧：FINAL CALL・AWARDS（js/announce.js） */
+.an h2{margin-top:14px}
+.an-hd{display:flex;align-items:baseline;gap:10px;margin:18px 2px 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.an-hd .en{font-family:var(--head);font-size:22px;letter-spacing:.12em;color:var(--ink)}
+.an-hd small{font-size:12px;color:var(--sub)}
+.an-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.an-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 8px}
+.an-card.is-live{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+.an-card.is-done{opacity:.55}
+.an-t{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
+.an-no{flex:none;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#1b1d21;font-family:var(--head);font-size:18px;display:flex;align-items:center;justify-content:center;padding-top:2px;box-sizing:border-box}
+.an-c{font-size:17px;font-weight:900;min-width:0;line-height:1.35}
+.an-h{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:#3a3e45;color:#ececec;vertical-align:2px;white-space:nowrap}
+.an-h.right{background:#ececec;color:#1b1d21}
+.an-b{flex:none;margin-left:auto;font-family:var(--head);font-size:15px;letter-spacing:.1em;padding:2px 10px 0;border-radius:6px}
+.an-b.b-live{background:var(--red);color:#fff}
+.an-b.b-rdy{border:1px solid var(--gold);color:var(--gold)}
+.an-b.b-done{background:#3a3e45;color:var(--sub)}
+.an-p{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}
+.an-l{font-size:13px;font-weight:900;text-align:center;padding:6px 0;border-radius:8px;background:var(--card2);color:var(--gold)}
+.an-p.r1 .an-l{background:var(--gold);color:#1b1d21}
+.an-n{min-width:0;line-height:1.2}
+.an-n small{display:block;font-size:11px;color:var(--sub);letter-spacing:.08em;min-height:13px}
+.an-n b{display:block;font-size:24px;font-weight:900;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-p.none .an-n b{color:#5a5e66;font-weight:400}
+.an-card.wait .an-c{color:var(--sub)}
+@media (max-width:600px){.an-list{grid-template-columns:1fr}.an-n b{font-size:22px}}
