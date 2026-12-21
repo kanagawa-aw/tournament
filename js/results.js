@@ -326,9 +326,58 @@ function snsCanvas(c) {
   });
   // フッター
   g.fillStyle = '#2c2f36'; g.fillRect(X, H - 96, W - X * 2, 2);
-  g.textAlign = 'left'; g.fillStyle = '#8d8f95'; g.font = `${BW} ${26 * FS}px ${B}`; g.fillText(sp('KANAGAWA ARMWRESTLING ASSOCIATION', 2), X, H - 52);
-  g.textAlign = 'right'; g.fillText(sp('AW TOURNAMENT MANAGER', 2), W - X, H - 52);
+  g.textAlign = 'center'; g.fillStyle = '#8d8f95'; g.font = `${BW} ${26 * FS}px ${B}`; g.fillText(sp('KANAGAWA ARMWRESTLING ASSOCIATION', 2), W / 2, H - 52);
   return cv;
+}
+// 全クラスまとめ（LEFT HAND／RIGHT HAND の2枚、2列×5段のカード）
+const SNS_HANDS = ['LEFT HAND', 'RIGHT HAND'];
+function snsSummary(hand) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), F = "'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif", B = "'Saira Semi Condensed'," + F, BW = 800;
+  const GOLD = '#e3c06b', INK = '#0d0e11', X = 60, WHITE = '#f4f4f2', GREY = '#8d8f95';
+  const sp = (s, n) => String(s).split('').join(String.fromCharCode(8202).repeat(n || 1));
+  const gold = (x0, y0, x1, y1) => { const l = g.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, '#f6e3a6'); l.addColorStop(.45, '#e3c06b'); l.addColorStop(1, '#a9812f'); return l; };
+  const fit = (s, x, y, mw, z, wt) => { do { g.font = `${wt} ${z}px ${F}`; z -= 1; } while (g.measureText(s).width > mw && z > 12); g.fillText(s, x, y); };
+  const cls = T.classes.filter(c => clsEnParts(c).hand === hand);
+  // 背景
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W * .9, H * .05, 20, W * .9, H * .05, 1000); rg.addColorStop(0, 'rgba(227,192,107,.12)'); rg.addColorStop(1, 'rgba(13,14,17,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = .035; g.strokeStyle = '#fff'; g.lineWidth = 2; for (let i = -6; i < 14; i++) { g.beginPath(); g.moveTo(i * 110, H); g.lineTo(i * 110 + 700, 0); g.stroke(); } g.restore();
+  // ヘッダー：ロゴ・OFFICIAL RESULTS・日付・大会名・LEFT/RIGHT HAND
+  if (LOGO.complete && LOGO.naturalWidth) { const lh = 58, lw = LOGO.naturalWidth / LOGO.naturalHeight * lh; g.drawImage(LOGO, X, 46, lw, lh); }
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'right'; g.fillStyle = GOLD; g.font = `${BW} 27px ${B}`; g.fillText(sp('OFFICIAL RESULTS', 2), W - X, 72);
+  g.fillStyle = GREY; g.font = `${BW} 23px ${B}`; g.fillText(sp(enDate(T.event.date), 1), W - X, 104);
+  g.textAlign = 'left'; g.fillStyle = '#fff'; fit(T.event.name || '', X, 162, W - X * 2, 32, '700');
+  g.fillStyle = WHITE; g.font = `${BW} 92px ${B}`; g.fillText(sp(hand, 1), X - 3, 262);
+  // クラスごとのカード
+  const top = 300, bot = H - 86, gap = 20, cw = (W - X * 2 - gap) / 2, rows = Math.max(5, Math.ceil(cls.length / 2)), ch = (bot - top - gap * (rows - 1)) / rows;
+  cls.forEach((c, i) => {
+    const x = X + (i % 2) * (cw + gap), y = top + Math.floor(i / 2) * (ch + gap), pl = placings(c), p = clsEnParts(c);
+    const lt = (p.name.match(/^CLASS ([A-Z])$/) || [])[1], name = lt ? lt + ' CLASS' : p.name;
+    g.fillStyle = '#17191e'; g.fillRect(x, y, cw, ch); g.fillStyle = gold(x, y, x + cw, y); g.fillRect(x, y, cw, 4);
+    g.font = `${BW} 28px ${B}`; g.fillStyle = WHITE; g.fillText(name, x + 22, y + 44);
+    if (p.wt) { const nw = g.measureText(name).width; g.fillStyle = '#c9cbd0'; g.fillText(p.wt, x + 34 + nw, y + 44); }
+    snsCrown(g, x + 42, y + 92, .3, GOLD);
+    g.fillStyle = GOLD; fit(pl.first || '―', x + 70, y + 106, cw - 92, 40, '900');
+    g.font = `${BW} 22px ${B}`; g.fillStyle = '#9ea2aa'; g.fillText('2ND', x + 22, y + ch - 22); g.fillText('3RD', x + 22 + cw / 2, y + ch - 22);
+    g.fillStyle = WHITE; fit(pl.second || '―', x + 72, y + ch - 22, cw / 2 - 82, 24, '700'); fit(pl.third || '―', x + 72 + cw / 2, y + ch - 22, cw / 2 - 90, 24, '700');
+  });
+  // フッター
+  g.fillStyle = '#2c2f36'; g.fillRect(X, H - 66, W - X * 2, 2);
+  g.textAlign = 'center'; g.fillStyle = GREY; g.font = `${BW} 21px ${B}`; g.fillText(sp('KANAGAWA ARMWRESTLING ASSOCIATION', 2), W / 2, H - 30);
+  return cv;
+}
+function snsCrown(g, cx, cy, s, col) {
+  g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col; g.beginPath();
+  g.moveTo(-50, 30); g.lineTo(-56, -26); g.lineTo(-24, 2); g.lineTo(0, -40); g.lineTo(24, 2); g.lineTo(56, -26); g.lineTo(50, 30); g.closePath(); g.fill();
+  g.fillRect(-50, 38, 100, 12); [[-56, -32], [0, -47], [56, -32]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); });
+  g.restore();
+}
+// インスタ用画像の一覧：全クラスのときは先頭にまとめ2枚（LEFT→RIGHT）、そのあと1クラスずつ
+function snsItems() {
+  const sum = ONLY ? [] : SNS_HANDS.filter(hd => T.classes.some(c => clsEnParts(c).hand === hd)).map(hd => ({ make: () => snsSummary(hd), name: '全クラス_' + hd }));
+  return sum.concat(list().map(c => ({ make: () => snsCanvas(c), name: shortTitle(c) })));
 }
 function roundRect(g, x, y, w, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h2, r); g.arcTo(x + w, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function fitTextL(g, s, x, y, maxW, size, wt, F) { let z = size; do { g.font = `${wt} ${z}px ${F}`; z -= 2; } while (g.measureText(s).width > maxW && z > 14); g.fillText(s, x, y); }
@@ -342,7 +391,7 @@ function bar() {
   return [h('select', { onchange: e => { VIEW = e.target.value; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const c of list()) { download(snsCanvas(c), shortTitle(c)); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: async () => { for (const it of snsItems()) { download(it.make(), it.name); await new Promise(r => setTimeout(r, 400)); } } }, '表示中の画像をすべて保存'),
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
@@ -360,7 +409,7 @@ function draw() {
   if (!T.classes.length) { root.replaceChildren(h('div', { class: 'wrap box' }, '確定したトーナメントがありません。')); return; }
   if (VIEW === 'winners') root.replaceChildren(winnersView());
   else if (VIEW === 'official') root.replaceChildren(officialView());
-  else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, list().map(c => { const cv = snsCanvas(c); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, shortTitle(c)) }, '画像を保存'))); })));
+  else if (VIEW === 'sns') root.replaceChildren(h('div', { class: 'snsgrid' }, snsItems().map(it => { const cv = it.make(); return h('div', { class: 'card' }, cv, h('div', { class: 'row' }, h('button', { onclick: () => download(cv, it.name) }, '画像を保存'))); })));
   else { root.innerHTML = list().map(c => `<div class="sheet">${sheetSVG2(c, { filled: FILLED }) || sheetSVG(c)}</div>`).join(''); }
   document.title = 'AWTM RESULTS';
 }
