@@ -55,21 +55,40 @@ const Bracket = (() => {
     });
     return { slots, blocks };
   }
-  // 2つの枠の関係：1=最初の試合で当たる（1回戦がない選手は2回戦が最初の試合） 2=同じ4分の1の枠（A・Bブロックのクラスは同じブロック） 4=敗者復活1回戦で当たりうる
+  // 2つの枠の関係：1=最初の試合で当たる（1回戦がない選手は2回戦が最初の試合） 2=同じ4分の1の枠 4=敗者復活1回戦で当たりうる
+  //  8=同じ半分（上半分・下半分。A・Bブロックのクラスは同じブロック） 16=A・Bブロックのクラスで、ブロックの中の同じ半分
   function relOf(s, t, nb) {
     if (s.b !== t.b) return 0;
     let r = 0; const M = s.M, q = Math.max(1, M / 4);
     if (s.m === t.m || ((s.m - 1) >> 1 === (t.m - 1) >> 1 && (s.bye || t.bye))) r |= 1;
-    if (nb > 1 || Math.floor((s.m - 1) / q) === Math.floor((t.m - 1) / q)) r |= 2;
+    if (halfOf(s, nb) === halfOf(t, nb)) r |= 8;
+    if (Math.floor((s.m - 1) / q) === Math.floor((t.m - 1) / q)) r |= 2;
+    if (nb > 1 && Math.floor((s.m - 1) * 2 / M) === Math.floor((t.m - 1) * 2 / M)) r |= 16;
     if (!s.bye && !t.bye && lbMate(s.m, M) === t.m) r |= 4;
     return r;
   }
   const halfOf = (s, nb) => nb > 1 ? s.b : (s.m - 1) * 2 / s.M | 0;
   // 抽選の優先順位（上ほど重い。上の決まりを1つ守るためなら、下はいくつ破ってもよい）
-  //  1 同チームが最初の試合で当たらない　2 同チームが同じ枠に入らない　3 同チームが敗者復活1回戦で当たらない
-  //  5 左の最初の相手と右の最初の試合で当たらない　6 同じ枠にも入らない　7 左右ともシードにしない　8 上下（A・B）と敗者復活1回戦を左右で変える
-  const WT = { t1: 1e13, t2: 1e10, t3: 1e8, o5: 1e6, o6: 1e4, s7: 1e2, h8: 1 };
-  function pairW(rel, team, opp) { return (team ? (rel & 1 ? WT.t1 : 0) + (rel & 2 ? WT.t2 : 0) + (rel & 4 ? WT.t3 : 0) : 0) + (opp ? (rel & 1 ? WT.o5 : 0) + (rel & 2 ? WT.o6 : 0) + (rel & 4 ? WT.h8 : 0) : 0); }
+  //  1 「初戦で当てない」に選んだ2人が最初の試合で当たらない　2 同じチームが最初の試合で当たらない
+  //  3 同じチームを上半分・下半分（A・Bブロック）に分ける（3人以上はなるべく同じ人数ずつ）　4 同じ半分に入るときは、その中でも離す　5 同じチームが敗者復活1回戦で当たらない
+  //  6 左の最初の相手と右の最初の試合で当たらない　7 同じ枠にも入らない　8 左右ともシードにしない　9 上下（A・B）と敗者復活1回戦を左右で変える
+  //  同じチーム＝所属チーム・よく練習に行くチームのどれか1つでも重なる2人（所属と練習先は同じ強さ）
+  const WT = { a1: 1e16, t1: 2.5e14, th: 6.4e12, t2: 1.6e11, t3: 4e9, o5: 6.4e4, o6: 1600, s7: 40, h8: 1 };
+  // 2人の関係：1=同じチーム 4=初戦で当てない 8=反対の手の最初の相手
+  function tieOf(a, b) {
+    let t = 0;
+    if (a.teams.some(x => b.teams.includes(x))) t |= 1;
+    if (a.avoid.has(b.name) || b.avoid.has(a.name)) t |= 4;
+    if (a.opp.has(b.name) || b.opp.has(a.name)) t |= 8;
+    return t;
+  }
+  function pairW(rel, tie, nb) {
+    let c = 0;
+    if (tie & 1) c += (rel & 1 ? WT.t1 : 0) + (rel & 8 ? WT.th : 0) + (rel & 2 ? WT.t2 : 0) + (rel & 16 ? WT.t2 / 4 : 0) + (rel & 4 ? WT.t3 : 0);
+    if (tie & 4) c += rel & 1 ? WT.a1 : 0;
+    if (tie & 8) c += (rel & 1 ? WT.o5 : 0) + (rel & (nb > 1 ? 8 : 2) ? WT.o6 : 0) + (rel & 4 ? WT.h8 : 0);
+    return c;
+  }
   const selfW = (p, s, nb) => (s.bye && p.seeded ? WT.s7 : 0) + (p.half != null && halfOf(s, nb) === p.half ? WT.h8 : 0);
 
   // 1回戦の並び：ブロックごとに [[名前 or null, 名前 or null], …]（取り込んだ表からも読める）
@@ -96,22 +115,22 @@ const Bracket = (() => {
   function scoreFirsts(firsts, ps) {
     const seats = seatsOf(firsts), nb = firsts.length, P = {}; ps.forEach(p => { P[p.name] = p; });
     let c = 0;
-    seats.forEach((s, i) => { const a = P[s.name]; c += selfW(a, s, nb); for (let j = i + 1; j < seats.length; j++) { const b = P[seats[j].name]; c += pairW(relOf(s, seats[j], nb), sameTeam(a.team, b.team), a.opp.has(b.name) || b.opp.has(a.name)); } });
-    firsts.forEach(f => { c += byeBad(m => f[m - 1].filter(Boolean).length < 2, f.length) / 1e6 * 1e7; }); // 敗者復活1回戦のBYE同士は、4番目の決まり
+    seats.forEach((s, i) => { const a = P[s.name]; c += selfW(a, s, nb); for (let j = i + 1; j < seats.length; j++) { const b = P[seats[j].name]; c += pairW(relOf(s, seats[j], nb), tieOf(a, b), nb); } });
+    firsts.forEach(f => { c += byeBad(m => f[m - 1].filter(Boolean).length < 2, f.length) / 1e6 * 5e8; }); // 敗者復活1回戦のBYE同士は、所属チームの決まりの次
     return c;
   }
 
   // ---- 選手の配置（何通りも抽選して、決まりにいちばん合うものを選ぶ） ----
   function place(ps, sizes, seed) {
     const rnd = rng(seed || (Date.now() ^ 0x9e3779b9)), n = ps.length, nb = sizes.length;
-    const team = ps.map(a => ps.map(b => a !== b && sameTeam(a.team, b.team))), opp = ps.map(a => ps.map(b => a.opp.has(b.name) || b.opp.has(a.name)));
+    const tie = ps.map(a => ps.map(b => a === b ? 0 : tieOf(a, b)));
     let best = null, bestC = Infinity;
     for (let r = 0; r < 12; r++) {
       const { slots, blocks } = makeSlots(sizes, rnd);
       const rel = slots.map(s => slots.map(t => relOf(s, t, nb)));
       const asg = shuffle([...Array(n).keys()], rnd);
-      const own = (i, j) => { let c = selfW(ps[i], slots[asg[i]], nb); for (let k = 0; k < n; k++) if (k !== i && k !== j && (team[i][k] || opp[i][k])) c += pairW(rel[asg[i]][asg[k]], team[i][k], opp[i][k]); return c; };
-      const total = () => { let c = 0; for (let i = 0; i < n; i++) { c += selfW(ps[i], slots[asg[i]], nb); for (let j = i + 1; j < n; j++) c += pairW(rel[asg[i]][asg[j]], team[i][j], opp[i][j]); } return c; };
+      const own = (i, j) => { let c = selfW(ps[i], slots[asg[i]], nb); for (let k = 0; k < n; k++) if (k !== i && k !== j && tie[i][k]) c += pairW(rel[asg[i]][asg[k]], tie[i][k], nb); return c; };
+      const total = () => { let c = 0; for (let i = 0; i < n; i++) { c += selfW(ps[i], slots[asg[i]], nb); for (let j = i + 1; j < n; j++) c += pairW(rel[asg[i]][asg[j]], tie[i][j], nb); } return c; };
       for (let it = 0; it < 6000; it++) {
         const i = Math.floor(rnd() * n), j = Math.floor(rnd() * n); if (i === j) continue;
         const c1 = own(i, j) + own(j, i);[asg[i], asg[j]] = [asg[j], asg[i]];
@@ -222,13 +241,12 @@ const Bracket = (() => {
   // ---- 1つのクラス（クラス×階級×左右）を作る ----
   // div: {id, title, group, hand, blocks(1|2)}, entrants: [{name, kana, team}]
   // other: 反対の手の完成済みトーナメント（あれば）
-  const teamKey = t => { t = (t || '').trim(); return /^(無所属|なし|-|―)$/.test(t) ? '' : t; };
   function generate(div, entrants, other, opt) {
     opt = opt || {};
     const n = entrants.length;
     if (n < 2) throw new Error(div.title + '：選手が2人以上必要です');
     const sizes = div.blocks === 2 && n >= 4 ? [Math.ceil(n / 2), Math.floor(n / 2)] : [n];
-    const ps = withOther(entrants.map(e => ({ name: e.name, team: teamKey(e.team) })), other);
+    const ps = withOther(entrants.map(e => e.info || drawInfo(e)), other);
     const { asg, slots, blocks, cost } = place(ps, sizes, opt.seed);
     const firsts = blocks.map(b => Array.from({ length: b.P / 2 }, () => [null, null]));
     asg.forEach((si, pi) => { const s = slots[si]; firsts[s.b][s.m - 1][s.i] = ps[pi].name; });
@@ -260,8 +278,8 @@ const Bracket = (() => {
   }
   // 当日追加：1回戦がない選手の相手に入れる（ほかの組み合わせは変えない）。どこに入れるかは抽選の決まりで選ぶ。
   // 枠がちょうど埋まっているときは表を1段大きくする（今の1回戦の組み合わせは、そのまま2回戦になる）。
-  // teamOf(名前)=所属、canUse(試合ID)=その枠を使ってよいか。b を書き換えて {grown, mid} を返す
-  function addPlayer(b, name, other, teamOf, canUse) {
+  // infoOf(名前)=選手の情報（drawInfo）、canUse(試合ID)=その枠を使ってよいか。b を書き換えて {grown, mid} を返す
+  function addPlayer(b, name, other, infoOf, canUse) {
     let firsts = firstsOf(b), grown = false;
     const cnt = f => f.reduce((a, p) => a + p.filter(Boolean).length, 0), nb = firsts.length;
     const small = nb === 2 && cnt(firsts[0]) !== cnt(firsts[1]) ? (cnt(firsts[0]) < cnt(firsts[1]) ? 0 : 1) : -1; // A・Bの人数差が開かないように
@@ -275,7 +293,7 @@ const Bracket = (() => {
       firsts = firsts.map((f, i) => i !== bi ? f : f.flatMap(p => p.map(n => [n, null])));
       spots = open(bi).map(k => [bi, k]);
     }
-    const ps = withOther([...seatsOf(firsts).map(s => s.name), name].map(n => ({ name: n, team: teamKey(teamOf(n)) })), other);
+    const ps = withOther([...seatsOf(firsts).map(s => s.name), name].map(infoOf), other);
     let best = null, bc = Infinity;
     spots.forEach(([bi, k]) => {
       const f2 = firsts.map(f => f.map(p => p.slice())), i = f2[bi][k][0] ? 1 : 0; f2[bi][k][i] = name;
@@ -303,6 +321,19 @@ const Bracket = (() => {
     }
     return out;
   }
-  return { generate, addPlayer, firstsOf, scoreFirsts, withOther, seatsOf, relOf, buildBlock, finalsMatches, checkLR, checkTeam, nextPow2, spreadOrder };
+  // 表を見て、気をつける組み合わせを文で返す（ツールで組んだ表。手で動かしたあとの確認にも使う）
+  function warns(b, infoOf) {
+    const firsts = firstsOf(b), seats = seatsOf(firsts), nb = firsts.length, P = {}, out = [];
+    seats.forEach(s => { P[s.name] = Object.assign({ opp: new Set() }, infoOf(s.name)); });
+    const cnt = {}; seats.forEach(s => P[s.name].teams.forEach(m => { cnt[m] = (cnt[m] || 0) + 1; }));
+    seats.forEach((s, i) => seats.slice(i + 1).forEach(t => {
+      const a = P[s.name], c = P[t.name], k = tieOf(a, c), r = relOf(s, t, nb), nm = s.name + ' と ' + t.name; if (!k) return;
+      if (k & 4 && r & 1) out.push('「初戦で当てない」の2人が初戦で対戦：' + nm);
+      else if (k & 1 && r & 1) out.push('同じチームが初戦で対戦：' + nm);
+      else if (k & 1 && r & 8 && a.teams.some(x => c.teams.includes(x) && cnt[x] === 2)) out.push('同じチームが同じ' + (nb > 1 ? 'ブロック' : '半分') + '：' + nm);
+    }));
+    return out;
+  }
+  return { generate, addPlayer, warns, tieOf, firstsOf, scoreFirsts, withOther, seatsOf, relOf, buildBlock, finalsMatches, checkLR, checkTeam, nextPow2, spreadOrder };
 })();
 if (typeof module !== 'undefined') module.exports = Bracket;

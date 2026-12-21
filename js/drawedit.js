@@ -51,7 +51,7 @@ function deSync(ed, d) {
 function deSeat(d, name) {
   if (deNoAdd(d.id)) return '';
   const o = DE.ed.divisions.find(x => x.group === d.group && x.hand !== d.hand && x.bracket);
-  const r = Bracket.addPlayer(d.bracket, name, o && o.bracket, n => deTeams(n).join('・'), mid => !deLock(d.id, mid));
+  const r = Bracket.addPlayer(d.bracket, name, o && o.bracket, n => deInfo(n), mid => !deLock(d.id, mid));
   return r ? r.mid : '';
 }
 const deRoom = d => d.bracket.noBye ? !deNoAdd(d.id) : deOpenByes(d).length > 0;
@@ -122,10 +122,11 @@ function deNoChange(divId) {
   const c = T.byId[divId]; if (!c || !S || !clsStarted(c)) return '';
   return 'このクラスは試合が始まっているので、組み合わせを変えられません（欠場は相手の勝ちとして入力してください）';
 }
+function deInfo(name) { const ed = DE ? DE.ed : SETUP, p = ed.players.find(x => x.name === name); return drawInfo(p || { name }, ed.players); }
 function deTeams(name) {
   const ed = DE ? DE.ed : SETUP;
   const p = ed.players.find(x => x.name === name);
-  if (p && teamList(p.team).length) return teamList(p.team); // エントリーの所属チーム（複数可）を使う
+  if (p && (teamList(p.team).length || (p.sub || []).length)) return teamList(p.team).concat(p.sub || []); // エントリーの所属チーム（複数可）を使う
   const t = deTeamSrc(ed) || {}, out = [];
   for (const k in t) if (t[k].includes(name)) out.push(k);
   return out;
@@ -227,7 +228,8 @@ function deWarn(d) {
   const out = [], b = d.bracket, M = {}; b.matches.forEach(m => M[m.id] = m);
   const r1 = b.matches.filter(m => m.br === 'W' && m.rnd === 1);
   const nm = m => m.slots.filter(s => s[0] === 'n').map(s => s[1]);
-  r1.forEach(m => { const n = nm(m); if (n.length === 2 && deSameTeam(n[0], n[1])) out.push('同じチームが1回戦で対戦：' + n.join(' と ')); });
+  if (b.noBye) out.push(...Bracket.warns(b, deInfo));
+  else r1.forEach(m => { const n = nm(m); if (n.length === 2 && deSameTeam(n[0], n[1])) out.push('同じチームが1回戦で対戦：' + n.join(' と ')); });
   // 反対の手：1回戦の相手が同じ・両方シード
   const o = (DE ? DE.ed : SETUP).divisions.find(x => x.group === d.group && x.hand !== d.hand && x.bracket);
   if (o) {
@@ -237,7 +239,7 @@ function deWarn(d) {
   }
   // 敗者復活1回戦で同じチームが当たる
   const lb1 = b.matches.filter(m => m.br === 'L' && m.slots.every(s => s[0] === 'l'));
-  lb1.forEach(m => { const ns = m.slots.map(s => M[s[1]] ? nm(M[s[1]]) : []); if (ns[0].length === 2 && ns[1].length === 2) { ns[0].forEach(x => ns[1].forEach(y => { if (deSameTeam(x, y)) out.push('同じチームが敗者復活1回戦で当たる可能性：' + x + ' と ' + y); })); } });
+  lb1.forEach(m => { const ns = m.slots.map(s => M[s[1]] ? nm(M[s[1]]) : []); if (ns[0].length === 2 && ns[1].length === 2) { ns[0].forEach(x => ns[1].forEach(y => { if (b.noBye ? Bracket.tieOf(Object.assign({ opp: new Set() }, deInfo(x)), Object.assign({ opp: new Set() }, deInfo(y))) & 1 : deSameTeam(x, y)) out.push('同じチームが敗者復活1回戦で当たる可能性：' + x + ' と ' + y); })); } });
   return [...new Set(out)];
 }
 

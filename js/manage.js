@@ -22,6 +22,7 @@ async function saveSetup(mut, msg, opt) {
   const ed = clone(SETUP); const pv = PRIV ? clone(PRIV) : null;
   const r0 = mut(ed, pv);
   if (r0 === false) return false;
+  const ids = new Set(ed.players.map(p => p.id)); ed.players.forEach(p => { if (p.avoid) { p.avoid = p.avoid.filter(x => ids.has(x)); if (!p.avoid.length) delete p.avoid; } }); // いなくなった選手は「初戦で当てない」からも外す
   syncDivs(ed);
   mBusy = true; toast('保存中…', 1200);
   try {
@@ -246,7 +247,7 @@ function pFlags(p) {
 }
 const P_FLAG = { W: ['DOUBLE ENTRY', '同じ腕で2クラス以上'], S: ['SPLIT', '左右でクラスが違う'], L: ['LEFT ONLY', 'レフトだけ'], R: ['RIGHT ONLY', 'ライトだけ'] };
 let pFlag = '';
-function pMatch(p) { return (!pSearch || [p.name, p.kana, p.team].some(x => (x || '').includes(pSearch))) && (!pFlag || pFlags(p).some(f => pFlag === 'ONE' ? f === 'L' || f === 'R' : f === pFlag)); }
+function pMatch(p) { return (!pSearch || [p.name, p.kana, p.team, ...(p.sub || [])].some(x => (x || '').includes(pSearch))) && (!pFlag || pFlags(p).some(f => pFlag === 'ONE' ? f === 'L' || f === 'R' : f === pFlag)); }
 // 印をタップ：その選手が出ているクラスを全部見せる
 function pFlagPop(p) {
   const ds = leftFirst(SETUP.divisions.filter(d => d.entrants.includes(p.id)));
@@ -258,7 +259,9 @@ function pRow(p, cls) {
   const fl = pFlags(p);
   return h('div', { class: 'pr' + (isLocked() ? ' ro' : ''), role: 'button', tabindex: '0', onclick: () => isLocked() ? pFlagPop(p) : editPlayer(p) },
     h('span', { class: 'pn' }, h('b', null, p.name), p.kana ? h('small', null, p.kana) : null),
-    h('span', { class: 'pt' }, h('span', { class: 'tm' }, p.team || '無所属'), fl.length ? h('span', { class: 'pfs', onclick: e => { e.stopPropagation(); pFlagPop(p); } }, fl.map(f => h('span', { class: 'pfm f-' + f }, P_FLAG[f][0]))) : null), cls || null);
+    h('span', { class: 'pt' }, h('span', { class: 'tm' }, p.team || '無所属'), fl.length ? h('span', { class: 'pfs', onclick: e => { e.stopPropagation(); pFlagPop(p); } }, fl.map(f => h('span', { class: 'pfm f-' + f }, P_FLAG[f][0]))) : null),
+    (p.sub || []).length ? h('span', { class: 'pt' }, h('span', { class: 'tm' }, '練習：' + p.sub.join('、'))) : null,
+    (p.avoid || []).length ? h('span', { class: 'pt av' }, h('span', { class: 'tm' }, '初戦で当てない：' + p.avoid.map(id => (playerById(id) || {}).name).filter(Boolean).join('、'))) : null, cls || null);
 }
 function playerList() {
   const divs = leftFirst(SETUP.divisions.slice()), nEnt = divs.reduce((t, d) => t + d.entrants.length, 0);
@@ -318,7 +321,7 @@ function appsBox(pend, bar) {
   return h('div', null, bar ? [head(pend.length), bar, h('div', { class: 'row', style: 'justify-content:flex-end' }, all)] : head(pend.length, all),
     h('div', { class: 'list' }, pend.map(a => h('div', { class: 'it' },
       h('div', null, h('b', null, a.name), h('span', { class: 'kn' }, '　' + a.kana), h('div', { class: 't' }, [a.team, a.birth ? a.birth + '（' + age(a.birth) + '）' : '', a.tel, a.mail].filter(Boolean).join('　') + '　受付 ' + new Date(a.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
-        h('div', { class: 'chips' }, a.entries.map(e => h('span', { class: 'chip' }, e.group + '　' + e.hand))), a.note ? h('div', { class: 't' }, '備考：' + a.note) : null,
+        h('div', { class: 'chips' }, a.entries.map(e => h('span', { class: 'chip' }, e.group + '　' + e.hand))), appSubs(a).length ? h('div', { class: 't' }, 'よく練習に行くチーム：' + appSubs(a).join('、')) : a.note ? h('div', { class: 't' }, '備考：' + a.note) : null,
         dup(a) ? h('div', { class: 'err' }, '同じ名前の選手が登録済みです（承認すると、その選手のエントリーに追加します）') : null),
       h('div', { class: 'row', style: 'margin:0' }, h('button', { class: 'danger', onclick: async () => { if (await askOk('申し込みを見送る', h('p', null, a.name + ' の申し込みを見送ります（登録しません）。'), '見送る')) saveSetup(() => { }, '申し込みを見送り：' + a.name, { appsDone: [{ id: a.id, st: 'ng' }] }); } }, '見送る'),
         h('button', { class: 'pri', onclick: () => approveApps([a]) }, 'APPROVE'))))));
@@ -383,6 +386,9 @@ function addEntry(ed, q, group, hand, pend) {
     else if (pend) pend.full.push(d.title);
   });
 }
+// 申し込みの「よく練習に行くチーム」（備考の欄で届く。entry.html の send）
+const APP_SUB = '練習：';
+function appSubs(a) { const n = String(a.note || ''); return n.startsWith(APP_SUB) ? n.slice(APP_SUB.length).split('／').map(x => x.trim()).filter(Boolean) : []; }
 async function approveApps(list) {
   const pend = []; pend.full = [];
   const ok = await saveSetup((ed, pv) => {
@@ -390,13 +396,35 @@ async function approveApps(list) {
       const nm = a.name.replace(/\s+/g, '');
       let disp = nm; if (!jpRe.test(nm) && a.kana && jpRe.test(a.kana)) disp = a.kana.replace(/\s/g, '');
       let q = ed.players.find(p => p.name === disp);
-      if (!q) { q = { id: nextId(ed.players, 'p', 4), name: disp, kana: a.kana.replace(/\s/g, ''), team: a.team || '無所属' }; ed.players.push(q); }
+      if (!q) { q = { id: nextId(ed.players, 'p', 4), name: disp, kana: a.kana.replace(/\s/g, ''), team: a.team || '無所属', sub: appSubs(a) }; ed.players.push(q); }
       if (pv) pv.players[q.id] = Object.assign(pv.players[q.id] || {}, { birth: a.birth, fullName: a.name, app: a.id }, a.mail ? { zip: a.zip, addr: a.addr, tel: a.tel, mail: a.mail } : {});
       a.entries.forEach(e => addEntry(ed, q, e.group, e.hand, pend));
     });
   }, '申し込みを承認（' + list.length + '件）', { appsDone: list.map(a => ({ id: a.id, st: 'ok' })) });
   if (ok && pend.length) await placeWalkins(pend);
   if (pend.full.length) toast('空き枠がないため入れられなかったクラス：' + [...new Set(pend.full)].join('、'), 8000);
+}
+// よく練習に行くチーム：1つずつ入れる欄（＋ADDで増やす）
+function subTeamInputs(list, dl) {
+  const el = h('div', { class: 'subt' }), rows = h('div'), add = v => { const i = h('input', { type: 'text', value: v || '', list: dl }); const r = h('div', { class: 'subr' }, i, h('button', { type: 'button', class: 'ib', 'aria-label': '消す', onclick: () => r.remove() }, '×')); rows.append(r); return i; };
+  list.forEach(add);
+  el.append(rows, h('button', { type: 'button', class: 'ib', onclick: () => add('').focus() }, '＋ADD'));
+  return { el, get: () => [...new Set([...rows.querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean))] };
+}
+// 初戦で当てない選手：選ぶと札が増える（同じクラスの選手を先に出す）
+function avoidPicker(p) {
+  const ids = (p.avoid || []).filter(id => playerById(id)), chips = h('div', { class: 'avc' }), srt = l => l.slice().sort((a, b) => (a.kana || a.name).localeCompare(b.kana || b.name, 'ja'));
+  const mine = SETUP.divisions.filter(d => d.entrants.includes(p.id)), same = new Set(mine.flatMap(d => d.entrants)), all = SETUP.players.filter(x => x.id !== p.id);
+  const sel = h('select', { style: 'width:100%' }), val = h('input', { type: 'text', hidden: true });
+  const paint = () => {
+    val.value = ids.join(',');
+    chips.replaceChildren(...ids.map(id => h('span', { class: 'chip' }, playerById(id).name, h('button', { type: 'button', 'aria-label': '外す', onclick: () => { ids.splice(ids.indexOf(id), 1); paint(); } }, '×'))));
+    const opt = l => srt(l).filter(x => !ids.includes(x.id)).map(x => h('option', { value: x.id }, x.name + (x.kana ? '（' + x.kana + '）' : '')));
+    const a = opt(all.filter(x => same.has(x.id))), b = opt(all.filter(x => !same.has(x.id)));
+    sel.replaceChildren(h('option', { value: '' }, '選手を選ぶ'), ...[a.length ? h('optgroup', { label: '同じクラスの選手' }, a) : null, b.length ? h('optgroup', { label: 'ほかの選手' }, b) : null].filter(Boolean)); sel.value = '';
+  };
+  sel.addEventListener('change', () => { if (sel.value) { ids.push(sel.value); paint(); } }); paint();
+  return { el: h('div', null, chips, sel, val), get: () => ids.slice() };
 }
 async function editPlayer(p) {
   const isNew = !p; p = p ? clone(p) : { id: '', name: '', kana: '', team: '' };
@@ -411,7 +439,10 @@ async function editPlayer(p) {
     const nm = h('input', { type: 'text', value: p.name, placeholder: '氏名（表に出る表記）', style: 'width:100%', disabled: inUse.length > 0 });
     const kn = h('input', { type: 'text', value: p.kana, placeholder: 'フリガナ', style: 'width:100%' });
     const bd = h('input', { type: 'date', value: pv0.birth || '', style: 'width:100%' });
-    const tm = h('input', { type: 'text', value: p.team === '無所属' ? '' : p.team, placeholder: '所属チーム（複数は「・」で区切る。なければ空欄）', style: 'width:100%' });
+    const names = [...new Set(SETUP.players.flatMap(x => [teamMain(x), ...teamSubs(x)]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
+    const dl = h('datalist', { id: 'teamdl' }, names.map(n => h('option', { value: n })));
+    const tm = h('input', { type: 'text', value: teamMain(p), list: 'teamdl', placeholder: 'なければ空欄', style: 'width:100%' });
+    const subs = subTeamInputs(teamSubs(p), 'teamdl'), av = avoidPicker(p);
     const cats = catsOf();
     const boxes = [];
     const rows = cats.map(c => h('div', { class: 'row' }, h('span', { style: 'min-width:150px' }, c.group), HANDS.map(hd => { const d = divs.find(x => x.group === c.group && x.hand === hd); if (!d) return null; const has = cur.has(d.id), free = d.fixed && !has ? drawFree(d.id) : 0;
@@ -419,12 +450,12 @@ async function editPlayer(p) {
       const note = !d.fixed ? '' : has ? (wk(d) ? '（追加・' + wk(d) + '）' : '（確定）') : (free ? '（確定・空き' + free + '）' : typeof deNoAdd === 'function' && deNoAdd(d.id) ? '（開始済み）' : '（確定・空きなし）');
       const cb = h('input', { type: 'checkbox', checked: has, disabled: dis, 'data-id': d.id }); boxes.push(cb); return h('label', { class: 'ck' }, cb, hd + note); })));
     return [h('h3', null, isNew ? '選手を追加' : '選手を編集'), h('div', { class: 'muted' }, '氏名'), nm, inUse.length ? h('div', { class: 'muted' }, '確定済みのクラスに出ているため、氏名は変えられません。') : null,
-      h('div', { class: 'muted' }, 'フリガナ'), kn, h('div', { class: 'muted' }, '生年月日（管理者だけが見られます）'), bd, h('div', { class: 'muted' }, '所属チーム（同じチームは1回戦で当てません）'), tm,
+      h('div', { class: 'muted' }, 'フリガナ'), kn, h('div', { class: 'muted' }, '生年月日（管理者だけが見られます）'), bd, dl, h('div', { class: 'sec-h' }, '所属チーム'), tm, h('div', { class: 'sec-h' }, 'よく練習に行くチーム'), subs.el, h('div', { class: 'sec-h' }, '初戦で当てない選手'), av.el,
       pv0.mail ? h('div', { class: 'box muted', style: 'margin-top:8px;line-height:1.7' }, '〒' + (pv0.zip || '') + '　' + (pv0.addr || ''), h('br'), (pv0.tel || '') + '　' + pv0.mail) : null,
       h('div', { class: 'sec-h' }, '出場するクラス・階級と左右'), cats.length ? h('div', null, rows) : h('div', { class: 'muted' }, '先に「大会設定」でクラス・階級を登録してください。'),
       divs.some(d => d.fixed) ? h('div', { class: 'muted' }, 'トーナメント確定後のクラスに入れると、空いている枠（BYE）に自動で入ります。') : null,
       h('div', { class: 'row', style: 'margin-top:12px' },
-        h('button', { class: 'pri', onclick: () => close({ name: nm.value.trim().replace(/\s+/g, ''), kana: kn.value.trim().replace(/\s/g, ''), birth: bd.value, team: tm.value.trim() || '無所属', divs: boxes.filter(i => i.checked).map(i => i.dataset.id) }) }, 'SAVE'),
+        h('button', { class: 'pri', onclick: () => close({ name: nm.value.trim().replace(/\s+/g, ''), kana: kn.value.trim().replace(/\s/g, ''), birth: bd.value, team: tm.value.trim() || '無所属', sub: subs.get(), avoid: av.get(), divs: boxes.filter(i => i.checked).map(i => i.dataset.id) }) }, 'SAVE'),
         h('button', { onclick: () => close(null) }, 'CANCEL'),
         !isNew ? h('button', { class: 'danger', onclick: () => close({ del: true }), style: 'margin-left:auto' }, 'DELETE') : null)];
   });
@@ -448,7 +479,9 @@ async function editPlayer(p) {
   const ok = await saveSetup((ed, pv) => {
     let q = ed.players.find(x => x.id === p.id);
     if (!q) { q = { id: nextId(ed.players, 'p', 4) }; ed.players.push(q); }
-    if (!inUse.length) q.name = res.name; q.kana = res.kana; q.team = res.team;
+    if (!inUse.length) q.name = res.name; q.kana = res.kana; q.team = res.team; q.sub = res.sub;
+    // 「初戦で当てない」は2人の両方に残す
+    q.avoid = res.avoid; ed.players.forEach(x => { if (x === q) return; const on = res.avoid.includes(x.id), l = (x.avoid || []).filter(i => i !== q.id); if (on) l.push(q.id); if (l.length) x.avoid = l; else delete x.avoid; });
     if (pv) pv.players[q.id] = Object.assign(pv.players[q.id] || {}, { birth: res.birth });
     ed.divisions.forEach(d => {
       if (d.fixed) {
@@ -536,7 +569,7 @@ function secParse(t) {
 function guessMap() {
   const H = (imp.rows[imp.hdr] || []).map(x => String(x).trim());
   const find = re => H.findIndex(x => re.test(x));
-  const m = { name: find(/^(氏名|名前|選手名|お名前|なまえ)/), kana: find(/フリガナ|ふりがな|カナ|読み/), team: find(/チーム|所属|ジム|団体/), birth: find(/生年月日|誕生日|生まれ/),
+  const m = { name: find(/^(氏名|名前|選手名|お名前|なまえ)/), kana: find(/フリガナ|ふりがな|カナ|読み/), team: H.findIndex(x => /チーム|所属|ジム|団体/.test(x) && !/練習/.test(x)), sub: find(/練習/), birth: find(/生年月日|誕生日|生まれ/),
     cls: find(/クラス|カテゴリ|部門|種目/), wt: find(/階級|体重/), hand: find(/左右|利き|右.*左|左.*右|^手|レフト.*ライト|ライト.*レフト/), left: -1, right: -1 };
   if (m.name < 0) m.name = find(/名/);
   if (m.kana === m.name) m.kana = -1;
@@ -560,7 +593,7 @@ function importPlan() {
     let disp = name.replace(/\s+/g, '');
     if (!jpRe.test(name) && kana && jpRe.test(kana)) disp = kana; // 日本語以外の名前は、フリガナの表記を使う
     if (disp.length > 10) out.warn.push('名前が長い：' + disp + '（あとで「選手登録」で短くできます）');
-    const team = cell(r, m.team) || '無所属';
+    const team = cell(r, m.team) || '無所属', sub = m.sub >= 0 ? teamList(cell(r, m.sub)) : null;
     const birth = normDate(cell(r, m.birth));
     let group = [sp ? sp.group : cell(r, m.cls), cell(r, m.wt)].filter(Boolean).join('　').replace(/ /g, '　');
     let hands = [];
@@ -576,7 +609,7 @@ function importPlan() {
       if (m.hand >= 0 && !hands.length && cell(r, m.hand)) out.warn.push((ri + imp.hdr + 2) + '行目：左右が読めません「' + cell(r, m.hand) + '」');
       hands.forEach(hd => out.entries.push({ key: disp, group: group || '（クラス未設定）', hand: hd }));
     }
-    if (!seen[disp]) { seen[disp] = { name: disp, kana, team, birth }; out.players.push(seen[disp]); }
+    if (!seen[disp]) { seen[disp] = Object.assign({ name: disp, kana, team, birth }, sub ? { sub } : {}); out.players.push(seen[disp]); }
     else { if (kana && !seen[disp].kana) seen[disp].kana = kana; if (birth && !seen[disp].birth) seen[disp].birth = birth; }
   });
   // 同じ選手・同じクラスの重複を除く
@@ -621,7 +654,7 @@ function importView() {
     h('details', { class: 'box fix', open: bad }, h('summary', null, '読み取りを直す（人数やクラスが違うとき）'),
       imp.wb.SheetNames.length > 1 ? h('div', { class: 'mrow' }, h('b', null, 'シート'), shSel, h('span')) : null,
       h('div', { class: 'mrow' }, h('b', null, '見出しの行'), hdrSel, h('span')),
-      colSel('name', '氏名'), colSel('kana', 'フリガナ'), colSel('birth', '生年月日'), colSel('team', '所属チーム'), colSel('cls', 'クラス'), colSel('wt', '階級'),
+      colSel('name', '氏名'), colSel('kana', 'フリガナ'), colSel('birth', '生年月日'), colSel('team', '所属チーム'), colSel('sub', '練習に行くチーム'), colSel('cls', 'クラス'), colSel('wt', '階級'),
       colSel('hand', '左右'), colSel('left', 'レフトの列'), colSel('right', 'ライトの列'),
       !sepMode && imp.map.hand < 0 && imp.map.cls !== -2 ? h('div', { class: 'mrow' }, h('b', null, '左右の列がないとき'),
         h('select', { onchange: e => { imp.defHands = JSON.parse(e.target.value); render(true); } }, [['["レフト","ライト"]', '全員 両方'], ['["ライト"]', '全員 ライトだけ'], ['["レフト"]', '全員 レフトだけ']].map(([v, l]) => h('option', { value: v, selected: JSON.stringify(imp.defHands) === v }, l))), h('span')) : null),
@@ -641,6 +674,7 @@ async function doImport(plan) {
     plan.players.forEach(p => {
       let q = byName[p.name];
       if (!q) { q = { id: nextId(ed.players, 'p', 4), name: p.name, kana: p.kana, team: p.team }; ed.players.push(q); byName[p.name] = q; }
+      if (p.sub) q.sub = p.sub;
       else { if (p.kana) q.kana = p.kana; if (p.team) q.team = p.team; }
       if (pv && p.birth) pv.players[q.id] = Object.assign(pv.players[q.id] || {}, { birth: p.birth });
     });
@@ -660,7 +694,7 @@ async function doImport(plan) {
 }
 
 // ---------- タブ：トーナメント作成 ----------
-function entrantsOf(d, ed) { return d.entrants.map(id => playerById(id, ed)).filter(Boolean).map(p => ({ name: p.name, kana: p.kana, team: p.team })); }
+function entrantsOf(d, ed) { return d.entrants.map(id => playerById(id, ed)).filter(Boolean).map(p => ({ name: p.name, kana: p.kana, team: p.team, info: drawInfo(p, (ed || SETUP).players) })); }
 function otherHand(d, ed) { return (ed || SETUP).divisions.find(x => x.group === d.group && x.hand !== d.hand); }
 function genOne(ed, d) {
   const o = otherHand(d, ed);
@@ -683,6 +717,7 @@ function issues(d) {
     if (r.same.length) out.push('左右とも1回戦で対戦：' + r.same.join('、'));
     if (r.bothBye.length) { const minBye = Math.max(0, byeCount(o.bracket) + byeCount(d.bracket) - d.bracket.N); out.push('左右ともシード：' + r.bothBye.length + '名' + (r.bothBye.length <= minBye ? '（人数の都合で避けられない分です）' : '') + '　' + r.bothBye.slice(0, 6).join('、') + (r.bothBye.length > 6 ? ' ほか' : '')); }
   }
+  if (d.bracket.noBye) { out.push(...Bracket.warns(d.bracket, n => drawInfo(SETUP.players.find(p => p.name === n) || { name: n }, SETUP.players))); return out; }
   const t = Bracket.checkTeam(d.bracket); if (t.length) out.push('同じチームが1回戦で対戦：' + t.join('、'));
   return out;
 }

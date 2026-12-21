@@ -94,6 +94,15 @@ function lsSet(k, v) { try { storeFor(k).setItem(k, v); } catch (e) { } }
 
 // 所属チーム：複数のときは「・」区切り（例：WARRIORS・シャボンディ湘南）。1つでも同じなら同じチーム
 function teamList(t) { return String(t || '').split(/[・、,，\/／]+/).map(x => x.trim()).filter(x => x && x !== '無所属'); }
+// 所属チーム（1つ）と、よく練習に行くチーム（複数、p.sub の配列）。前の形（所属が「A・B」）は、最初を所属、残りを練習とみなす
+function teamMain(p) { const t = String((p && p.team) || '').trim(); return /^(無所属|なし|-|―)?$/.test(t) ? '' : Array.isArray(p.sub) ? t : teamList(t)[0] || ''; }
+function teamSubs(p) { return !p ? [] : Array.isArray(p.sub) ? p.sub : teamList(p.team).slice(1); }
+// 組み合わせを作るときの選手の情報。teams＝離す対象のチーム（所属＋練習先。どちらも同じ強さ）。チーム名は、全角半角・空白・大文字小文字の違いをそろえて比べる
+const teamNorm = t => String(t || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+function drawInfo(p, players) {
+  const av = new Set((p.avoid || []).map(id => (players || []).find(x => x.id === id)).filter(Boolean).map(x => x.name));
+  return { name: p.name, teams: [...new Set([teamMain(p), ...teamSubs(p)].map(teamNorm).filter(Boolean))], avoid: av };
+}
 function sameTeam(a, b) { const A = teamList(a); return A.length > 0 && teamList(b).some(x => A.includes(x)); }
 // 再読み込み（⌘＋R など）で開いたか。入口やリンクから開いたときは false＝最初の画面から
 const isReload = (() => { try { const n = performance.getEntriesByType('navigation')[0]; return n ? n.type === 'reload' : performance.navigation.type === 1; } catch (e) { return false; } })();

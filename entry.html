@@ -4,7 +4,7 @@
 <title>AWTM ENTRY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=202612220740">
+<link rel="stylesheet" href="style.css?v=202612220800">
 <style>
 .form{max-width:560px;margin:0 auto}
 .f{margin:14px 0}
@@ -31,10 +31,10 @@
 </head><body>
 <header class="top"><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">ENTRY</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>大会の申し込み</h1></header>
 <div class="wrap"><div class="form" id="root">読み込み中…</div></div>
-<script src="js/config.js?v=202612220740"></script>
-<script src="js/common.js?v=202612220740"></script>
+<script src="js/config.js?v=202612220800"></script>
+<script src="js/common.js?v=202612220800"></script>
 <script>
-const st = { sei: '', mei: '', ksei: '', kmei: '', zip: '', addr: '', tel: '', mail: '', mail2: '', team: '', entries: [{ group: '', hand: '' }], agree: false, read: false };
+const st = { sei: '', mei: '', ksei: '', kmei: '', zip: '', addr: '', tel: '', mail: '', mail2: '', team: '', subs: [], entries: [{ group: '', hand: '' }], agree: false, read: false };
 let meta = null;
 const kataRe = /^[゠-ヿ・ー]+$/;
 const AGREE = [
@@ -79,7 +79,9 @@ function form(err) {
     field('電話番号', true, inp('tel', { type: 'tel', placeholder: '例：090-1234-5678', autocomplete: 'tel' })),
     field('メールアドレス', true, inp('mail', { type: 'email', placeholder: '例：taro@example.com', autocomplete: 'email' })),
     field('メールアドレス（確認用）', true, inp('mail2', { type: 'email', placeholder: 'もう一度入れてください', autocomplete: 'off' })),
-    field('所属チーム', false, inp('team', { placeholder: '例：〇〇アームレスリングクラブ' }), 'ない場合は空欄にしてください（無所属になります）'),
+    field('所属チーム', false, inp('team', { placeholder: '例：〇〇アームレスリングクラブ' }), '1つだけ入れてください。ない場合は空欄にしてください（無所属になります）'),
+    h('div', { class: 'f' }, h('label', { class: 't' }, 'よく練習に行くチーム'), st.subs.map((v, i) => h('div', { class: 'subr' }, h('input', { type: 'text', value: v, maxlength: 30, oninput: e => { st.subs[i] = e.target.value; } }), h('button', { class: 'ib', 'aria-label': '消す', onclick: () => { st.subs.splice(i, 1); draw(); } }, '×'))),
+      st.subs.length < 5 ? h('button', { onclick: () => { st.subs.push(''); draw(); } }, '＋ チームを追加') : null),
     h('div', { class: 'f' }, h('label', { class: 't' }, 'クラス・階級と、左右', h('span', { class: 'req' }, '必須')), rows,
       st.entries.length < 4 ? h('button', { onclick: () => { st.entries.push({ group: '', hand: '' }); draw(); } }, '＋ ほかのクラスにも出る') : null),
     h('div', { class: 'f' }, h('label', { class: 't' }, '同意事項', h('span', { class: 'req' }, '必須')),
@@ -89,6 +91,7 @@ function form(err) {
     h('button', { class: 'pri big', onclick: check }, '確認画面へ'),
   ];
 }
+const subList = () => [...new Set(st.subs.map(x => x.replace(/／/g, '/').trim()).filter(Boolean))]; // 運営画面の appSubs で読む
 const fullName = () => st.sei.trim() + ' ' + st.mei.trim();
 const fullKana = () => st.ksei.trim() + ' ' + st.kmei.trim();
 function check() {
@@ -112,14 +115,14 @@ function confirmView() {
   const row = (k, v) => h('div', null, h('b', null, k), v);
   $('#root').replaceChildren(h('h2', null, '申し込み内容の確認'), h('div', { class: 'box conf' },
     row('大会', meta.name), row('氏名', fullName()), row('フリガナ', fullKana()), row('郵便番号', st.zip), row('住所', st.addr.trim()), row('電話番号', st.tel), row('メール', st.mail),
-    row('所属チーム', st.team.trim() || '無所属'), st.entries.map((e, i) => row('出場' + (i + 1), e.group + '　' + e.hand)), row('同意事項', '同意する')),
+    row('所属チーム', st.team.trim() || '無所属'), subList().length ? row('練習に行くチーム', subList().join('、')) : null, st.entries.map((e, i) => row('出場' + (i + 1), e.group + '　' + e.hand)), row('同意事項', '同意する')),
     h('button', { class: 'pri big', onclick: send }, 'この内容で申し込む'), h('div', { style: 'height:8px' }), h('button', { class: 'big', onclick: () => draw() }, '戻って直す'));
   window.scrollTo(0, 0);
 }
 async function send(ev) {
   ev.target.disabled = true; ev.target.textContent = '送信中…';
   try {
-    const j = await API.post('apply', { t: TID, hp: ($('#hp') || {}).value || '', data: { name: fullName(), kana: fullKana(), zip: st.zip, addr: st.addr.trim(), tel: st.tel, mail: st.mail, team: st.team.trim(), agree: true, entries: st.entries } });
+    const j = await API.post('apply', { t: TID, hp: ($('#hp') || {}).value || '', data: { name: fullName(), kana: fullKana(), zip: st.zip, addr: st.addr.trim(), tel: st.tel, mail: st.mail, team: st.team.trim(), note: subList().length ? '練習：' + subList().join('／') : '', agree: true, entries: st.entries } });
     $('#root').replaceChildren(h('div', { class: 'hero' }, h('h2', null, '申し込みを受け付けました'), h('p', null, '受付番号：', h('b', null, j.no)),
       h('p', null, fullName() + ' さん（' + st.entries.map(e => e.group + ' ' + e.hand).join('、') + '）'), h('p', { class: 'muted' }, '内容を変更したいときは、大会の運営にご連絡ください。')));
   } catch (e) { draw('申し込みできませんでした：' + e.message); window.scrollTo(0, 0); }
