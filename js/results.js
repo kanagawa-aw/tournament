@@ -468,9 +468,9 @@ function bar() {
   return [h('select', { onchange: e => { VIEW = e.target.value; if (String(ONLY).startsWith('sum:')) ONLY = ''; draw(); } }, views.map(([v, l]) => h('option', { value: v, selected: v === VIEW }, l))),
     VIEW === 'sheets' ? h('label', { class: 'ck' }, h('input', { type: 'checkbox', checked: FILLED, onchange: e => { FILLED = e.target.checked; draw(); } }), '結果を入れる') : null,
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: () => imgSaveAll('インスタ用画像') }, '表示中の画像をすべて保存'),
     VIEW === 'sheets' ? h('button', { class: 'en', onclick: () => imgSaveAll(FILLED ? 'トーナメント表_結果入り' : 'トーナメント表') }, 'SAVE IMAGE') : null,
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialSave }, 'SAVE IMAGE') : null,
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: () => imgSaveAll('インスタ用画像') }, '表示中の画像をすべて保存'),
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];

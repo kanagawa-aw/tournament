@@ -896,9 +896,9 @@ async function kitPreview(d) {
       h('div', { class: 'kpv-t' }, h('b', null, d.en), h('small', null, d.ja)),
       h('div', { class: 'sp' }),
       h('div', { class: 'kpv-zm' }, h('button', { onclick: () => setZoom(zoom / 1.25) }, '－'), zl, h('button', { onclick: () => setZoom(zoom * 1.25) }, '＋')),
+      h('button', { onclick: () => kitImages([files[cur]], d) }, 'IMAGE'),
       h('button', { class: 'pri', onclick: () => KP.download(files[cur].data, files[cur].path.split('/').pop()) }, 'PDF'),
       h('button', { onclick: () => KP.open(files[cur].data, files[cur].path.split('/').pop()) }, 'PRINT'),
-      h('button', { onclick: () => kitImages([files[cur]], d) }, 'IMAGE'),
       h('button', { class: 'kpv-x', 'aria-label': '閉じる', onclick: close }, 'CLOSE')),
     tabs, h('div', { class: 'kpv-info' }, cnt), pagesEl);
   const setZoom = z => { zoom = Math.max(0.5, Math.min(4, z)); zl.textContent = Math.round(zoom * 100) + '%'; pagesEl.querySelectorAll('.kpv-pg').forEach(fitPg); pagesEl.querySelectorAll('.kpv-pg').forEach(p => { p.dataset.r = ''; }); if (obs) { obs.disconnect(); pagesEl.querySelectorAll('.kpv-pg').forEach(p => obs.observe(p)); } };
@@ -1016,8 +1016,8 @@ function kitCard(d) {
   if (d.pick) extra.push(h('select', { onchange: e => { kitOpt.cls = e.target.value; } }, h('option', { value: '' }, 'ALL CLASSES 全クラス'), T.classes.map(c => h('option', { value: c.id, selected: kitOpt.cls === c.id }, shTitle(c)))));
   if (d.key === 'names') { const n = kNameSel(); extra.push(h('div', { class: 'knsel' }, h('button', { class: n ? 'on' : '', onclick: kitPickNames }, n ? n.length + '名を選択中' : 'ALL 全員'), n ? h('button', { class: 'x', 'aria-label': '全員に戻す', onclick: () => { kitOpt.names = []; render(true); } }, '×') : h('button', { onclick: kitPickNames }, 'SELECT'))); }
   if (d.orient) extra.push(h('select', { onchange: e => { kitOpt.portrait = e.target.value === 'p'; } }, h('option', { value: 'l' }, '横 LANDSCAPE'), h('option', { value: 'p', selected: kitOpt.portrait }, '縦 PORTRAIT')));
-  const b = (d.btns || ['PDF', 'PRINT']).concat(d.key === 'json' ? [] : ['IMAGE']);
-  const btn = b.map((x, i) => h('button', { class: i === 0 ? 'pri' : '', onclick: () => {
+  const b0 = d.btns || ['PDF', 'PRINT'], b = (d.key === 'json' ? [] : ['IMAGE']).concat(b0);
+  const btn = b.map(x => h('button', { class: x === b0[0] ? 'pri' : '', onclick: () => {
     if (x === 'PRINT') { const w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">作成中…</p>'); return kitMake(d, 'print', w); }
     return kitMake(d, x === 'EXCEL' ? 'excel' : x === 'IMAGE' ? 'image' : 'pdf');
   } }, x));
