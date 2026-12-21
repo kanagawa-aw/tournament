@@ -469,7 +469,8 @@ function bar() {
     VIEW !== 'winners' && VIEW !== 'official' ? sel : null,
     VIEW === 'sheets' ? h('button', { class: 'en', onclick: () => imgSaveAll(FILLED ? 'トーナメント表_結果入り' : 'トーナメント表') }, 'SAVE IMAGE') : null,
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialSave }, 'SAVE IMAGE') : null,
-    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: printNow }, 'PRINT / PDF') : h('button', { class: 'pri', onclick: () => imgSaveAll('インスタ用画像') }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'pri en', onclick: () => outPdf('pdf') }, 'PDF') : h('button', { class: 'pri', onclick: () => imgSaveAll('インスタ用画像') }, '表示中の画像をすべて保存'),
+    VIEW !== 'sns' ? h('button', { class: 'en', onclick: () => outPdf('print') }, 'PRINT') : null,
     VIEW === 'official' ? h('button', { class: 'en', onclick: officialXlsx }, 'EXCEL') : null,
     h('span', { class: 'muted' }, VIEW === 'sheets' ? '用紙：A3横' : VIEW === 'winners' || VIEW === 'official' ? '用紙：A4縦' : '1080×1350（インスタの縦長）'),
     h('button', { class: 'en', style: 'margin-left:auto', onclick: closePage }, 'CLOSE')];
@@ -507,7 +508,48 @@ function pdfName() {
   const c = T.byId[ONLY], i = T.classes.indexOf(c) + 1;
   return String(i).padStart(2, '0') + '_' + shTitle(c).replace(/（(\d+)名）/, '_$1名').replace(/[\s　]+/g, '_') + (FILLED ? '_結果入り' : '');
 }
-function printNow() { document.title = pdfName(); window.print(); }
+// PDFはこのページの中で作る（ブラウザの印刷だと、iPhoneのSafariなどで余白にURL・日付・ページ数が入るため）
+async function officialPdf() {
+  const d = offData(), MM = KP.MM, W = A4P[0], L = 14 * MM, R = W - 14 * MM, CW = R - L;
+  const D = await KP.doc(['R', 'B'], d.title + ' 成績表'), pg = D.page(A4P[0], A4P[1]);
+  const n = Math.max(1, d.secs.reduce((a, s) => a + s.rows.length + 2, 0)), rh = Math.min(13, Math.max(7, 226 / n)) * MM, hh = rh * 0.7;
+  let y = 16 * MM;
+  const ul = (cx, by, size, txt) => { const sz = pg.text(cx, by, txt, { f: 'B', size, a: 'middle', maxW: CW }); const w = pg.tw(txt, sz, 'B'); pg.line(cx - w / 2, by + sz * 0.14, cx + w / 2, by + sz * 0.14, { sw: Math.max(0.8, sz * 0.06) }); return sz; };
+  ul(W / 2, y + 18, 20, d.title); y += 28;
+  ul(W / 2, y + 17, 18, '成　績　表'); y += 26;
+  pg.text(R, y + 10, d.sub, { size: 10.5, a: 'end', maxW: CW }); y += 6 * MM;
+  const cw = [CW * 0.23], rest = (CW - cw[0]) / 3; cw.push(rest, rest, rest);
+  const xs = cw.reduce((a, w) => (a.push(a[a.length - 1] + w), a), [L]);
+  const top = y;
+  d.secs.forEach((sec, si) => {
+    if (si) pg.line(L, y, R, y, { sw: 1.5 });
+    pg.textC(W / 2, y + hh / 2, sec.hand, { size: 11, a: 'middle' }); y += hh; pg.line(L, y, R, y, { sw: 1 });
+    ['クラス', '優　勝', '準 優 勝', '3　位'].forEach((t, i) => pg.textC((xs[i] + xs[i + 1]) / 2, y + hh / 2, t, { size: 11, a: 'middle' }));
+    const hy = y; y += hh; pg.line(L, y, R, y, { sw: 1 });
+    sec.rows.forEach((r, ri) => {
+      r.forEach((v, i) => pg.textC((xs[i] + xs[i + 1]) / 2, y + rh / 2, v, { size: i ? 13 : 11, a: 'middle', maxW: cw[i] - 8 }));
+      y += rh; if (ri < sec.rows.length - 1) pg.line(L, y, R, y, { sw: 0.6 });
+    });
+    for (let i = 1; i < 4; i++) pg.line(xs[i], hy, xs[i], y, { sw: i === 1 ? 1 : 0.6 });
+  });
+  pg.rect(L, top, CW, y - top, { stroke: '#000', sw: 1.6 });
+  return D.save();
+}
+async function sheetsPdf() {
+  const D = await KP.doc(['R', 'B'], pdfName()), keep = window.shTW;
+  window.shTW = (s, fs, wt) => D.F[(wt || 400) >= 700 ? 'B' : 'R'].widthOfTextAtSize(String(s), fs);
+  try { list().forEach(c => { const svg = sheetSVG2(c, { filled: FILLED }); if (svg) D.page(A3L[0], A3L[1]).svg(svg); }); } finally { window.shTW = keep; }
+  return D.save();
+}
+// mode: 'pdf'＝ファイルに保存、'print'＝PDFを新しいタブで開く（そこから印刷）
+async function outPdf(mode) {
+  const win = mode === 'print' ? window.open('', '_blank') : null, name = pdfName() + '.pdf';
+  try {
+    const bytes = await withBusy(() => VIEW === 'official' ? officialPdf() : sheetsPdf());
+    if (mode === 'print') { const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); if (win && !win.closed) win.location.href = url; else KP.open(bytes, name); setTimeout(() => URL.revokeObjectURL(url), 600000); }
+    else KP.download(bytes, name);
+  } catch (e) { if (win) win.close(); toast('PDFを作れませんでした：' + e.message, 6000); console.error(e); }
+}
 // 印刷・PDF保存のあいだだけ、タイトルをPDFのファイル名にする（ふだんのタブ・履歴は AWTM RESULTS）
 window.addEventListener('beforeprint', () => { document.title = pdfName(); });
 window.addEventListener('afterprint', () => { document.title = 'AWTM RESULTS'; });
