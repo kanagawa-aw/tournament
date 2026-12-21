@@ -342,6 +342,15 @@ async function backToLogin() {
     h('button', { class: 'pri', onclick: () => close(true) }, 'BACK'), h('button', { onclick: () => close(false) }, 'CANCEL'))]);
   if (ok) logout();
 }
+// ブラウザの「戻る」「進む」：読み込み直さずに、URLに合わせてその場で開き直す（iPhoneのSafariで履歴がずれないように）
+window.onRoute = () => {
+  if (!PASS) { location.replace('login/'); return; }
+  const q = new URLSearchParams(location.search), t = (q.get('t') || '').replace(/[^a-z0-9]/g, '');
+  if (t && t === TID && !q.get('new') && T) return;
+  resetView(); viewSaved = null; window.scrollTo(0, 0);
+  if (!t) { lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; }
+  start();
+};
 function goHome() { resetView(); lsSet('tid', ''); TID = ''; T = null; S = null; SETUP = null; PRIV = null; APPS = []; preview = null; imp = null; if (location.search) history.pushState({ aw: 1 }, '', location.pathname); start(); }
 function homeView() { viewSaved = null;
   const root = $('#root'); $('#ev').textContent = ''; homeHead('大会一覧');

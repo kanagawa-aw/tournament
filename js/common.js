@@ -106,8 +106,9 @@ function pickTid() {
 function setTid(id) { TID = id; lsSet('tid', id); const u = new URL(location.href); if (u.searchParams.get('t') === id) return; u.searchParams.set('t', id); history.pushState({ aw: 1 }, '', u.toString()); }
 // ブラウザの「戻る」「進む」：URLに合わせて開き直す（?t=なし＝EVENTS）
 // ブラウザの「戻る」で前の画面がそのまま復元されたとき（Safariなど）は読み込み直して、ポップアップの開きっぱなしやログイン状態のずれを防ぐ
-window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('.modal,.busy').forEach(x => x.remove()); location.reload(); } });
-window.addEventListener('popstate', e => { if (e.state && e.state.awBase && window.onBackBase) { window.onBackBase(); return; } if (!new URLSearchParams(location.search).get('t')) lsSet('tid', ''); location.reload(); });
+// 画面が onRoute を持っていれば、読み込み直さずにその場で開き直す（iPhoneのSafariは、戻る・進むのたびに読み込み直すと履歴がずれる）
+window.addEventListener('pageshow', e => { if (e.persisted) { document.querySelectorAll('.modal,.busy').forEach(x => x.remove()); if (window.onRoute) window.onRoute(); else location.reload(); } });
+window.addEventListener('popstate', e => { if (e.state && e.state.awBase && window.onBackBase) { window.onBackBase(); return; } if (!new URLSearchParams(location.search).get('t')) lsSet('tid', ''); document.querySelectorAll('.modal').forEach(x => x.remove()); if (window.onRoute) window.onRoute(); else location.reload(); });
 
 function normState(st) {
   st.results = obj(st.results); st.started = obj(st.started); st.walkins = obj(st.walkins); st.tables = obj(st.tables); st.finals = obj(st.finals);
@@ -417,12 +418,14 @@ function startPolling(cb, ms) {
   const syncEl = $('#sync');
   async function tick(force) {
     if (busy || !TID) return;
+    const tid = TID; // 読み込み中に別の大会へ移ったら、古い結果は使わない
     if (typeof PENDING !== 'undefined' && PENDING > 0) return; // 送信中は、古い状態で上書きしない
     busy = true;
     try {
       const first = !S; // まだ何も表示していないときだけ「読み込み中」を出す
       const get = async () => { const st = await fetchState(force || !S ? -1 : S.version); if (st && (!SETUP || st.setupRev !== SETUP.rev || !setupFresh)) { await loadSetup(); setupFresh = true; } return st; };
       const st = first ? await withBusy(get) : await get();
+      if (tid !== TID) { busy = false; if (TID) tick(true); return; }
       if (st) {
         S = st; recompute(); cb(true); cacheSet('state', st);
       }
@@ -431,7 +434,10 @@ function startPolling(cb, ms) {
     busy = false;
   }
   // 前回のデータがあれば、通信を待たずにすぐ表示
-  if (!S) { const cs = cacheGet('setup'), cst = cacheGet('state'); if (cs && cst) { try { if (!SETUP || SETUP.rev !== cs.rev) buildT(cs); S = normState(cst); recompute(); cb(true);  } catch (e) { S = null; } } }
+  const cached = () => { if (!S) { const cs = cacheGet('setup'), cst = cacheGet('state'); if (cs && cst) { try { if (!SETUP || SETUP.rev !== cs.rev) buildT(cs); S = normState(cst); recompute(); cb(true);  } catch (e) { S = null; } } } };
+  cached();
+  // 同じ画面のまま別の大会を開いたとき：前回のデータがあればすぐ出して、最新を読み直す
+  tick.reopen = () => { setupFresh = false; cached(); tick(true); };
   tick(true); setInterval(() => { if (!document.hidden) tick(); }, ms + Math.floor(Math.random() * 1000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   return tick;

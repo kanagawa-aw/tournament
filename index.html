@@ -4,7 +4,7 @@
 <title>AWTM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=202612211015">
+<link rel="stylesheet" href="style.css?v=202612211100">
 </head><body>
 <header class="top"><div class="brand"><span class="logo"><img src="img/jawa_dark.png" alt="JAWA 日本アームレスリング連盟"></span><span class="tag">OFFICIAL LIVE</span></div><div class="app">AW TOURNAMENT MANAGER</div><div class="ev" id="ev"></div><h1>トーナメント進行状況</h1><div class="sync" id="sync">読み込み中…</div></header>
 <div class="wrap" id="main">
@@ -14,9 +14,9 @@
     <div id="view"></div>
   </div>
 </div>
-<script src="js/config.js?v=202612211015"></script>
-<script src="js/common.js?v=202612211015"></script>
-<script src="js/chbracket.js?v=202612211015"></script>
+<script src="js/config.js?v=202612211100"></script>
+<script src="js/common.js?v=202612211100"></script>
+<script src="js/chbracket.js?v=202612211100"></script>
 <script>
 let cur = ''; // 開いたときはクラスを選ぶだけ（表と結果は選んでから出す）
 function renderView() {
@@ -38,18 +38,21 @@ function all() {
   if (sig !== selRev) { selRev = sig; renderSel(); }
   renderView();
 }
+let poll = null;
 function openT() {
-  $('#pick').replaceChildren(); $('#live').hidden = false;
-
-  startPolling(all, 20000);
+  $('#pick').replaceChildren(); $('#live').hidden = false; document.querySelector('header h1').textContent = 'トーナメント進行状況';
+  if (!poll) { poll = startPolling(all, 20000); return; }
+  S = null; SETUP = null; selRev = -1; $('#clsrow').replaceChildren(); $('#view').replaceChildren(); poll.reopen();
 }
 
 function home() {
-  cur = '';
+  cur = ''; TID = ''; S = null; SETUP = null; selRev = -1; $('#clsrow').replaceChildren(); $('#view').replaceChildren();
   $('#live').hidden = true; $('#ev').textContent = ''; homeHead('大会一覧'); document.title = 'AWTM';
   tournamentChooser($('#pick'), () => { document.querySelector('header h1').textContent = 'トーナメント進行状況'; openT(); }, '', {
     extra: x => x.entryOpen && tStatus(x) !== 'past' ? [h('a', { href: 'entry.html?t=' + x.id }, h('button', null, ej('ENTRY', 'エントリーする')))] : [],
     openLabel: ['BRACKET & RESULTS', 'トーナメント・結果'], public: true });
 }
 if (new URLSearchParams(location.search).get('t')) { pickTid(); openT(); } else home();
+// ブラウザの「戻る」「進む」：読み込み直さずに、URLに合わせてその場で開き直す
+window.onRoute = () => { const t = new URLSearchParams(location.search).get('t'); if (t && t === TID && !$('#live').hidden) return; window.scrollTo(0, 0); if (t) { cur = ''; pickTid(); openT(); } else home(); };
 </script></body></html>
