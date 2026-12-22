@@ -287,7 +287,7 @@ function tabLog() {
 }
 
 // ---------- 描画 ----------
-const STAFF_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状']];
+const STAFF_TABS = [['checkin', 'CHECK-IN', '受付・検量'], ['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状']];
 const ADMIN_TABS = [['players', 'ENTRIES', 'エントリー'], ['brackets', 'DRAW', '組み合わせ'], ['kit', 'EVENT KIT', '大会運営キット']];
 // 大会に入ったときに開くタブ：準備中はまだ終わっていない準備、試合が始まったら MATCHES、全クラス終了後は RESULTS（新しく作った大会だけ SETUP）
 function autoTab() {
@@ -298,7 +298,7 @@ function autoTab() {
   const d = (SETUP.meta.date || '').replace(/\./g, '-'), now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   return d && d > today ? 'kit' : 'input';
 }
-const DAY_TABS = [['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状'], ['changes', 'CHANGES', '欠場・変更'], ['outputs', 'RESULTS', '結果・印刷']];
+const DAY_TABS = [['checkin', 'CHECK-IN', '受付・検量'], ['input', 'MATCHES', '試合進行'], ['finals', 'FINALS', '決勝戦'], ['awards', 'AWARDS', '表彰状'], ['changes', 'CHANGES', '欠場・変更'], ['outputs', 'RESULTS', '結果・印刷']];
 // 準備の各手順が終わっているか（タブに ✓）
 function stepDone(k) {
   if (!SETUP) return false;
@@ -327,7 +327,7 @@ function render(force) {
   const tabs = adm ? ADMIN_TABS.concat(DAY_TABS) : STAFF_TABS;
   if (tab === 'auto') tab = adm ? autoTab() : 'input';
   if (!tabs.some(t => t[0] === tab) && !(adm && tab === 'setup')) tab = 'input';
-  const fns = { input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards(), changes: () => tabChanges() };
+  const fns = { checkin: () => tabCheckin(), input: tabInput, log: tabLog, setup: () => tabSetup(), players: () => tabPlayers(), brackets: () => tabBrackets(), kit: () => tabKit(), outputs: () => tabOutputs(), call: () => tabCall(), finals: () => tabFinals(), awards: () => tabAwards(), changes: () => tabChanges() };
   const tb = ([k, en, ja], n) => h('button', { class: (k === tab ? 'act' : '') + (n ? ' adm' : ''), onclick: () => { tab = k; if (k === 'log') logData = null; render(true); window.scrollTo(0, 0); } },
     h('span', { class: 'en' }, n ? h('span', { class: 'n' }, n) : null, en, n && stepDone(k) ? h('span', { class: 'ck' }, '✓') : null), h('small', null, ja));
   const back = h('button', { onclick: goHome }, tabLab('← EVENTS', '大会一覧'));
@@ -341,7 +341,7 @@ function render(force) {
   renderKeep(root, () => [bar, fns[tab]()]);
 }
 // HOMEに戻ったら、次に大会を開いたときは最初の状態（最初のタブ・クラス未選択・一番上）から
-function resetView() { if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; pView = 'class'; pFlag = ''; pOpen.clear(); preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
+function resetView() { if (typeof ciStop === 'function') { ciStop(); ciTid = ''; } if (typeof deDiscardQuiet === 'function') deDiscardQuiet(); if (typeof kitReset === 'function') kitReset(); if (typeof pubIdx !== 'undefined') pubIdx = null; tab = firstTab(); filterCls = ''; fixCls = ''; walkCls = ''; finCls = ''; logData = null; pSearch = ''; pView = 'class'; pFlag = ''; pOpen.clear(); preview = null; swapSel = null; imp = null; bkTapName = ''; bkLastCls = ''; for (const k in bkPage) delete bkPage[k]; window.scrollTo(0, 0); }
 // ---------- ログアウト ----------
 function logout() { PASS = ''; ROLE = null; lsSet('pass', ''); lsSet('role', ''); location.replace('login/'); }
 // ログイン後の画面では、ブラウザの「戻る」でログイン画面へ戻らないようにする（HOMEでは押しても何も起きない）

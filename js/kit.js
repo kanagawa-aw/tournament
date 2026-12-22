@@ -422,6 +422,7 @@ async function kNamePdf(blankOnly, ids) {
   const [W, H] = A3L, CW = 98 * KMM, CH = 63 * KMM, X0 = (W - 4 * CW) / 2, Y0 = (H - 4 * CH) / 2, mm = KMM;
   const list = blankOnly ? [] : kPlayers().filter(e => !ids || ids.includes(e.p.id)).map(e => ({ e, k: kKana(e.p) || e.p.name })).sort((a, b) => a.k.localeCompare(b.k, 'ja')).map(x => x.e);
   const cards = blankOnly ? Array(16).fill(null) : list;
+  const qrOn = !(SETUP.meta || {}).locked; // 終わってロックした大会の名札は、前のまま
   const marks = pg => {
     for (let i = 0; i <= 4; i++) {
       const x = X0 + i * CW, y = Y0 + i * CH;
@@ -447,9 +448,14 @@ async function kNamePdf(blankOnly, ids) {
     const cxs = [20.8, 48.9, 76.9];
     ['CLASS', 'WEIGHT', 'ARM'].forEach((s, i) => pg.text(X(cxs[i]), Y(37.3), s, { f: 'CM', size: 6.2, ls: 1, a: 'middle', fill: '#333333' }));
     if (e) {
-      const k = kKana(e.p);
-      if (k && k !== e.p.name) { pg.text(X(48.95), Y(19.6), k, { f: 'R', size: 6.6, a: 'middle', ls: 0.8 }); pg.text(X(48.95), Y(29.9), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: 84 * mm }); }
-      else pg.text(X(48.95), Y(28.2), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: 84 * mm });
+      const k = kKana(e.p), nx = qrOn ? 41.2 : 48.95, nw = (qrOn ? 69 : 84) * mm; // 受付用QRがあるときは、名前を左へ寄せる
+      if (k && k !== e.p.name) { pg.text(X(nx), Y(19.6), k, { f: 'R', size: 6.6, a: 'middle', ls: 0.8 }); pg.text(X(nx), Y(29.9), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: nw }); }
+      else pg.text(X(nx), Y(28.2), e.p.name, { f: 'K', size: 28.5, a: 'middle', ls: 1, maxW: nw });
+      if (qrOn) { // 受付（CHECK-IN）で読み取るQR
+        const q = qrcode(0, 'M'); q.addData(ciCode(e.p.id)); q.make();
+        const n = q.getModuleCount(), size = 14 * mm, c = size / n, qx = X(78.2), qy = Y(17.05);
+        for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) if (q.isDark(r, i)) pg.rect(qx + i * c, qy + r * c, c + 0.05, c + 0.05, { fill: '#000' });
+      }
       const rows = e.groups.map(g => { const G = kGroup(g.group); return [G.cls, G.wt, g.hands.size > 1 ? 'L/R' : g.hands.has('ライト') ? 'RIGHT' : 'LEFT']; });
       const sz = rows.length > 1 ? 13.5 : 20, base = rows.length > 1 ? [42.0, 46.1] : [44.9];
       rows.slice(0, 2).forEach((r, ri) => r.forEach((v, i) => pg.text(X(cxs[i]), Y(base[ri]), v, { f: 'CB', size: sz, a: 'middle', maxW: 26 * mm })));

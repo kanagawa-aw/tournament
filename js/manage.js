@@ -150,7 +150,7 @@ async function resetEventAll() {
   if (!ok) return;
   if (typeof kitReset === 'function') kitReset();
   Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_') || k === 'deUndo_' + TID) lsSet(k, ''); });
-  await run(api('reset', { confirm: 'RESET', msg: 'エントリー・トーナメントをすべて消去' }), 'すべて消しました');
+  await run(api('reset', { confirm: 'RESET', msg: 'エントリー・トーナメントをすべて消去' }), 'すべて消しました'); await ciClear().catch(() => { }); // 選手の番号が変わるので、受付の記録も消す
 }
 // 決勝に進む2試合（全勝側・1敗側）を、表の形から決める（古い形式のデータ用）
 function guessQual(b) {
@@ -201,6 +201,7 @@ async function importOldJson(file) {
   }, 'トーナメント表を取り込み（' + j.classes.length + 'クラス）');
   // 組み合わせが変わるので、結果・開始の記録・あとから追加した選手も消す
   if (done) { if (typeof kitReset === 'function') kitReset(); lsSet('deUndo_' + TID, ''); }
+  if (done && typeof ciClear === 'function') await ciClear().catch(() => { }); // 選手の番号が変わるので、受付の記録も消す
   if (done && had) {
     Object.keys(localStorage).forEach(k => { if (k.startsWith('start_' + TID + '_')) lsSet(k, ''); });
     await run(api('reset', { confirm: 'RESET', msg: 'トーナメント表の取り込みに合わせて進行データを初期化' }), '結果を初期化しました');
