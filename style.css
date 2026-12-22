@@ -816,3 +816,13 @@ button.ci-ng{background:linear-gradient(180deg,#b94a4a,#8f3131);border-color:#b9
 .ci-it{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;padding:9px 0;border-top:1px solid var(--line)}
 .ci-it>div{flex:1 1 180px;min-width:0}.ci-it b{display:block}.ci-it small{color:var(--sub);font-size:12px}.ci-it select{font-size:15px;padding:8px 10px;max-width:100%}
 @media (max-width:600px){button.ci-row{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.ci-cl{grid-column:1/3;grid-row:2}.ci-cl span{display:inline-block;margin-right:12px;font-size:12px}}
+/* 表彰状に印刷 */
+.an-t .aw-btn{flex:none;margin-left:auto;padding:6px 14px;font-size:15px}
+.aw-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.aw-row input{width:20px;height:20px;flex:none}
+.aw-row b{font-size:19px}
+.aw-rk{flex:none;width:58px;text-align:center;font-size:13px;font-weight:900;color:var(--gold)}
+.aw-pre{margin:14px 4px 2px;font-size:12px;color:var(--sub)}
+.aw-f{display:flex;align-items:center;gap:8px;padding:8px 4px;font-size:14px}
+.aw-f span{flex:1}
+.aw-f input{width:88px;text-align:right}

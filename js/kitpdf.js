@@ -4,7 +4,7 @@
 const KP = (() => {
   const MM = 72 / 25.4;
   const VER = ((document.querySelector('script[src*="kitpdf.js"]') || {}).src || '').split('?v=')[1] || '';
-  const FONT_FILES = { R: 'NotoSansJP-Regular', B: 'NotoSansJP-Bold', K: 'NotoSansJP-Black', RB: 'Roboto-Bold', RM: 'Roboto-Medium', CB: 'RobotoCondensed-Bold', CM: 'RobotoCondensed-Medium', BB: 'BebasNeue-Regular' };
+  const FONT_FILES = { R: 'NotoSansJP-Regular', B: 'NotoSansJP-Bold', K: 'NotoSansJP-Black', RB: 'Roboto-Bold', RM: 'Roboto-Medium', CB: 'RobotoCondensed-Bold', CM: 'RobotoCondensed-Medium', BB: 'BebasNeue-Regular', YV: 'YujiSyuku-Regular' }; // YV = 筆文字・縦書き（表彰状）
   const FALLBACK = { BB: 'K', RB: 'B', CB: 'B', RM: 'R', CM: 'R' }; // 英字フォント → 日本語の代わり
   const FB_SCALE = { BB: 0.8, CB: 0.92, CM: 0.92 }; // 細長い英字フォントに合わせて、日本語を少し小さく
   let libP = null;
@@ -126,7 +126,7 @@ const KP = (() => {
     if (title) pdf.setTitle(title);
     pdf.setCreator('AW TOURNAMENT MANAGER');
     const F = {}, need = new Set(fonts); fonts.forEach(k => { if (FALLBACK[k]) need.add(FALLBACK[k]); });
-    for (const k of need) F[k] = await pdf.embedFont(await fontBytes(k), { subset: true });
+    for (const k of need) F[k] = await pdf.embedFont(await fontBytes(k), k === 'YV' ? { subset: true, features: { vert: true } } : { subset: true });
     return new Doc(pdf, F);
   }
   // 既存のPDFを読み込んで、上から描き足す（空欄トーナメント表など）
