@@ -104,6 +104,37 @@ function ciCard(id) {
 }
 
 // ---------- QRの読み取り ----------
+function ciParse(txt) {
+  const m = String(txt).trim().toLowerCase().match(/^awtm ([a-z0-9]+) (p\d+)$/);
+  return !m ? { err: 'ネームホルダーのQRではありません' } : m[1] !== TID ? { err: '別の大会のネームホルダーです' } : { id: m[2] };
+}
+// QRリーダー（USB・無線）：キーボードとして文字を高速で打ち込んでくる。どこにカーソルがあっても受け取る
+// 日本語入力がオンだと文字（key）は化けるので、押されたキーの位置（code）で読む。英字・数字・空白はUS配列でも日本語配列でも同じ位置
+const ciKb = { s: '', at: 0, tm: 0, el: null, val: '', eat: 0 };
+const ciKey = e => { const c = e.code || ''; let m; if ((m = c.match(/^Key([A-Z])$/))) return m[1].toLowerCase(); if ((m = c.match(/^(?:Digit|Numpad)(\d)$/))) return m[1]; if (c === 'Space') return ' '; return !c && /^[a-z0-9 ]$/i.test(e.key) ? e.key.toLowerCase() : ''; };
+function ciKbDone() {
+  const k = ciKb, txt = k.s; clearTimeout(k.tm); k.s = ''; k.eat = Date.now() + 300;
+  // 検索欄などに打ち込まれた文字を元に戻す
+  const el = k.el; k.el = null; if (el) { const v = k.val; el.blur(); el.value = v; setTimeout(() => { if (el.value !== v) el.value = v; }, 0); if (el.type === 'search') ciQ = v; }
+  if (!ciIsOpen()) return toast('CHECK-IN を開いてから読み取ってください');
+  const card = document.querySelector('.modal'); // 開いている選手がいるときは、押し忘れを防ぐため切り替えない
+  if (card) return toast('先に、開いている画面を閉じてください');
+  if (isLocked()) return lockedToast();
+  const r = ciParse(txt); if (r.err) return toast(r.err, 4000);
+  ciCard(r.id);
+}
+document.addEventListener('keydown', e => {
+  const k = ciKb, now = Date.now(); if (!ROLE || !TID || e.ctrlKey || e.metaKey || e.altKey) return;
+  const end = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab' || (!e.code && e.key === 'Enter'), on = k.s.startsWith('awtm ');
+  if (end) { if (on && now - k.at < 200) { e.preventDefault(); e.stopPropagation(); ciKbDone(); } else if (now < k.eat) { e.preventDefault(); e.stopPropagation(); } else k.s = ''; return; }
+  const c = ciKey(e); if (!c) return; // Shift など
+  if (now - k.at > 200) { k.s = ''; const a = document.activeElement; k.el = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a : null; k.val = k.el ? k.el.value : ''; } // 人の手では続かない速さのときだけ、1つの読み取りとみなす
+  k.s += c; k.at = now; clearTimeout(k.tm);
+  if (!'awtm '.startsWith(k.s.slice(0, 5))) return;
+  if (k.s.length >= 5) { e.preventDefault(); e.stopPropagation(); } // 空白で、選ばれているボタン（OKなど）が押されないように
+  if (/^awtm [a-z0-9]+ p\d{4,}$/.test(k.s)) k.tm = setTimeout(ciKbDone, 250); // 最後に Enter を送らない設定のリーダー
+}, true);
+document.addEventListener('keyup', e => { if ((e.code === 'Space' || e.code === 'Enter') && (ciKb.s.startsWith('awtm ') || Date.now() < ciKb.eat)) { e.preventDefault(); e.stopPropagation(); } }, true);
 let ciLib = null;
 function ciLoadLib() {
   if (window.jsQR) return Promise.resolve();
@@ -137,10 +168,10 @@ async function ciScan() {
       const sq = Math.min(w, hh), n = Math.min(sq, 800); cv.width = cv.height = n; // 画面の中央の正方形だけを見る
       cx.drawImage(video, (w - sq) / 2, (hh - sq) / 2, sq, sq, 0, 0, n, n);
       const q = window.jsQR(cx.getImageData(0, 0, n, n).data, n, n, { inversionAttempts: 'dontInvert' }), txt = q && q.data;
-      if (txt && !(txt === last && Date.now() - lastAt < 2500)) { // 受付した直後の同じ名札は、続けて読まない
-        const m = txt.match(/^AWTM ([a-z0-9]+) (p\d+)$/);
-        if (!m || m[1] !== TID) msg.textContent = m ? '別の大会のネームホルダーです' : 'ネームホルダーのQRではありません';
-        else { msg.textContent = ''; el.classList.add('hit'); await ciCard(m[2]); el.classList.remove('hit'); msg.textContent = idle; }
+      if (txt && !document.querySelector('.modal') && !(txt === last && Date.now() - lastAt < 2500)) { // 受付した直後の同じ名札は、続けて読まない
+        const r = ciParse(txt);
+        if (r.err) msg.textContent = r.err;
+        else { msg.textContent = ''; el.classList.add('hit'); await ciCard(r.id); el.classList.remove('hit'); msg.textContent = idle; }
         last = txt; lastAt = Date.now();
       } else if (!txt && Date.now() - lastAt > 2500) msg.textContent = idle;
       else if (txt) lastAt = Date.now();
