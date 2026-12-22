@@ -826,3 +826,4 @@ button.ci-ng{background:linear-gradient(180deg,#b94a4a,#8f3131);border-color:#b9
 .aw-f{display:flex;align-items:center;gap:8px;padding:8px 4px;font-size:14px}
 .aw-f span{flex:1}
 .aw-f input{width:88px;text-align:right}
+.aw-t{display:block;margin:10px 0}.aw-t span{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}.aw-t input,.aw-t select,.aw-t textarea{width:100%;box-sizing:border-box;font-size:16px}

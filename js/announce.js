@@ -47,7 +47,7 @@ function tabCall() {
 // ---------- AWARDS：表彰状を書くための 優勝・準優勝・3位（レフトハンド → ライトハンド） ----------
 function tabAwards() {
   return h('div', { class: 'an' }, h('h2', null, ej('AWARDS', '表彰状')),
-    h('div', { class: 'row' }, h('button', { onclick: awSetup }, ej('PAPER', '用紙の位置'))),
+    !STAFF && isAdm() ? h('div', { class: 'row' }, h('button', { onclick: awCertSetup }, ej('CERTIFICATES', '表彰状を作る')), h('button', { onclick: awSetup }, ej('PAPER', '名前の位置'))) : null,
     anByHand().map(([hd, cs]) => [anHandH(hd), h('div', { class: 'an-list' }, cs.map(c => {
       const p = placings(c);
       return h('div', { class: 'an-card aw' + (p.first ? '' : ' wait') }, anTitle(c, 0, awSheets(c).length ? h('button', { class: 'aw-btn', onclick: () => awPrint(c) }, 'PRINT') : null),
